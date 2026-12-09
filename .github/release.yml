@@ -1,0 +1,16 @@
+# Groups the pull requests listed in generated release notes. The release workflow is in
+# .github/workflows/release.yml. A pull request goes in the first category whose label it has.
+changelog:
+  exclude:
+    labels: [skip changelog]
+  categories:
+    - title: Breaking changes
+      labels: [breaking change]
+    - title: Features
+      labels: [enhancement]
+    - title: Fixes
+      labels: [bug]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Other changes
+      labels: ['*']

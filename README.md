@@ -1,0 +1,122 @@
+# Garmin Analytics
+
+Garmin Analytics is a self-hosted dashboard for one person's running, sleep, and health data. The C# backend imports data from the official [Garmin Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-api/) into PostgreSQL. The Next.js frontend displays the data on your private network. The dashboard runs without an AI service.
+
+- **Overview** shows totals for the selected period, the latest readings, 28-day trends, and a contour chart of recent runs.
+- **Running** shows your run history, weekly and monthly trends, and lap details. It also charts pace, heart rate, and elevation using data from FIT files.
+- **Sleep and health** shows sleep duration, score, stages, and timing alongside resting heart rate, heart rate variability (HRV), stress, Body Battery, steps, and weight.
+- **Explorer** lets you view trends, compare readings from the same day, and see how values are distributed.
+- **System** shows service health, import progress, and refresh history.
+
+The dashboard refreshes its data every hour. It also refreshes when you open a page with stale data or start a manual sync.
+
+## Install
+
+You need Docker Engine with the Compose plugin on a 64-bit x86 or ARM host, and a Garmin Personal API key. Download the release files into a directory you can keep between upgrades.
+
+```sh
+mkdir garmin-analytics && cd garmin-analytics
+curl -fLO https://github.com/SCarlsen7757/garmin-analytics/releases/latest/download/compose.release.yaml
+curl -fL -o .env https://github.com/SCarlsen7757/garmin-analytics/releases/latest/download/env.example
+chmod 600 .env
+```
+
+Set the required values in `.env` as described in [Configuration](#configuration), then start the stack.
+
+```sh
+docker compose -f compose.release.yaml up -d --wait
+```
+
+Open [the dashboard](http://localhost:3000). The first import can take tens of minutes. You can use the dashboard while the import runs and follow its progress on the System page (`/system`).
+
+To run from source, copy `.env.example` to `.env`, set `GARMIN_API_KEY`, and run `docker compose up -d --build`.
+
+### Security
+
+The dashboard has no login, so keep it on a private network. Only the frontend publishes a port, and it binds to `127.0.0.1` by default. For remote access, use a proxy that requires authentication and serves all paths on the hostname over TLS, including `/api/*`. Configure the proxy to preserve the `Host` header so sync requests pass the same-origin check.
+
+## Configuration
+
+Edit the settings in `.env`. Git ignores this file.
+
+| Variable | Description |
+| --- | --- |
+| `GARMIN_API_KEY` | Your Garmin Personal API key (required). |
+| `POSTGRES_PASSWORD` | Database password (required for release deployments). You can generate one with `openssl rand -hex 32`. After initialization, this value must match the password in PostgreSQL. |
+| `APP_VERSION` | Release tag to run, such as `v0.1.0`, or `latest` to follow new releases. Applies only to release deployments. |
+| `APP_BIND_ADDRESS`, `APP_PORT` | Address and port for the frontend. The default is `127.0.0.1:3000`. |
+| `TZ` | IANA time zone for day boundaries and displayed times. The default is `Europe/Copenhagen`. Changing it leaves previously imported data as it was. |
+
+Enclose secret values in single quotes. After editing `.env`, rerun the Compose `up -d` command to apply your changes. Stopping and starting existing containers keeps their old settings.
+
+## Operation
+
+- **Database storage.** PostgreSQL stores its data in `./data/postgres` beside the Compose file. Keep the Compose file in the same directory between upgrades. Running `docker compose down` preserves the data. Deleting the data directory deletes the database.
+- **Upgrades.** Read the release notes, download the new `compose.release.yaml`, set `APP_VERSION`, and rerun `up -d`. With `APP_VERSION=latest`, run `docker compose -f compose.release.yaml pull` before `up -d`. The backend applies migrations at startup. If you roll back, choose a version compatible with the migrations already applied.
+- **Expired API keys.** Update `GARMIN_API_KEY` and rerun `up -d`.
+- **Logs.** Run `docker compose logs backend` to view backend logs. Release deployments retain up to three 10 MB log files per service.
+
+Releases before `v1.0.0` may include breaking changes. Garmin is the source of truth, so a change to the database schema may require a reset and a fresh import of the history Garmin still provides. Look for the `breaking change` label and follow the instructions in the release notes.
+
+## How imports work
+
+The backend exchanges your Garmin API key for a bearer token and keeps the token in memory. During each sync, the backend takes the following steps.
+
+1. Refreshes the last seven days to pick up revised readings.
+2. Fetches all running activities one page at a time.
+3. Imports historical all-day health, sleep, HRV, and weight data back to 2000, processing each source independently.
+4. Downloads and decodes the original activity files, starting with recent runs.
+
+The backend saves jobs and checkpoints in PostgreSQL so an interrupted import can resume. Repeating an import does not duplicate records. When Garmin limits requests, the backend respects the `Retry-After` header. It waits progressively longer between retries after temporary failures and marks a source as unavailable if Garmin denies access. The backend retains raw responses and activity files for reprocessing and keeps credentials out of the database.
+
+### Data rules
+
+- The dashboard uses metric units and displays times in the configured time zone (`TZ`). Weeks start on Monday. Each activity keeps its original local date, and each sleep record uses the date Garmin assigns to it.
+- Missing readings appear as gaps. A week with no imported runs also appears as a gap. A chart may draw a line between recorded values on either side of a gap without adding readings for the missing dates.
+- Distance, time, elevation, steps, and run count are totals for the period. The longest run is the greatest distance covered in a single run. Health and sleep averages use only days with readings. The latest running summary covers today and the previous six days.
+- Pace is total timer duration divided by total distance. Average running heart rate weights each run by its duration and includes only runs with heart rate data.
+- The dashboard calculates average bedtime using hours since noon, so bedtimes on either side of midnight are averaged together correctly.
+- Weekly and monthly summaries include partial weeks and months at the start and end of the selected period.
+- Garmin returns weight in grams despite the units in its schema. The backend treats weight values above 1,000 as grams and converts them to kilograms.
+
+## Development
+
+For local development, install the .NET 11 SDK, Node.js 26, and Docker Desktop. Run the following commands from the repository root.
+
+```powershell
+dotnet tool restore
+dotnet build GarminAnalytics.slnx
+dotnet test backend/GarminAnalytics.Tests
+npm --prefix frontend ci
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+```
+
+Integration tests start disposable PostgreSQL containers. Browser tests require a running Compose stack, and some also require imported data.
+
+```powershell
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+To use frontend hot reload with the running stack, set `$env:BACKEND_URL='http://127.0.0.1:3000'` and run `npm run dev -- --port 3001` from the `frontend` directory.
+
+To run the backend directly, set `DATABASE_URL` to point to a development database. From the repository root, run `dotnet run --project backend/GarminAnalytics.Api --urls http://127.0.0.1:5080`.
+
+### API contract
+
+The frontend types in `frontend/src/lib/api.generated.ts` come from the checked-in API contract in `docs/openapi.json`. After changing the API, start the updated backend locally. Then run these commands from the repository root to refresh the contract and regenerate the types.
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:5080/openapi/v1.json -OutFile docs/openapi.json
+npm --prefix frontend run generate:api
+```
+
+### Schema changes
+
+Create a migration with `dotnet ef migrations add NAME --project backend/GarminAnalytics.Api`, then review the generated migration.
+
+### Releases
+
+Pushing a `vX.Y.Z` tag starts the [release workflow](.github/workflows/release.yml). The workflow tests the code, builds and smoke-tests the images on native amd64 and arm64 runners, and publishes them to GitHub Container Registry (GHCR) as `vX.Y.Z`, `latest`, and `sha-<commit>`. It then creates a release whose notes list the pull requests merged since the previous release, grouped by label as configured in [`.github/release.yml`](.github/release.yml). To add highlights or migration steps above that list, commit `docs/releases/vX.Y.Z.md` before tagging.

@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+*.log
+data/
+**/bin/
+**/obj/
+**/node_modules/
+**/.next/
+**/test-results/
+**/playwright-report/
+**/*.tsbuildinfo
+.local/
+backups/
+*.user
