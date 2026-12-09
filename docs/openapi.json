@@ -13,7 +13,7 @@
     "/health": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "System"
         ],
         "responses": {
           "200": {
@@ -25,7 +25,7 @@
     "/api/system": {
       "get": {
         "tags": [
-          "SystemEndpoint"
+          "System"
         ],
         "operationId": "GetSystemStatus",
         "responses": {
@@ -45,7 +45,7 @@
     "/api/metrics": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Analytics"
         ],
         "operationId": "GetMetrics",
         "responses": {
@@ -68,7 +68,7 @@
     "/api/config": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Analytics"
         ],
         "operationId": "GetConfig",
         "responses": {
@@ -88,7 +88,7 @@
     "/api/overview": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Analytics"
         ],
         "operationId": "GetOverview",
         "responses": {
@@ -108,7 +108,7 @@
     "/api/series": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Analytics"
         ],
         "operationId": "GetSeries",
         "parameters": [
@@ -172,7 +172,7 @@
     "/api/activities": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Activities"
         ],
         "operationId": "GetActivities",
         "parameters": [
@@ -228,7 +228,7 @@
     "/api/activities/{id}": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Activities"
         ],
         "operationId": "GetActivity",
         "parameters": [
@@ -262,7 +262,7 @@
     "/api/sync": {
       "get": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Sync"
         ],
         "operationId": "GetSyncStatus",
         "responses": {
@@ -280,7 +280,7 @@
       },
       "post": {
         "tags": [
-          "GarminAnalytics.Api"
+          "Sync"
         ],
         "operationId": "RequestSync",
         "requestBody": {
@@ -1110,10 +1110,16 @@
   },
   "tags": [
     {
-      "name": "GarminAnalytics.Api"
+      "name": "Activities"
     },
     {
-      "name": "SystemEndpoint"
+      "name": "Analytics"
+    },
+    {
+      "name": "Sync"
+    },
+    {
+      "name": "System"
     }
   ]
 }

@@ -1,0 +1,38 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace GarminAnalytics;
+
+public static class ActivityEndpoints
+{
+    // Activity detail keeps every sample in storage but sends the browser about this many points.
+    private const int MaxSamples = 2000;
+
+    public static IEndpointRouteBuilder MapActivityEndpoints(this IEndpointRouteBuilder app)
+    {
+        var api = app.MapGroup("/api/activities").WithTags("Activities");
+        api.MapGet("", List).WithName("GetActivities");
+        api.MapGet("/{id:long}", Get).WithName("GetActivity");
+        return app;
+    }
+
+    private static async Task<ActivityPage> List(AppDb db, CancellationToken ct, DateOnly? from = null, DateOnly? to = null, int offset = 0, int limit = 25)
+    {
+        if (offset < 0 || limit is < 1 or > 100 || from > to)
+            throw new ArgumentException("Invalid pagination or date range.");
+        var q = db.Runs.AsNoTracking().Where(x => (from == null || x.Date >= from) && (to == null || x.Date <= to));
+        var page = await q.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Skip(offset).Take(limit).ToListAsync(ct);
+        return new ActivityPage(page.Select(Metrics.Dto).ToList(), await q.CountAsync(ct), offset, limit);
+    }
+
+    private static async Task<Results<Ok<RunDetail>, NotFound>> Get(long id, AppDb db, CancellationToken ct)
+    {
+        var run = await db.Runs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (run is null)
+            return TypedResults.NotFound();
+        var laps = await db.Laps.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index).ToListAsync(ct);
+        var samples = await db.Samples.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index).ToListAsync(ct);
+        var step = Math.Max(1, (int)Math.Ceiling(samples.Count / (double)MaxSamples));
+        return TypedResults.Ok(new RunDetail(Metrics.Dto(run), laps, samples.Where((_, i) => i % step == 0 || i == samples.Count - 1).ToList()));
+    }
+}
