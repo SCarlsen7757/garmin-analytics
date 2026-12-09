@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/GarminAnalytics.Api/GarminAnalytics.Api.csproj" />
+    <Project Path="backend/GarminAnalytics.Tests/GarminAnalytics.Tests.csproj" />
+  </Folder>
+</Solution>

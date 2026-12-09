@@ -1,0 +1,1119 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "GarminAnalytics.Api | v1",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:5080"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/system": {
+      "get": {
+        "tags": [
+          "SystemEndpoint"
+        ],
+        "operationId": "GetSystemStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "GetMetrics",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetricDefinition"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "GetConfig",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/overview": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "GetOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/series": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "GetSeries",
+        "parameters": [
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "week"
+            }
+          },
+          {
+            "name": "comparison",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "none"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activities": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "GetActivities",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activities/{id}": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "GetActivity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/sync": {
+      "get": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "GetSyncStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "GarminAnalytics.Api"
+        ],
+        "operationId": "RequestSync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncAccepted"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActivityPage": {
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AppConfig": {
+        "required": [
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          }
+        }
+      },
+      "Capability": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ImportCheckpoint": {
+        "required": [
+          "name",
+          "status",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportOperation": {
+        "required": [
+          "startedAt",
+          "completedAt",
+          "phase",
+          "status",
+          "durationSeconds",
+          "rowsWritten"
+        ],
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowsWritten": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MetricDefinition": {
+        "required": [
+          "id",
+          "label",
+          "unit",
+          "group",
+          "aggregation"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "aggregation": {
+            "type": "string"
+          }
+        }
+      },
+      "MetricSeries": {
+        "required": [
+          "metric",
+          "points",
+          "comparison"
+        ],
+        "type": "object",
+        "properties": {
+          "metric": {
+            "$ref": "#/components/schemas/MetricDefinition"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            }
+          },
+          "comparison": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            }
+          }
+        }
+      },
+      "Overview": {
+        "required": [
+          "today",
+          "last7DaysStart",
+          "latest",
+          "last7DaysDistanceKm",
+          "last7DaysDurationSeconds",
+          "last7DaysRuns",
+          "last7DaysElevationM",
+          "earliestDate"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "last7DaysStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "latest": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Point"
+            }
+          },
+          "last7DaysDistanceKm": {
+            "type": "number",
+            "format": "double"
+          },
+          "last7DaysDurationSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "last7DaysRuns": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last7DaysElevationM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "earliestDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "Point": {
+        "required": [
+          "date",
+          "value",
+          "observations"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "observations": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RequestMetrics": {
+        "required": [
+          "requests",
+          "failures",
+          "rateLimits",
+          "retries",
+          "averageMs",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failures": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rateLimits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "retries": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "averageMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RunDetail": {
+        "required": [
+          "activity",
+          "laps",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/RunDto"
+          },
+          "laps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunLap"
+            }
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunSample"
+            }
+          }
+        }
+      },
+      "RunDto": {
+        "required": [
+          "id",
+          "name",
+          "date",
+          "startedAt",
+          "distanceKm",
+          "durationSeconds",
+          "elevationM",
+          "averageHr",
+          "pace",
+          "detailStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "distanceKm": {
+            "type": "number",
+            "format": "double"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "elevationM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageHr": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "detailStatus": {
+            "type": "string"
+          }
+        }
+      },
+      "RunLap": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distanceKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "durationSeconds": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageHr": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageCadence": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ascentM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "descentM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "RunSample": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "distanceKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "heartRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "elevationM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cadence": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "RuntimeMetrics": {
+        "required": [
+          "startedAt",
+          "uptimeSeconds",
+          "lastHeartbeat",
+          "current",
+          "recentOperations",
+          "garmin",
+          "rowsWritten",
+          "rowsPerMinute"
+        ],
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uptimeSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastHeartbeat": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImportOperation"
+              }
+            ]
+          },
+          "recentOperations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportOperation"
+            }
+          },
+          "garmin": {
+            "$ref": "#/components/schemas/RequestMetrics"
+          },
+          "rowsWritten": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowsPerMinute": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SeriesResponse": {
+        "required": [
+          "from",
+          "to",
+          "bucket",
+          "comparisonFrom",
+          "comparisonTo",
+          "series"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "comparisonFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "comparisonTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricSeries"
+            }
+          }
+        }
+      },
+      "SyncAccepted": {
+        "required": [
+          "queued"
+        ],
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SyncRequest": {
+        "type": "object",
+        "properties": {
+          "ifStale": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SyncStatus": {
+        "required": [
+          "configured",
+          "lastSuccess",
+          "phase",
+          "error",
+          "busy",
+          "historyComplete",
+          "historyCursor",
+          "capabilities"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "lastSuccess": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "busy": {
+            "type": "boolean"
+          },
+          "historyComplete": {
+            "type": "boolean"
+          },
+          "historyCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          }
+        }
+      },
+      "SystemJob": {
+        "required": [
+          "id",
+          "requestedAt",
+          "completedAt",
+          "status",
+          "attempts",
+          "notBefore",
+          "turnaroundSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notBefore": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "turnaroundSeconds": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SystemStatus": {
+        "required": [
+          "api",
+          "database",
+          "databaseLatencyMs",
+          "worker",
+          "configured",
+          "observedAt",
+          "runtime",
+          "phase",
+          "error",
+          "lastSuccess",
+          "queuedJobs",
+          "runningJobs",
+          "pendingFiles",
+          "completedFiles",
+          "unavailableFiles",
+          "checkpoints",
+          "jobs"
+        ],
+        "type": "object",
+        "properties": {
+          "api": {
+            "type": "string"
+          },
+          "database": {
+            "type": "string"
+          },
+          "databaseLatencyMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "worker": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/RuntimeMetrics"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastSuccess": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "queuedJobs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "runningJobs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pendingFiles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completedFiles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unavailableFiles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportCheckpoint"
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemJob"
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "GarminAnalytics.Api"
+    },
+    {
+      "name": "SystemEndpoint"
+    }
+  ]
+}

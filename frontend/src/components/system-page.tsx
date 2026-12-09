@@ -1,0 +1,338 @@
+"use client";
+import { useId } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, unwrap } from "@/lib/api";
+import { useTimeZone, zoneLabel } from "@/lib/time-zone";
+import { Button } from "./ui/button";
+
+function timestamp(value: string | null | undefined, timeZone?: string) {
+  return value
+    ? new Date(value).toLocaleString("en-GB", {
+        timeZone,
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "—";
+}
+function duration(seconds?: number | null) {
+  if (seconds == null) return "—";
+  if (seconds < 60) return `${seconds.toFixed(1)}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+}
+function Facts({ items }: { items: [string, React.ReactNode][] }) {
+  return (
+    <dl className="system-facts">
+      {items.map(([label, value]) => (
+        <div key={label} style={{ display: "contents" }}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default function SystemPage() {
+  const timeZone = useTimeZone();
+  const operationsCaption = useId();
+  const jobsCaption = useId();
+  const query = useQuery({
+    queryKey: ["system"],
+    queryFn: () => unwrap(api.GET("/api/system")),
+    refetchInterval: 5000,
+  });
+  const sync = useQuery({
+    queryKey: ["sync"],
+    queryFn: () => unwrap(api.GET("/api/sync")),
+    refetchInterval: 10000,
+  });
+  if (query.isError && !query.data)
+    return (
+      <div className="notice" role="alert">
+        Backend status is unavailable.
+        <Button variant="outline" onClick={() => query.refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  if (!query.data) return <div className="panel chart-loading">Loading system status…</div>;
+  const s = query.data;
+  const r = s.runtime;
+  const active = r.current;
+  const healthy = (status: string) => ["online", "connected"].includes(status);
+  return (
+    <>
+      <ul className="system-services" role="list" aria-label="Service health">
+        {[
+          ["API", s.api],
+          ["Database", s.database],
+          ["Worker", s.worker],
+        ].map(([name, status]) => (
+          <li className="system-service" key={name}>
+            <span className={`status-dot ${healthy(status) ? "online" : ""}`} />
+            <strong>{name}</strong>
+            <span>{status}</span>
+          </li>
+        ))}
+      </ul>
+      {query.isError && (
+        <div role="alert" className="notice">
+          Connection interrupted. Showing the last received status.
+          <Button variant="outline" onClick={() => query.refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {s.error && (
+        <div role="alert" className="notice">
+          {s.error}
+        </div>
+      )}
+      <div className="two-col">
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Current import</h2>
+            <span>{active ? "Processing" : "Idle"}</span>
+          </div>
+          <p className="system-phase">{active?.phase ?? s.phase}</p>
+          <Facts
+            items={[
+              ["Current operation elapsed", active ? duration(active.durationSeconds) : "—"],
+              [
+                "Current operation rows written",
+                active?.rowsWritten?.toLocaleString("en-GB") ?? "—",
+              ],
+              ["Queued / running refresh jobs", `${s.queuedJobs} / ${s.runningJobs}`],
+              [
+                "Next retry",
+                s.jobs.find((j) => j.status === "queued" && j.attempts > 0)
+                  ? timestamp(
+                      s.jobs.find((j) => j.status === "queued" && j.attempts > 0)!.notBefore,
+                      timeZone,
+                    )
+                  : "None scheduled",
+              ],
+              ["Last successful refresh", timestamp(s.lastSuccess, timeZone)],
+            ]}
+          />
+          <p className="muted-hint">
+            Historical backfill runs between refresh jobs. Discovery has no known record total, so
+            no estimated percentage is shown.
+          </p>
+        </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Backend performance</h2>
+            <span>Since startup</span>
+          </div>
+          <Facts
+            items={[
+              ["Uptime", duration(r.uptimeSeconds)],
+              ["Database connectivity check", `${s.databaseLatencyMs.toFixed(1)} ms`],
+              ["Garmin requests", r.garmin.requests.toLocaleString("en-GB")],
+              [
+                "Average Garmin request time",
+                r.garmin.averageMs == null
+                  ? "No requests yet"
+                  : `${r.garmin.averageMs.toFixed(0)} ms`,
+              ],
+              ["Failed requests / rate limits", `${r.garmin.failures} / ${r.garmin.rateLimits}`],
+              ["Retry events", r.garmin.retries.toLocaleString("en-GB")],
+              ["Import rows written", r.rowsWritten.toLocaleString("en-GB")],
+              ["Average write throughput", `${r.rowsPerMinute.toFixed(1)} rows/min`],
+              ["Worker heartbeat", timestamp(r.lastHeartbeat, timeZone)],
+            ]}
+          />
+        </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Import checkpoints</h2>
+            <span>Persisted</span>
+          </div>
+          {s.checkpoints.length ? (
+            <ul className="system-checkpoints" role="list">
+              {s.checkpoints.map((c) => (
+                <li className="system-checkpoint" key={c.name}>
+                  <div>
+                    {c.name}
+                    <small>{c.detail}</small>
+                  </div>
+                  <span>{c.status}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted-hint">
+              {s.database === "connected"
+                ? "No import has started yet."
+                : "Checkpoints unavailable while the database is offline."}
+            </p>
+          )}
+        </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>File processing queue</h2>
+            <span>Persisted</span>
+          </div>
+          <Facts
+            items={[
+              ["Pending", s.database === "connected" ? s.pendingFiles : "—"],
+              ["Processed", s.database === "connected" ? s.completedFiles : "—"],
+              ["Unavailable / unsupported", s.database === "connected" ? s.unavailableFiles : "—"],
+            ]}
+          />
+          {s.database === "connected" &&
+            s.pendingFiles + s.completedFiles + s.unavailableFiles > 0 && (
+              <>
+                <progress
+                  aria-label="Discovered file queue processed"
+                  max={s.pendingFiles + s.completedFiles + s.unavailableFiles}
+                  value={s.completedFiles + s.unavailableFiles}
+                  style={{ width: "100%", marginTop: 24, accentColor: "var(--primary)" }}
+                />
+                <p className="muted-hint">
+                  Of files discovered so far. The queue can grow during discovery.
+                </p>
+              </>
+            )}
+        </section>
+      </div>
+      <section className="panel" id="data-availability">
+        <div className="panel-heading">
+          <div>
+            <h2>Garmin data availability</h2>
+            <p>
+              Individual metrics can be missing even when a source is connected. Historical data
+              loads in the background, and gaps may fill as import progresses.
+            </p>
+          </div>
+        </div>
+        {sync.data?.capabilities.length ? (
+          <ul className="system-checkpoints" role="list">
+            {sync.data.capabilities.map((c) => (
+              <li className="system-checkpoint" key={c.name}>
+                <div>{c.name}</div>
+                <span>
+                  {c.status === "unavailable"
+                    ? "Unavailable from Garmin"
+                    : c.status === "available-no-data"
+                      ? "Supported · no records returned"
+                      : "Connected"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted-hint">
+            {sync.isError
+              ? "Data availability could not be loaded."
+              : "Data sources are checked during the first import."}
+          </p>
+        )}
+      </section>
+      <section className="panel system-table">
+        <div className="panel-heading">
+          <div>
+            <h2>Recent import operations</h2>
+            <p>Last 30 operations since startup · includes backfill and refresh work</p>
+          </div>
+        </div>
+        {r.recentOperations.length ? (
+          <div
+            className="table-scroll"
+            tabIndex={0}
+            role="region"
+            aria-labelledby={operationsCaption}
+          >
+            <table>
+              <caption id={operationsCaption} className="visually-hidden">
+                Recent import operations
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Started</th>
+                  <th scope="col">Phase</th>
+                  <th scope="col">Outcome</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col">Rows written</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.recentOperations.map((o, i) => (
+                  <tr key={`${o.startedAt}-${i}`}>
+                    <th scope="row">{timestamp(o.startedAt, timeZone)}</th>
+                    <td>{o.phase}</td>
+                    <td>{o.status}</td>
+                    <td>{duration(o.durationSeconds)}</td>
+                    <td>{o.rowsWritten}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted-hint">No completed operations since backend startup.</p>
+        )}
+      </section>
+      <section className="panel system-table">
+        <div className="panel-heading">
+          <div>
+            <h2>Refresh job history</h2>
+            <p>Last 30 persisted jobs · turnaround includes queue and retry waits</p>
+          </div>
+        </div>
+        {s.jobs.length ? (
+          <div className="table-scroll" tabIndex={0} role="region" aria-labelledby={jobsCaption}>
+            <table>
+              <caption id={jobsCaption} className="visually-hidden">
+                Refresh job history
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Job</th>
+                  <th scope="col">Requested</th>
+                  <th scope="col">Completed</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Retries</th>
+                  <th scope="col">Turnaround</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.jobs.map((j) => (
+                  <tr key={j.id}>
+                    <th scope="row">#{j.id}</th>
+                    <td>{timestamp(j.requestedAt, timeZone)}</td>
+                    <td>{timestamp(j.completedAt, timeZone)}</td>
+                    <td>{j.status}</td>
+                    <td>{j.attempts}</td>
+                    <td>{duration(j.turnaroundSeconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted-hint">
+            {s.database === "connected"
+              ? "No refresh jobs recorded."
+              : "Job history unavailable while the database is offline."}
+          </p>
+        )}
+      </section>
+      <p className="muted-hint">
+        Request counters and operation timings reset when the backend restarts. Rows written include
+        inserts and updates to import records, payloads, and source status, so they are not counts
+        of unique records. Throughput is averaged over uptime. Refresh jobs and checkpoints survive
+        restarts.
+      </p>
+      <p className="system-updated">
+        Updated {timestamp(s.observedAt, timeZone)} {zoneLabel(timeZone)} time · refreshes every 5
+        seconds
+      </p>
+    </>
+  );
+}
