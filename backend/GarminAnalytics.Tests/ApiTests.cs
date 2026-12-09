@@ -35,6 +35,7 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [InlineData("/api/series?metrics=notAMetric&from=2026-10-01&to=2026-10-10", "Unknown metric")]
     [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&bucket=year", "Bucket must be")]
     [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=decade", "Comparison must be")]
+    [InlineData("/api/series?metrics=sleep,deep,light,rem,awake,sleepScore,bedtime,wakeTime,hrv,restingHr,stress,steps,weight&from=2026-10-01&to=2026-10-10", "Select between 1 and 12 metrics")]
     [InlineData("/api/activities?limit=1000", "Invalid pagination")]
     public async Task InvalidRequestsReturnProblemDetails(string url, string detail)
     {

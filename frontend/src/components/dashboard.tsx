@@ -708,18 +708,8 @@ function SeriesPanel({
   const result = useQuery({
     queryKey: ["series", ids, selection],
     enabled: !!selection.from && !!selection.to,
-    queryFn: async ({ signal }) => {
-      // The API accepts two metrics per request, so combine batches for sleep-stage stacks.
-      const metrics = ids.split(",");
-      const batches: string[] = [];
-      for (let i = 0; i < metrics.length; i += 2) batches.push(metrics.slice(i, i + 2).join(","));
-      const results = await Promise.all(
-        batches.map((metrics) =>
-          unwrap(api.GET("/api/series", { signal, params: { query: { metrics, ...selection } } })),
-        ),
-      );
-      return { ...results[0], series: results.flatMap((result) => result.series) };
-    },
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/series", { signal, params: { query: { metrics: ids, ...selection } } })),
     // Keep the current chart on screen while a new period loads so it can animate across.
     placeholderData: keepPreviousData,
     refetchInterval: 60000,

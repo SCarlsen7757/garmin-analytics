@@ -49,13 +49,16 @@ public static class Metrics
     };
     public static List<Point> Aggregate(MetricDefinition metric, DateOnly from, DateOnly to, string bucket, IEnumerable<DailyMetric> readings, IEnumerable<Run> runs)
     {
-        var days = readings.Where(x => x.Metric == metric.Id && x.Date >= from && x.Date <= to).ToList();
-        var activities = runs.Where(x => x.Date >= from && x.Date <= to).ToList();
+        // Group once by bucket start, then walk the buckets so empty ones stay null gaps.
+        var days = readings.Where(x => x.Metric == metric.Id && x.Date >= from && x.Date <= to)
+            .GroupBy(x => Bucket(x.Date, bucket)).ToDictionary(g => g.Key, g => g.Select(x => x.Value).ToList());
+        var activities = runs.Where(x => x.Date >= from && x.Date <= to)
+            .GroupBy(x => Bucket(x.Date, bucket)).ToDictionary(g => g.Key, g => g.ToList());
         var points = new List<Point>();
         for (var start = Bucket(from, bucket); start <= to; start = bucket == "month" ? start.AddMonths(1) : start.AddDays(bucket == "week" ? 7 : 1))
         {
-            var values = days.Where(x => Bucket(x.Date, bucket) == start).Select(x => x.Value).ToList();
-            var rs = activities.Where(x => Bucket(x.Date, bucket) == start).ToList();
+            var values = days.GetValueOrDefault(start) ?? [];
+            var rs = activities.GetValueOrDefault(start) ?? [];
             double? value = null;
             if (metric.Group == "running" && rs.Count > 0)
             {

@@ -119,22 +119,14 @@ async function loadRuns(selection: { from: string; to: string }, signal: AbortSi
 }
 
 async function loadDaily(ids: string[], selection: Selection, signal: AbortSignal): Promise<Daily> {
-  const batches: string[][] = [];
-  for (let i = 0; i < ids.length; i += 2) batches.push(ids.slice(i, i + 2));
-  const results = await Promise.all(
-    batches.map((batch) =>
-      unwrap(
-        api.GET("/api/series", {
-          signal,
-          params: { query: { ...selection, metrics: batch.join(","), bucket: "day" } },
-        }),
-      ),
-    ),
+  const result = await unwrap(
+    api.GET("/api/series", {
+      signal,
+      params: { query: { ...selection, metrics: ids.join(","), bucket: "day" } },
+    }),
   );
   return Object.fromEntries(
-    results.flatMap((r) =>
-      r.series.map((s) => [s.metric.id, { current: s.points, previous: s.comparison }]),
-    ),
+    result.series.map((s) => [s.metric.id, { current: s.points, previous: s.comparison }]),
   );
 }
 

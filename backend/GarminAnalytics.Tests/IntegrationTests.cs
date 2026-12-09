@@ -210,6 +210,32 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         Assert.Equal(1.5, (await db.Metrics.SingleAsync(x => x.Metric == "wakeTime", TestContext.Current.CancellationToken)).Value);
     }
     [Fact]
+    public async Task SeriesReturnsSeveralMetricsInOneRequest()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var d = new DateOnly(2026, 10, 19); // Monday
+        db.Metrics.AddRange(
+            new DailyMetric { Date = d, Metric = "sleep", Value = 7 },
+            new DailyMetric { Date = d.AddDays(1), Metric = "sleep", Value = 8 },
+            new DailyMetric { Date = d, Metric = "hrv", Value = 50 },
+            new DailyMetric { Date = d, Metric = "steps", Value = 4000 },
+            new DailyMetric { Date = d.AddDays(2), Metric = "steps", Value = 6000 },
+            new DailyMetric { Date = d, Metric = "stress", Value = 30 });
+        db.Runs.Add(new() { Id = 501, Name = "Run", Date = d.AddDays(3), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+        var result = await new Analytics(db, Calendar(clock)).Series("sleep,hrv,steps,distance", d, d.AddDays(13), "week", "none", TestContext.Current.CancellationToken);
+        Assert.Equal(["sleep", "hrv", "steps", "distance"], result.Series.Select(s => s.Metric.Id));
+        var week = result.Series.ToDictionary(s => s.Metric.Id, s => s.Points[0]);
+        Assert.Equal(7.5, week["sleep"].Value);
+        Assert.Equal(50, week["hrv"].Value);
+        Assert.Equal(10000, week["steps"].Value);
+        Assert.Equal(10, week["distance"].Value);
+        // The second week has no readings or runs: gaps, not zeros.
+        Assert.All(result.Series, s => Assert.Null(s.Points[1].Value));
+    }
+    [Fact]
     public async Task PartialFailureCanResumeWithoutDuplicates()
     {
         await fixture.Clear();
