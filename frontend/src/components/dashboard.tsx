@@ -36,7 +36,15 @@ import {
   type DisplayKind,
   type Schema,
 } from "@/lib/api";
-import { dateLabel, displayLabel, durationLabel, range, showsUnit, today, valueLabel } from "@/lib/dates";
+import { dateLabel, range, today } from "@/lib/dates";
+import {
+  displayLabel,
+  durationLabel,
+  showsUnit,
+  timeOfDay,
+  valueLabel,
+} from "@/lib/format";
+import { ChartError } from "./echart";
 import { useTimeZone, useTimeZoneConfig } from "@/lib/time-zone";
 import { getViewTitle, navViewTitles, runListId } from "@/lib/views";
 import type { ChartSeries, ChartType } from "./chart";
@@ -231,7 +239,7 @@ function Shell({ page, activityId, range: initialRange, sidebar: initialSidebar 
   // Measured at the last status poll (every 10 seconds), so rendering stays pure.
   const staleMs = lastSuccess ? status.dataUpdatedAt - lastSuccess.getTime() : 0;
   const refreshedAt = lastSuccess
-    ? lastSuccess.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone })
+    ? timeOfDay(lastSuccess, timeZone)
     : null;
   const serviceError = status.isError || sync.isError;
   let health: { tone: "busy" | "warn" | "error"; title: string; detail: string } | null;
@@ -449,11 +457,7 @@ function Shell({ page, activityId, range: initialRange, sidebar: initialSidebar 
                   {activeRun.data && (
                     <p className="header-subtitle">
                       {dateLabel(activeRun.data.activity.date)} ·{" "}
-                      {new Date(activeRun.data.activity.startedAt).toLocaleTimeString("en-GB", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        timeZone,
-                      })}
+                      {timeOfDay(activeRun.data.activity.startedAt, timeZone)}
                     </p>
                   )}
                 </div>
@@ -800,12 +804,7 @@ function SeriesPanel({
         )}
       </div>
       {result.isError ? (
-        <div className="chart-empty chart-placeholder" role="alert">
-          Could not load this chart.
-          <Button variant="outline" onClick={() => result.refetch()}>
-            Retry
-          </Button>
-        </div>
+        <ChartError onRetry={result.refetch} />
       ) : result.isPending ? (
         <div className="chart-loading chart-placeholder">Loading readings…</div>
       ) : (
@@ -1372,11 +1371,7 @@ function RunList({ selection, backHref }: { selection: Selection; backHref: stri
                     </th>
                     <td>{dateLabel(r.date)}</td>
                     <td>
-                      {new Date(r.startedAt).toLocaleTimeString("en-GB", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        timeZone,
-                      })}
+                      {timeOfDay(r.startedAt, timeZone)}
                     </td>
                     <td>{valueLabel(r.distanceKm, "km")} km</td>
                     <td>{displayLabel(r.durationSeconds / 3600, "hours")}</td>

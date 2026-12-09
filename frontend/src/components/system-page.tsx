@@ -3,26 +3,9 @@ import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api";
 import { useTimeZone, zoneLabel } from "@/lib/time-zone";
+import { elapsedLabel, timestampLabel } from "@/lib/format";
 import { Button } from "./ui/button";
 
-function timestamp(value: string | null | undefined, timeZone?: string) {
-  return value
-    ? new Date(value).toLocaleString("en-GB", {
-        timeZone,
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : "—";
-}
-function duration(seconds?: number | null) {
-  if (seconds == null) return "—";
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
-  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
-}
 function Facts({ items }: { items: [string, React.ReactNode][] }) {
   return (
     <dl className="system-facts">
@@ -101,7 +84,7 @@ export default function SystemPage() {
           <p className="system-phase">{active?.phase ?? s.phase}</p>
           <Facts
             items={[
-              ["Current operation elapsed", active ? duration(active.durationSeconds) : "—"],
+              ["Current operation elapsed", active ? elapsedLabel(active.durationSeconds) : "—"],
               [
                 "Current operation rows written",
                 active?.rowsWritten?.toLocaleString("en-GB") ?? "—",
@@ -110,13 +93,13 @@ export default function SystemPage() {
               [
                 "Next retry",
                 s.jobs.find((j) => j.status === "queued" && j.attempts > 0)
-                  ? timestamp(
+                  ? timestampLabel(
                       s.jobs.find((j) => j.status === "queued" && j.attempts > 0)!.notBefore,
                       timeZone,
                     )
                   : "None scheduled",
               ],
-              ["Last successful refresh", timestamp(s.lastSuccess, timeZone)],
+              ["Last successful refresh", timestampLabel(s.lastSuccess, timeZone)],
             ]}
           />
           <p className="muted-hint">
@@ -131,7 +114,7 @@ export default function SystemPage() {
           </div>
           <Facts
             items={[
-              ["Uptime", duration(r.uptimeSeconds)],
+              ["Uptime", elapsedLabel(r.uptimeSeconds)],
               ["Database connectivity check", `${s.databaseLatencyMs.toFixed(1)} ms`],
               ["Garmin requests", r.garmin.requests.toLocaleString("en-GB")],
               [
@@ -144,7 +127,7 @@ export default function SystemPage() {
               ["Retry events", r.garmin.retries.toLocaleString("en-GB")],
               ["Import rows written", r.rowsWritten.toLocaleString("en-GB")],
               ["Average write throughput", `${r.rowsPerMinute.toFixed(1)} rows/min`],
-              ["Worker heartbeat", timestamp(r.lastHeartbeat, timeZone)],
+              ["Worker heartbeat", timestampLabel(r.lastHeartbeat, timeZone)],
             ]}
           />
         </section>
@@ -264,10 +247,10 @@ export default function SystemPage() {
               <tbody>
                 {r.recentOperations.map((o, i) => (
                   <tr key={`${o.startedAt}-${i}`}>
-                    <th scope="row">{timestamp(o.startedAt, timeZone)}</th>
+                    <th scope="row">{timestampLabel(o.startedAt, timeZone)}</th>
                     <td>{o.phase}</td>
                     <td>{o.status}</td>
-                    <td>{duration(o.durationSeconds)}</td>
+                    <td>{elapsedLabel(o.durationSeconds)}</td>
                     <td>{o.rowsWritten}</td>
                   </tr>
                 ))}
@@ -305,11 +288,11 @@ export default function SystemPage() {
                 {s.jobs.map((j) => (
                   <tr key={j.id}>
                     <th scope="row">#{j.id}</th>
-                    <td>{timestamp(j.requestedAt, timeZone)}</td>
-                    <td>{timestamp(j.completedAt, timeZone)}</td>
+                    <td>{timestampLabel(j.requestedAt, timeZone)}</td>
+                    <td>{timestampLabel(j.completedAt, timeZone)}</td>
                     <td>{j.status}</td>
                     <td>{j.attempts}</td>
-                    <td>{duration(j.turnaroundSeconds)}</td>
+                    <td>{elapsedLabel(j.turnaroundSeconds)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -330,8 +313,8 @@ export default function SystemPage() {
         restarts.
       </p>
       <p className="system-updated">
-        Updated {timestamp(s.observedAt, timeZone)} {zoneLabel(timeZone)} time · refreshes every 5
-        seconds
+        Updated {timestampLabel(s.observedAt, timeZone)} {zoneLabel(timeZone)} time · refreshes
+        every 5 seconds
       </p>
     </>
   );

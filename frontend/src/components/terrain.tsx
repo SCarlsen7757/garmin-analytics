@@ -5,7 +5,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
 import type { DisplayKind } from "@/lib/api";
-import { dateLabel, displayLabel, showsUnit } from "@/lib/dates";
+import { dateLabel } from "@/lib/dates";
+import { displayLabel, showsUnit } from "@/lib/format";
 
 type Point = { date: string; value?: number | null };
 

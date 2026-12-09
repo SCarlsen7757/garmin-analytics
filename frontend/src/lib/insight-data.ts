@@ -1,4 +1,5 @@
 import { shift } from "./dates";
+import { shortWeekdays, weekdays } from "./format";
 
 export type Reading = { date: string; value?: number | null };
 export type Pair = { date: string; x: number; y: number; name?: string };
@@ -42,9 +43,7 @@ export function sleepComposition(stages: Reading[][]) {
 }
 
 export function weeklyHealth(stress: Reading[], battery: Reading[]) {
-  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(
-    (name) => ({ name, count: 0, stress: 0, battery: 0 }),
-  );
+  const days = weekdays.map((name) => ({ name, count: 0, stress: 0, battery: 0 }));
   for (const pair of pairReadings(stress, battery)) {
     const weekday = new Date(`${pair.date}T12:00:00Z`).getUTCDay();
     if (!Number.isFinite(weekday) || pair.x < 0 || pair.x > 100 || pair.y < 0 || pair.y > 100)
@@ -92,7 +91,7 @@ export function pairNextDay(first: Reading[], second: Reading[]) {
 }
 
 export function weekdayAverage(readings: Reading[]) {
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => ({
+  const days = shortWeekdays.map((name) => ({
     name,
     count: 0,
     total: 0,
@@ -168,9 +167,7 @@ export function runStartWindows(runs: { startedAt: string }[], timeZone: string)
 }
 
 export function weeklyRhythm(runs: { date: string; durationSeconds: number }[]) {
-  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(
-    (name) => ({ name, seconds: 0, runs: 0, share: 0 }),
-  );
+  const days = weekdays.map((name) => ({ name, seconds: 0, runs: 0, share: 0 }));
   for (const run of runs) {
     // Garmin's activity date is already local, so don't shift it through the browser timezone.
     const weekday = new Date(`${run.date}T12:00:00Z`).getUTCDay();
