@@ -85,6 +85,64 @@ public sealed class MigrationTests(DatabaseFixture fixture) : IClassFixture<Data
     }
 
     [Fact]
+    public async Task StoredResponsesAreSplitIntoOnePayloadPerRecord()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = await FreshDatabase();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261209194807_SourceCheckpoints", ct);
+        // Two overlapping sleep windows (the newer one corrected the 25th), an error body where HRV was expected,
+        // and the other shapes the importer stored by URL.
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "Payloads" ("Key", "Json", "RetrievedAt") VALUES
+            ('/sleep-service/sleep/dailySleepSummariesByDate?startDate=2026-10-01&endDate=2026-10-25',
+             '[{{"calendarDate":"2026-10-24","sleepTimeSeconds":21600}},{{"calendarDate":"2026-10-25","sleepTimeSeconds":18000}}]', '2026-10-26T06:00:00Z'),
+            ('/sleep-service/sleep/dailySleepSummariesByDate?startDate=2026-10-19&endDate=2026-10-26',
+             '[{{"calendarDate":"2026-10-25","sleepTimeSeconds":25200,"sleepStartTimestampGMT":"2026-10-24T21:30:00Z","sleepEndTimestampGMT":"2026-10-25T05:30:00Z"}},{{"sleepTimeSeconds":1}}]', '2026-10-27T06:00:00Z'),
+            ('/hrv-service/hrv/daily/2026-10-01/2026-10-25', '{{"message":"Service unavailable"}}', '2026-10-26T06:00:00Z'),
+            ('/hrv-service/hrv/daily/2026-10-19/2026-10-26', '{{"hrvSummaries":[{{"calendarDate":"2026-10-25","lastNightAvg":48}}]}}', '2026-10-27T06:00:00Z'),
+            ('/weight-service/weight/range/2026-10-19/2026-10-26', '{{"dailyWeightSummaries":[{{"summaryDate":"2026-10-25","latestWeight":{{"weight":80200}}}}]}}', '2026-10-27T06:00:00Z'),
+            ('/usersummary-service/v2/dailysummaries?startDate=2026-01-01&endDate=2026-10-26', '{{"data":[{{"calendarDate":"2026-10-25","heartRate":{{"restingValue":51}}}}]}}', '2026-10-27T06:00:00Z'),
+            ('/activitylist-service/activities/search/activities?activityType=running&start=0&limit=50', '[{{"activityId":1}}]', '2026-10-27T06:00:00Z'),
+            ('/activity-service/activity/1', '{{"activityId":1}}', '2026-10-27T06:00:00Z'),
+            ('run/1', '{{"activityId":1,"activityName":"Ridge loop","startTimeGMT":"2026-10-25T08:00:00Z","startTimeLocal":"2026-10-25T09:00:00","distance":12000,"duration":5400}}', '2026-10-27T06:00:00Z');
+            INSERT INTO "Payloads" ("Key", "Json", "File", "RetrievedAt") VALUES ('fit/1', '{{}}', '\x0102', '2026-10-27T06:00:00Z');
+            INSERT INTO "Metrics" ("Date", "Metric", "Value") VALUES ('2026-10-25', 'bedtime', 11.5), ('2026-10-25', 'sleep', 7);
+            """, ct);
+
+        await migrator.MigrateAsync(null, ct);
+
+        var payloads = await db.Payloads.AsNoTracking().OrderBy(x => x.Key).ToDictionaryAsync(x => x.Key, ct);
+        Assert.Equal(["activity/1", "daily-summary/2026-10-25", "fit/1", "hrv/2026-10-25", "sleep/2026-10-24", "sleep/2026-10-25", "weight/2026-10-25"], payloads.Keys);
+        Assert.Contains("25200", payloads["sleep/2026-10-25"].Json);
+        Assert.Equal(DateTimeOffset.Parse("2026-10-27T06:00:00Z"), payloads["sleep/2026-10-25"].RetrievedAt);
+        Assert.Equal("activities:running", payloads["activity/1"].Source);
+        Assert.Equal("fit", payloads["fit/1"].Source);
+        Assert.Equal([1, 2], payloads["fit/1"].File);
+        Assert.All(payloads.Values, x => Assert.Equal(0, x.MapperVersion));
+        Assert.Equal(["sleep"], await db.Metrics.Select(x => x.Metric).ToListAsync(ct));
+
+        // The worker's maintenance step then maps every record from storage.
+        var store = new ImportStore(db, TimeProvider.System);
+        var garmin = new GarminFetcher(db, null!, TimeProvider.System, store);
+        var calendar = new LocalCalendar(LocalCalendar.Resolve(LocalCalendar.DefaultZone), TimeProvider.System);
+        var reprocessor = new PayloadReprocessor(db, [new ActivityListSource(ActivitySports.Running, garmin, store, db, calendar),
+            new DailySummarySource(garmin, store), new SleepSource(garmin, store), new HrvSource(garmin, store), new WeightSource(garmin, store)], store);
+        while (await reprocessor.RunAsync(ct))
+        { }
+        var metrics = await db.Metrics.AsNoTracking().ToDictionaryAsync(x => (x.Date, x.Metric), x => x.Value, ct);
+        Assert.Equal(7, metrics[(new(2026, 10, 25), "sleep")]);
+        Assert.Equal(6, metrics[(new(2026, 10, 24), "sleep")]);
+        Assert.Equal(48, metrics[(new(2026, 10, 25), "hrv")]);
+        Assert.Equal(80.2, metrics[(new(2026, 10, 25), "weight")]);
+        Assert.Equal(51, metrics[(new(2026, 10, 25), "restingHr")]);
+        Assert.Equal(new DateTimeOffset(2026, 10, 24, 21, 30, 0, TimeSpan.Zero), (await db.SleepWindows.SingleAsync(ct)).StartUtc);
+        var activity = await db.Activities.SingleAsync(ct);
+        Assert.Equal("Ridge loop", activity.Name);
+        Assert.Equal(DetailStatus.Pending, activity.DetailStatus);
+    }
+
+    [Fact]
     public async Task AFreshDatabaseHasNoCheckpointsUntilTheWorkerNeedsThem()
     {
         var ct = TestContext.Current.CancellationToken;

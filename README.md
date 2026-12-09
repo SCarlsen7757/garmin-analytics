@@ -67,7 +67,7 @@ The backend exchanges your Garmin API key for a bearer token and keeps the token
 3. Imports historical all-day health, sleep, HRV, and weight data back to 2000, processing each source independently.
 4. Downloads and decodes the original activity files, starting with recent runs.
 
-Each kind of data (running activities, all-day health, sleep, HRV, weight, and activity files) is a separate import source with its own checkpoint, so one source failing or being denied does not hold back the others. The System page lists each source and how far back it has reached. The backend saves jobs and checkpoints in PostgreSQL so an interrupted import can resume. Repeating an import does not duplicate records. When Garmin limits requests, the backend respects the `Retry-After` header. It waits progressively longer between retries after temporary failures and marks a source as unavailable if Garmin denies access. The backend retains raw responses and activity files for reprocessing and keeps credentials out of the database.
+Each kind of data (running activities, all-day health, sleep, HRV, weight, and activity files) is a separate import source with its own checkpoint, so one source failing or being denied does not hold back the others. The System page lists each source and how far back it has reached. The backend saves jobs and checkpoints in PostgreSQL so an interrupted import can resume. Repeating an import does not duplicate records. When Garmin limits requests, the backend respects the `Retry-After` header. It waits progressively longer between retries after temporary failures and marks a source as unavailable if Garmin denies access. The backend stores each Garmin record as it was received (one day of sleep, HRV, weight, or daily summary, one activity, or one activity file) and keeps credentials out of the database. When a new version changes how records are read, the backend applies the change to all stored history at startup, without calling Garmin.
 
 ### Data rules
 
@@ -76,7 +76,7 @@ Each kind of data (running activities, all-day health, sleep, HRV, weight, and a
 - Distance, time, elevation, steps, and run count are totals for the period. The longest run is the greatest distance covered in a single run. Health and sleep averages use only days with readings. The latest running summary covers today and the previous six days.
 - Running metrics count every activity imported under the running sport, whatever its Garmin subtype.
 - Pace is total timer duration divided by total distance. Average running heart rate weights each run by its duration and includes only runs with heart rate data.
-- The dashboard calculates average bedtime using hours since noon, so bedtimes on either side of midnight are averaged together correctly.
+- Bedtime and wake time are calculated from when each night of sleep started and ended, in the configured time zone, so changing `TZ` applies to all history without a new import. The dashboard averages bedtime as hours since noon, so bedtimes on either side of midnight are averaged together correctly.
 - Weekly and monthly summaries include partial weeks and months at the start and end of the selected period.
 - Garmin returns weight in grams despite the units in its schema. The backend treats weight values above 1,000 as grams and converts them to kilograms.
 

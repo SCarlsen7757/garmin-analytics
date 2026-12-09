@@ -36,10 +36,11 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
         try
         {
             var coordinator = scope.ServiceProvider.GetRequiredService<SyncCoordinator>();
-            var importer = scope.ServiceProvider.GetRequiredService<Importer>();
+            var details = scope.ServiceProvider.GetRequiredService<DetailImporter>();
+            var reprocessor = scope.ServiceProvider.GetRequiredService<PayloadReprocessor>();
             var progress = scope.ServiceProvider.GetRequiredService<ImportProgress>();
-            // Re-reading saved FIT files needs no Garmin access, so it also runs without an API key.
-            if (await importer.RefreshDetails(ct) || !garmin.Value.Configured)
+            // Re-reading saved FIT files and re-mapping stored payloads need no Garmin access, so they also run without an API key.
+            if (await details.RefreshDetails(ct) || await reprocessor.RunAsync(ct) || !garmin.Value.Configured)
                 return;
             var state = await coordinator.State(ct);
             var today = calendar.Today;

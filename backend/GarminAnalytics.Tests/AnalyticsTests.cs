@@ -8,7 +8,7 @@ public class AnalyticsTests
     [Theory]
     [InlineData(80200, 80.2)]
     [InlineData(80.2, 80.2)]
-    public void WeightNormalizesProviderGramAndKgValues(double input, double expected) => Assert.Equal(expected, Importer.WeightKg(input));
+    public void WeightNormalizesProviderGramAndKgValues(double input, double expected) => Assert.Equal(expected, WeightSource.WeightKg(input));
     [Theory]
     [InlineData("2026-10-25", "2026-10-19")]
     [InlineData("2026-10-26", "2026-10-26")]

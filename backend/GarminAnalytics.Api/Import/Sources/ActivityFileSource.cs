@@ -4,7 +4,7 @@ namespace GarminAnalytics;
 
 // Laps and samples from activity FIT files, newest first. New activities can reopen the queue at any time,
 // so its work is whatever is pending rather than a stored flag.
-public sealed class ActivityFileSource(AppDb db, Importer importer) : IImportSource
+public sealed class ActivityFileSource(AppDb db, DetailImporter importer) : IImportSource
 {
     public const int BatchSize = 5;
     public string Name => "activity-files";
