@@ -28,8 +28,15 @@ import {
   Server,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { api, unwrap, type Bucket, type Comparison, type Schema } from "@/lib/api";
-import { dateLabel, durationLabel, range, today, valueLabel } from "@/lib/dates";
+import {
+  api,
+  unwrap,
+  type Bucket,
+  type Comparison,
+  type DisplayKind,
+  type Schema,
+} from "@/lib/api";
+import { dateLabel, displayLabel, durationLabel, range, showsUnit, today, valueLabel } from "@/lib/dates";
 import { useTimeZone, useTimeZoneConfig } from "@/lib/time-zone";
 import { getViewTitle, navViewTitles, runListId } from "@/lib/views";
 import type { ChartSeries, ChartType } from "./chart";
@@ -562,6 +569,7 @@ function Stat({
   label,
   value,
   unit,
+  display = "number",
   note,
   icon: Icon = Activity,
   tone = "green",
@@ -570,6 +578,7 @@ function Stat({
   label: string;
   value?: number | null;
   unit: string;
+  display?: DisplayKind;
   note?: string;
   icon?: typeof Activity;
   tone?: string;
@@ -585,8 +594,8 @@ function Stat({
         </span>
       </div>
       <div className="stat-value">
-        {valueLabel(value, unit)}
-        {!["h", "h after noon", "hour of day"].includes(unit) && <small>{unit}</small>}
+        {displayLabel(value, display, unit)}
+        {showsUnit(display) && <small>{unit}</small>}
       </div>
       <div className="stat-note">{note ?? "No recent reading"}</div>
     </div>
@@ -618,6 +627,7 @@ function Home({ overview, period }: { overview?: Schema<"Overview">; period: str
           trend={{ metric: "sleep", end }}
           value={latest?.sleep?.value}
           unit="h"
+          display="hours"
           note={pointNote("sleep")}
           icon={Moon}
           tone="purple"
@@ -644,7 +654,7 @@ function Home({ overview, period }: { overview?: Schema<"Overview">; period: str
           trend={{ metric: "distance", end }}
           value={overview?.last7DaysDistanceKm}
           unit="km"
-          note={`${overview?.last7DaysRuns ?? 0} runs · ${valueLabel((overview?.last7DaysDurationSeconds ?? 0) / 3600, "h")} on your feet`}
+          note={`${overview?.last7DaysRuns ?? 0} runs · ${displayLabel((overview?.last7DaysDurationSeconds ?? 0) / 3600, "hours")} on your feet`}
           icon={Footprints}
           tone="ochre"
         />
@@ -695,7 +705,8 @@ function SeriesPanel({
   rolling = false,
   headingLevel = 2,
 }: {
-  title: string;
+  // Defaults to the label of the charted metric.
+  title?: string;
   subtitle?: string;
   ids: string;
   // Add a 7-day average over daily readings (ignored for week/month grouping).
@@ -710,6 +721,8 @@ function SeriesPanel({
   headingLevel?: 2 | 3;
 }) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
+  const metrics = useMetrics();
+  const heading = title ?? metrics.data?.find((m) => m.id === ids)?.label ?? "";
   const result = useQuery({
     queryKey: ["series", ids, selection],
     enabled: !!selection.from && !!selection.to,
@@ -726,6 +739,7 @@ function SeriesPanel({
           name: metricLabels?.[s.metric.id] ?? s.metric.label,
           metricId: s.metric.id,
           unit: s.metric.unit,
+          display: s.metric.displayKind,
           points: s.points,
         },
         ...(s.comparison.length
@@ -734,6 +748,7 @@ function SeriesPanel({
                 name: `${metricLabels?.[s.metric.id] ?? s.metric.label} · comparison`,
                 metricId: s.metric.id,
                 unit: s.metric.unit,
+                display: s.metric.displayKind,
                 points: s.comparison,
                 comparison: true,
               },
@@ -745,10 +760,11 @@ function SeriesPanel({
   const chartSeries = useMemo(() => {
     const displayed = minutes
       ? series.map((s) =>
-          s.unit === "h"
+          s.display === "hours"
             ? {
                 ...s,
                 unit: "min",
+                display: "number" as const,
                 points: s.points.map((point) => ({
                   ...point,
                   value: point.value == null ? point.value : point.value * 60,
@@ -775,10 +791,10 @@ function SeriesPanel({
   return (
     <section className="panel chart-panel" aria-busy={result.isPending || result.isPlaceholderData}>
       <div className="panel-heading">
-        <Heading>{title}</Heading>
+        <Heading>{heading}</Heading>
         {subtitle && <span>{subtitle}</span>}
         {link && (
-          <Link className="icon-link" href={link} aria-label={`Explore ${title}`}>
+          <Link className="icon-link" href={link} aria-label={`Explore ${heading}`}>
             <ArrowUpRight size={18} />
           </Link>
         )}
@@ -794,7 +810,7 @@ function SeriesPanel({
         <div className="chart-loading chart-placeholder">Loading readings…</div>
       ) : (
         <Chart
-          title={`${title} chart`}
+          title={`${heading} chart`}
           series={chartSeries}
           type={type}
           inverseValueAxis={inverseValueAxis}
@@ -817,7 +833,8 @@ const pageGroups: Record<
     title: string;
     description: string;
     charts: {
-      title: string;
+      // Left out when the metric's own label is the title.
+      title?: string;
       ids: string;
       type?: ChartType;
       daily?: boolean;
@@ -831,8 +848,8 @@ const pageGroups: Record<
       title: "Sleep over time",
       description: "Sleep quantity and score, each on its own scale.",
       charts: [
-        { title: "Sleep duration", ids: "sleep", type: "bar" },
-        { title: "Sleep score", ids: "sleepScore" },
+        { ids: "sleep", type: "bar" },
+        { ids: "sleepScore" },
       ],
     },
     {
@@ -840,7 +857,7 @@ const pageGroups: Record<
       description: "Incomplete stage readings leave a blank bar.",
       charts: [
         { title: "Sleep stages", ids: "light,deep,rem", type: "stacked-bar", daily: true },
-        { title: "Awake during sleep", ids: "awake", type: "bar", daily: true, minutes: true },
+        { ids: "awake", type: "bar", daily: true, minutes: true },
       ],
     },
   ],
@@ -850,8 +867,8 @@ const pageGroups: Record<
       description:
         "Daily readings are noisy, so the bold line is the 7-day average. Falling resting heart rate and rising HRV point to good recovery.",
       charts: [
-        { title: "Resting heart rate", ids: "restingHr", rolling: true },
-        { title: "Overnight HRV", ids: "hrv", rolling: true },
+        { ids: "restingHr", rolling: true },
+        { ids: "hrv", rolling: true },
       ],
     },
     {
@@ -859,7 +876,7 @@ const pageGroups: Record<
       description:
         "Average stress and peak Body Battery use separate 0–100 scales. Peak Body Battery mostly reflects the night before.",
       charts: [
-        { title: "Average stress", ids: "stress", rolling: true },
+        { ids: "stress", rolling: true },
         { title: "Peak Body Battery", ids: "bodyBattery", rolling: true },
       ],
     },
@@ -868,7 +885,7 @@ const pageGroups: Record<
       description:
         "Recorded steps and weight over the selected period. Weigh-ins fluctuate daily, so follow the 7-day average.",
       charts: [
-        { title: "Steps", ids: "steps", type: "bar" },
+        { ids: "steps", type: "bar" },
         { title: "Weight over time", ids: "weight", rolling: true },
       ],
     },
@@ -1059,12 +1076,17 @@ function InsightGroup({
     </Suspense>
   );
 }
-function Explorer({ selection }: { selection: Selection }) {
-  const controlId = useId();
-  const metrics = useQuery({
+// The metric registry: labels, units and display kinds. It changes only with a new backend version.
+function useMetrics() {
+  return useQuery({
     queryKey: ["metrics"],
     queryFn: () => unwrap(api.GET("/api/metrics")),
+    staleTime: Infinity,
   });
+}
+function Explorer({ selection }: { selection: Selection }) {
+  const controlId = useId();
+  const metrics = useMetrics();
   const [first, setFirst] = useState("sleep");
   const [second, setSecond] = useState("restingHr");
   const [type, setType] = useState<"auto" | "line" | "bar">("auto");
@@ -1357,8 +1379,8 @@ function RunList({ selection, backHref }: { selection: Selection; backHref: stri
                       })}
                     </td>
                     <td>{valueLabel(r.distanceKm, "km")} km</td>
-                    <td>{valueLabel(r.durationSeconds / 3600, "h")}</td>
-                    <td>{valueLabel(r.pace, "min/km")}</td>
+                    <td>{displayLabel(r.durationSeconds / 3600, "hours")}</td>
+                    <td>{displayLabel(r.pace, "pace")}</td>
                     <td>{valueLabel(r.averageHr, "bpm")}</td>
                     <td>{valueLabel(r.elevationM, "m")} m</td>
                   </tr>
@@ -1390,7 +1412,7 @@ function PaceDiff({
   return (
     <span className={`pace-diff ${tone}`}>
       {sign}
-      {valueLabel(Math.abs(seconds) / 60, "min/km")}
+      {displayLabel(Math.abs(seconds) / 60, "pace")}
     </span>
   );
 }
@@ -1405,10 +1427,10 @@ function useRun(id: string | undefined) {
   });
 }
 const runCharts = [
-  { title: "Heart rate through your run", key: "heartRate", name: "Heart rate", unit: "bpm" },
-  { title: "Pace through your run", key: "pace", name: "Pace", unit: "min/km" },
-  { title: "Elevation profile", key: "elevationM", name: "Elevation", unit: "m" },
-  { title: "Cadence through your run", key: "cadence", name: "Cadence", unit: "spm" },
+  { title: "Heart rate through your run", key: "heartRate", name: "Heart rate", unit: "bpm", display: "number" },
+  { title: "Pace through your run", key: "pace", name: "Pace", unit: "min/km", display: "pace" },
+  { title: "Elevation profile", key: "elevationM", name: "Elevation", unit: "m", display: "number" },
+  { title: "Cadence through your run", key: "cadence", name: "Cadence", unit: "spm", display: "number" },
 ] as const;
 function RunView({ id }: { id: string }) {
   const run = useRun(id);
@@ -1425,11 +1447,13 @@ function RunView({ id }: { id: string }) {
     key: (typeof runCharts)[number]["key"],
     name: string,
     unit: string,
+    display: DisplayKind,
   ): ChartSeries[] => [
     {
       name,
       metricId: key,
       unit,
+      display,
       pointLabel: "Distance (km) or sample time (UTC)",
       points:
         data?.samples.map((s) => ({
@@ -1450,6 +1474,7 @@ function RunView({ id }: { id: string }) {
       name: "Lap pace",
       metricId: "pace",
       unit: "min/km",
+      display: "pace",
       pointLabel: "Lap",
       points:
         data?.laps.map((l) => ({
@@ -1473,12 +1498,14 @@ function RunView({ id }: { id: string }) {
           label="Time on feet"
           value={r && r.durationSeconds / 3600}
           unit="h"
+          display="hours"
           note="Timer duration"
         />
         <Stat
           label="Average pace"
           value={r?.pace}
           unit="min/km"
+          display="pace"
           note="Timer duration / distance"
           icon={TrendingUp}
         />
@@ -1499,13 +1526,13 @@ function RunView({ id }: { id: string }) {
         </div>
       )}
       <div className="two-col" aria-busy={!data}>
-        {runCharts.map(({ title, key, name, unit }, index) => (
+        {runCharts.map(({ title, key, name, unit, display }, index) => (
           <section key={key} className="panel">
             <div className="panel-heading">
               <h2>{title}</h2>
             </div>
             {data ? (
-              <Chart series={sampleSeries(key, name, unit)} />
+              <Chart series={sampleSeries(key, name, unit, display)} />
             ) : (
               <div className="chart-loading chart-placeholder">{index === 0 && "Loading run…"}</div>
             )}
@@ -1528,7 +1555,7 @@ function RunView({ id }: { id: string }) {
             <>
               <p className="chart-footnote">
                 Diff compares each lap’s pace with the average for this run
-                {r?.pace == null ? "." : ` (${valueLabel(r.pace, "min/km")} /km).`}
+                {r?.pace == null ? "." : ` (${displayLabel(r.pace, "pace")} /km).`}
               </p>
               <div
                 className="table-scroll activity-table"
@@ -1559,7 +1586,7 @@ function RunView({ id }: { id: string }) {
                         <th scope="row">{l.index}</th>
                         <td>{valueLabel(l.distanceKm, "km")} km</td>
                         <td>{durationLabel(l.durationSeconds)}</td>
-                        <td>{valueLabel(lapPace(l), "min/km")}</td>
+                        <td>{displayLabel(lapPace(l), "pace")}</td>
                         <td>
                           <PaceDiff lapPace={lapPace(l)} averagePace={data.activity.pace} />
                         </td>

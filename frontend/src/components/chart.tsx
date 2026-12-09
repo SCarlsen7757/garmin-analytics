@@ -12,7 +12,8 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 import { barSpacing, gapSegments, metricColor } from "@/lib/chart-data";
 import { chartTheme } from "@/lib/chart-theme";
-import { dateLabel, valueLabel } from "@/lib/dates";
+import type { DisplayKind } from "@/lib/api";
+import { dateLabel, displayLabel } from "@/lib/dates";
 echarts.use([
   LineChart,
   BarChart,
@@ -27,6 +28,8 @@ export type ChartSeries = {
   name: string;
   metricId?: string;
   unit: string;
+  // How values are formatted; plain numbers when left out.
+  display?: DisplayKind;
   points: { date: string; value?: number | null; recordedAt?: string | null }[];
   pointLabel?: string;
   comparison?: boolean;
@@ -187,9 +190,10 @@ export default function Chart({
         columns: [
           {
             label: s.unit ? `${s.name} (${s.unit})` : s.name,
-            format: ["min/km", "h after noon", "hour of day"].includes(s.unit)
-              ? (value) => valueLabel(value, s.unit)
-              : undefined,
+            format:
+              s.display && s.display !== "number"
+                ? (value) => displayLabel(value, s.display!)
+                : undefined,
           },
         ],
         rows: s.points.map((p) => ({
@@ -222,6 +226,7 @@ export default function Chart({
     const chart = chartRef.current;
     if (!chart) return;
     const units = [...new Set(series.filter((s) => !s.comparison).map((s) => s.unit))];
+    const axisDisplay = (unit: string) => series.find((s) => s.unit === unit)?.display ?? "number";
     const labels = series[0]?.points.map((p) => p.date) ?? [];
     const stacked = type === "stacked-bar";
     const barGroups = stacked
@@ -317,8 +322,8 @@ export default function Chart({
           color: theme.muted,
           fontSize: theme.fontSize(10),
           formatter: (v: number) =>
-            ["h after noon", "hour of day", "min/km"].includes(unit)
-              ? valueLabel(v, unit)
+            axisDisplay(unit) !== "number"
+              ? displayLabel(v, axisDisplay(unit))
               : v.toLocaleString("en-GB", { maximumFractionDigits: 1 }),
         },
       })),
@@ -408,7 +413,9 @@ export default function Chart({
 
             tooltip: {
               valueFormatter: (v: number | null) =>
-                v == null ? "No reading" : valueLabel(v, s.unit) + " " + s.unit,
+                v == null
+                  ? "No reading"
+                  : displayLabel(v, s.display ?? "number", s.unit) + " " + s.unit,
             },
           },
           ...gaps.map((gap) => ({

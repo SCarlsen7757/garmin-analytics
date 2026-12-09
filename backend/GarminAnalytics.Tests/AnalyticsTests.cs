@@ -83,4 +83,31 @@ public class AnalyticsTests
     }
     [Fact]
     public void UnknownTzIsRejected() => Assert.Contains("Not/AZone", Assert.Throws<InvalidOperationException>(() => LocalCalendar.Resolve("Not/AZone")).Message);
+    [Fact]
+    public void AMetricIsAddedByItsRegistryEntryAlone()
+    {
+        // A metric of another sport: its entry alone says which activities it reads and how a bucket is reduced.
+        var rides = new MetricDefinition("rideDistance", "Riding distance", "km", MetricGroup.Running, Aggregation.Sum, DisplayKind.Number)
+        {
+            Sport = "cycling",
+            FromActivities = xs => xs.Sum(x => x.DistanceKm)
+        };
+        var d = new DateOnly(2026, 10, 19);
+        List<Activity> activities = [
+            new() { Date = d, Sport = "cycling", DistanceKm = 40 },
+            new() { Date = d.AddDays(1), Sport = "cycling", DistanceKm = 25 },
+            new() { Date = d, DistanceKm = 10 }];
+        var week = Metrics.Aggregate(rides, d, d.AddDays(6), Bucket.Week, [], activities).Single();
+        Assert.Equal(65, week.Value);
+        Assert.Equal(2, week.Observations);
+        // A metric derived from sleep windows, read in the configured zone.
+        var midpoint = new MetricDefinition("sleepMidpoint", "Sleep midpoint", "hour of day", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.ClockTime)
+        {
+            FromSleepWindow = (w, calendar) => w.StartUtc is { } s && w.EndUtc is { } e ? calendar.ToLocal(s + (e - s) / 2).TimeOfDay.TotalHours : null
+        };
+        var calendar = new LocalCalendar(LocalCalendar.Resolve("UTC"), TimeProvider.System);
+        var readings = Metrics.FromSleepWindows([midpoint], [new() { Date = d, StartUtc = new(2026, 10, 18, 23, 0, 0, TimeSpan.Zero), EndUtc = new(2026, 10, 19, 7, 0, 0, TimeSpan.Zero) }, new() { Date = d.AddDays(1) }], calendar).ToList();
+        Assert.Equal(3, Metrics.Aggregate(midpoint, d, d.AddDays(1), Bucket.Day, readings, [])[0].Value);
+        Assert.Null(Metrics.Aggregate(midpoint, d, d.AddDays(1), Bucket.Day, readings, [])[1].Value);
+    }
 }
