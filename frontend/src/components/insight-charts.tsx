@@ -20,7 +20,7 @@ import {
   type TooltipComponentOption,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
-import { api, unwrap, type Schema } from "@/lib/api";
+import { api, unwrap, type Comparison, type Schema } from "@/lib/api";
 import { dateLabel, shift, valueLabel } from "@/lib/dates";
 import {
   comparisonDates,
@@ -60,7 +60,7 @@ echarts.use([
   MarkLineComponent,
   CanvasRenderer,
 ]);
-type Selection = { from: string; to: string; comparison: string };
+type Selection = { from: string; to: string; comparison: Comparison };
 type Option = echarts.EChartsCoreOption;
 type PlotOption = Option | ((width: number) => Option);
 type Groups<T> = { current: T[]; previous: T[] };

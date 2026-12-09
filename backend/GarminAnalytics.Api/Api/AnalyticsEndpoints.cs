@@ -8,8 +8,8 @@ public static class AnalyticsEndpoints
         api.MapGet("/metrics", () => Metrics.All).WithName("GetMetrics");
         api.MapGet("/config", (LocalCalendar calendar) => new AppConfig(calendar.IanaId)).WithName("GetConfig");
         api.MapGet("/overview", async (Analytics a, CancellationToken ct) => await a.Overview(ct)).WithName("GetOverview");
-        api.MapGet("/series", async (string metrics, DateOnly from, DateOnly to, Analytics a, CancellationToken ct, string bucket = "week", string comparison = "none") =>
-            await a.Series(metrics, from, to, bucket, comparison, ct)).WithName("GetSeries").ProducesProblem(StatusCodes.Status400BadRequest);
+        api.MapGet("/series", async (string metrics, DateOnly from, DateOnly to, Analytics a, CancellationToken ct, QueryEnum<Bucket>? bucket = null, QueryEnum<Comparison>? comparison = null) =>
+            await a.Series(metrics, from, to, bucket?.Value ?? Bucket.Week, comparison?.Value ?? Comparison.None, ct)).WithName("GetSeries").ProducesProblem(StatusCodes.Status400BadRequest);
         return app;
     }
 }

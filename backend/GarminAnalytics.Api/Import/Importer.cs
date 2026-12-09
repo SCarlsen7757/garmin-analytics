@@ -20,7 +20,7 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
         try
         {
             var data = await client.Json(path, ct);
-            status.Status = data is null ? "available-no-data" : "available";
+            status.Status = data is null ? CapabilityStatus.AvailableNoData : CapabilityStatus.Available;
             status.CheckedAt = time.GetUtcNow();
             if (data is { } value)
                 await Raw(path, value.GetRawText(), null, ct);
@@ -29,7 +29,7 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
         }
         catch (GarminException e) when (e.Status is 403 or 404)
         {
-            status.Status = "unavailable";
+            status.Status = CapabilityStatus.Unavailable;
             status.CheckedAt = time.GetUtcNow();
             await Save(ct);
             return null;
@@ -152,14 +152,14 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             var bytes = await client.Download(run.Id, ct);
             if (bytes is null)
             {
-                run.DetailStatus = "unavailable";
+                run.DetailStatus = DetailStatus.Unavailable;
                 await Save(ct);
                 return;
             }
             await Raw($"fit/{run.Id}", "{}", bytes, ct);
             if (await Decode(bytes, run.Id, ct) is not { } decoded)
             {
-                run.DetailStatus = "unsupported-format";
+                run.DetailStatus = DetailStatus.UnsupportedFormat;
                 await Save(ct);
                 return;
             }
@@ -167,18 +167,18 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             await db.Samples.Where(x => x.RunId == run.Id).ExecuteDeleteAsync(ct);
             db.AddRange(decoded.Laps);
             db.AddRange(decoded.Samples);
-            run.DetailStatus = "available";
+            run.DetailStatus = DetailStatus.Available;
             run.DetailVersion = FitReader.Version;
             await Save(ct);
         }
         catch (GarminException e) when (e.Status is 403 or 404 or 422)
         {
-            run.DetailStatus = "unavailable";
+            run.DetailStatus = DetailStatus.Unavailable;
             await Save(ct);
         }
         catch (Exception e) when (e is FitException or InvalidDataException)
         {
-            run.DetailStatus = "unsupported-format";
+            run.DetailStatus = DetailStatus.UnsupportedFormat;
             await Save(ct);
         }
     }
@@ -186,7 +186,7 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
     // Returns whether any run was refreshed so the caller can come back for the next batch.
     public async Task<bool> RefreshDetails(CancellationToken ct)
     {
-        var runs = await db.Runs.Where(x => x.DetailStatus == "available" && x.DetailVersion < FitReader.Version).OrderByDescending(x => x.Date).Take(20).ToListAsync(ct);
+        var runs = await db.Runs.Where(x => x.DetailStatus == DetailStatus.Available && x.DetailVersion < FitReader.Version).OrderByDescending(x => x.Date).Take(20).ToListAsync(ct);
         foreach (var run in runs)
         {
             var file = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{run.Id}").Select(x => x.File).FirstOrDefaultAsync(ct);

@@ -142,16 +142,24 @@
             "name": "bucket",
             "in": "query",
             "schema": {
-              "type": "string",
-              "default": "week"
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ],
+              "type": "string"
             }
           },
           {
             "name": "comparison",
             "in": "query",
             "schema": {
-              "type": "string",
-              "default": "none"
+              "enum": [
+                "none",
+                "previous",
+                "year"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -359,6 +367,14 @@
           }
         }
       },
+      "Aggregation": {
+        "enum": [
+          "sum",
+          "mean",
+          "max",
+          "weighted"
+        ]
+      },
       "AppConfig": {
         "required": [
           "timeZone"
@@ -370,6 +386,13 @@
           }
         }
       },
+      "Bucket": {
+        "enum": [
+          "day",
+          "week",
+          "month"
+        ]
+      },
       "Capability": {
         "type": "object",
         "properties": {
@@ -377,13 +400,29 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/CapabilityStatus"
           },
           "checkedAt": {
             "type": "string",
             "format": "date-time"
           }
         }
+      },
+      "CapabilityStatus": {
+        "enum": [
+          "unknown",
+          "available",
+          "available-no-data",
+          "unavailable"
+        ]
+      },
+      "DetailStatus": {
+        "enum": [
+          "pending",
+          "available",
+          "unavailable",
+          "unsupported-format"
+        ]
       },
       "ImportCheckpoint": {
         "required": [
@@ -442,6 +481,13 @@
           }
         }
       },
+      "JobStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "completed"
+        ]
+      },
       "MetricDefinition": {
         "required": [
           "id",
@@ -462,12 +508,19 @@
             "type": "string"
           },
           "group": {
-            "type": "string"
+            "$ref": "#/components/schemas/MetricGroup"
           },
           "aggregation": {
-            "type": "string"
+            "$ref": "#/components/schemas/Aggregation"
           }
         }
+      },
+      "MetricGroup": {
+        "enum": [
+          "running",
+          "sleep",
+          "health"
+        ]
       },
       "MetricSeries": {
         "required": [
@@ -735,7 +788,7 @@
             "format": "double"
           },
           "detailStatus": {
-            "type": "string"
+            "$ref": "#/components/schemas/DetailStatus"
           }
         }
       },
@@ -923,7 +976,7 @@
             "format": "date"
           },
           "bucket": {
-            "type": "string"
+            "$ref": "#/components/schemas/Bucket"
           },
           "comparisonFrom": {
             "type": [
@@ -1048,7 +1101,7 @@
             "format": "date-time"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/JobStatus"
           },
           "attempts": {
             "type": "integer",

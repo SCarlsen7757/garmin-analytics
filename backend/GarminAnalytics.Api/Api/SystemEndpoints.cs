@@ -6,7 +6,7 @@ namespace GarminAnalytics;
 
 public sealed record ImportCheckpoint(string Name, string Status, string Detail);
 
-public sealed record SystemJob(long Id, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt, string Status, int Attempts, DateTimeOffset NotBefore, double? TurnaroundSeconds);
+public sealed record SystemJob(long Id, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt, JobStatus Status, int Attempts, DateTimeOffset NotBefore, double? TurnaroundSeconds);
 
 public sealed record SystemStatus(string Api, string Database, double DatabaseLatencyMs, string Worker, bool Configured, DateTimeOffset ObservedAt, RuntimeMetrics Runtime,
     string Phase, string? Error, DateTimeOffset? LastSuccess, int QueuedJobs, int RunningJobs, int PendingFiles, int CompletedFiles, int UnavailableFiles,
@@ -50,8 +50,8 @@ public static class SystemEndpoints
             new("File processing", state.HistoryComplete ? "complete" : "in progress", "Detailed activity file queue")
         };
         return new("online", "connected", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, state?.Phase ?? "Waiting for first sync", state?.Error, state?.LastSuccess,
-            await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == "queued", ct), await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == "running", ct),
-            await db.Runs.CountAsync(x => x.DetailStatus == "pending", ct), await db.Runs.CountAsync(x => x.DetailStatus == "available", ct), await db.Runs.CountAsync(x => x.DetailStatus != "pending" && x.DetailStatus != "available", ct), checkpoints,
+            await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Queued, ct), await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Running, ct),
+            await db.Runs.CountAsync(x => x.DetailStatus == DetailStatus.Pending, ct), await db.Runs.CountAsync(x => x.DetailStatus == DetailStatus.Available, ct), await db.Runs.CountAsync(x => x.DetailStatus != DetailStatus.Pending && x.DetailStatus != DetailStatus.Available, ct), checkpoints,
             jobs.Select(x => new SystemJob(x.Id, x.RequestedAt, x.CompletedAt, x.Status, x.Attempts, x.NotBefore, x.CompletedAt is { } end ? (end - x.RequestedAt).TotalSeconds : null)).ToList());
     }
 }

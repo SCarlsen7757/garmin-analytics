@@ -13,13 +13,13 @@ public class AnalyticsTests
     [InlineData("2026-10-25", "2026-10-19")]
     [InlineData("2026-10-26", "2026-10-26")]
     [InlineData("2026-01-01", "2025-12-29")]
-    public void WeeksStartOnMonday(string date, string expected) => Assert.Equal(DateOnly.Parse(expected), Metrics.Bucket(DateOnly.Parse(date), "week"));
+    public void WeeksStartOnMonday(string date, string expected) => Assert.Equal(DateOnly.Parse(expected), Metrics.BucketStart(DateOnly.Parse(date), Bucket.Week));
     [Fact]
     public void PaceUsesTotalTimeAndDistance()
     {
         var d = new DateOnly(2026, 10, 19);
         var runs = new[] { new Run { Date = d, DistanceKm = 1, DurationSeconds = 300 }, new Run { Date = d, DistanceKm = 9, DurationSeconds = 3600 } };
-        var point = Metrics.Aggregate(Metrics.Get("pace"), d, d, "day", [], runs).Single();
+        var point = Metrics.Aggregate(Metrics.Get("pace"), d, d, Bucket.Day, [], runs).Single();
         Assert.Equal(6.5, point.Value);
         Assert.Null(Metrics.Pace(0, 100));
     }
@@ -28,8 +28,8 @@ public class AnalyticsTests
     {
         var d = new DateOnly(2026, 10, 19);
         var readings = new[] { new DailyMetric { Date = d, Metric = "hrv", Value = 40 }, new DailyMetric { Date = d.AddDays(2), Metric = "hrv", Value = 60 } };
-        Assert.Null(Metrics.Aggregate(Metrics.Get("hrv"), d, d.AddDays(2), "day", readings, [])[1].Value);
-        var week = Metrics.Aggregate(Metrics.Get("hrv"), d, d.AddDays(6), "week", readings, []).Single();
+        Assert.Null(Metrics.Aggregate(Metrics.Get("hrv"), d, d.AddDays(2), Bucket.Day, readings, [])[1].Value);
+        var week = Metrics.Aggregate(Metrics.Get("hrv"), d, d.AddDays(6), Bucket.Week, readings, []).Single();
         Assert.Equal(50, week.Value);
         Assert.Equal(2, week.Observations);
     }
@@ -38,7 +38,7 @@ public class AnalyticsTests
     {
         var d = new DateOnly(2026, 10, 19);
         var runs = new[] { new Run { Date = d, Calories = 300 }, new Run { Date = d, Calories = 150 }, new Run { Date = d.AddDays(1) } };
-        var days = Metrics.Aggregate(Metrics.Get("runCalories"), d, d.AddDays(2), "day", [], runs);
+        var days = Metrics.Aggregate(Metrics.Get("runCalories"), d, d.AddDays(2), Bucket.Day, [], runs);
         Assert.Equal(450, days[0].Value);
         Assert.Null(days[1].Value);
         Assert.Null(days[2].Value);
@@ -48,14 +48,14 @@ public class AnalyticsTests
     {
         var d = new DateOnly(2026, 10, 19);
         var runs = new[] { new Run { Date = d, DistanceKm = 5 }, new Run { Date = d.AddDays(2), DistanceKm = 15 } };
-        Assert.Equal(20, Metrics.Aggregate(Metrics.Get("distance"), d, d.AddDays(6), "month", [], runs).Single().Value);
-        Assert.Equal(15, Metrics.Aggregate(Metrics.Get("longest"), d, d.AddDays(6), "month", [], runs).Single().Value);
+        Assert.Equal(20, Metrics.Aggregate(Metrics.Get("distance"), d, d.AddDays(6), Bucket.Month, [], runs).Single().Value);
+        Assert.Equal(15, Metrics.Aggregate(Metrics.Get("longest"), d, d.AddDays(6), Bucket.Month, [], runs).Single().Value);
     }
     [Fact]
     public void ComparisonsHandleLeapDaysAndInclusivePeriods()
     {
-        Assert.Equal((new DateOnly(2023, 2, 28), new DateOnly(2023, 3, 1)), Metrics.Comparison(new(2024, 2, 29), new(2024, 3, 1), "year"));
-        Assert.Equal((new DateOnly(2026, 10, 12), new DateOnly(2026, 10, 18)), Metrics.Comparison(new(2026, 10, 19), new(2026, 10, 25), "previous"));
+        Assert.Equal((new DateOnly(2023, 2, 28), new DateOnly(2023, 3, 1)), Metrics.ComparisonRange(new(2024, 2, 29), new(2024, 3, 1), Comparison.Year));
+        Assert.Equal((new DateOnly(2026, 10, 12), new DateOnly(2026, 10, 18)), Metrics.ComparisonRange(new(2026, 10, 19), new(2026, 10, 25), Comparison.Previous));
     }
     [Theory]
     [InlineData("2026-03-29T00:30:00Z", 1)]

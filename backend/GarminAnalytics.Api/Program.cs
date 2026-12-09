@@ -1,17 +1,23 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using GarminAnalytics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AddQueryEnumSchemas());
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    // Enums travel as the same kebab-case names they are stored under.
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower));
 });
+// Report unparsable parameters (an unknown bucket, a malformed date) as problem details in every environment,
+// not only in Development, where minimal APIs throw by default.
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<AppOptions>()
     .Configure<IConfiguration>((o, c) =>
