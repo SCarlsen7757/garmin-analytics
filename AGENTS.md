@@ -5,7 +5,7 @@
 Garmin Analytics is a self-hosted dashboard for one person's Garmin running, sleep, and health data on a private network, published for any Garmin user to run. The C# backend owns Garmin ingestion, persistence, and analytics; the Next.js frontend presents the data. Read `README.md` for setup, data semantics, and operational procedures.
 
 - `backend/GarminAnalytics.Api/`: .NET 11 ASP.NET Core API, Garmin Personal API integration, FIT decoding, EF Core, and PostgreSQL persistence.
-  Code is grouped by feature: `Data/` (entities, `AppDb`, one `IEntityTypeConfiguration` per entity), `Garmin/` (API client and JSON helpers), `Import/` (importer and FIT decoding), `Sync/` (job coordination, worker, telemetry), `Analytics/` (metric registry and aggregation), and `Api/` (endpoint groups and response contracts). `Program.cs` only composes services and maps the endpoint groups.
+  Code is grouped by feature: `Configuration/` (typed options and `LocalCalendar`, the injected source of today and of the configured time zone), `Data/` (entities, `AppDb`, one `IEntityTypeConfiguration` per entity), `Garmin/` (API client and JSON helpers), `Import/` (importer and FIT decoding), `Sync/` (job coordination, worker, telemetry), `Analytics/` (metric registry and aggregation), and `Api/` (endpoint groups and response contracts). `Program.cs` only composes services and maps the endpoint groups.
 - `backend/GarminAnalytics.Tests/`: xUnit tests, including integration tests using disposable PostgreSQL containers.
 - `frontend/`: Next.js App Router, React, TypeScript, and ECharts. Follow `frontend/AGENTS.md` when working here, including its requirement to consult the installed Next.js documentation.
 - `docs/openapi.json`: checked-in application API contract.

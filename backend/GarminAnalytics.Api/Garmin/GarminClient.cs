@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
@@ -10,7 +11,7 @@ public interface IGarminClient
     Task<byte[]?> Download(long id, CancellationToken ct);
 }
 
-public sealed class GarminClient(HttpClient http, IConfiguration config, TimeProvider time, SystemTelemetry? telemetry = null) : IGarminClient
+public sealed class GarminClient(HttpClient http, IOptions<GarminOptions> options, TimeProvider time, SystemTelemetry? telemetry = null) : IGarminClient
 {
     private string? token;
     private DateTimeOffset expires;
@@ -42,7 +43,7 @@ public sealed class GarminClient(HttpClient http, IConfiguration config, TimePro
     }
     private async Task Authenticate(CancellationToken ct)
     {
-        var key = config["GARMIN_API_KEY"];
+        var key = options.Value.ApiKey;
         if (string.IsNullOrWhiteSpace(key))
             throw new GarminException(401, "Set GARMIN_API_KEY on the backend to connect Garmin.");
         using var req = new HttpRequestMessage(HttpMethod.Post, "/personalapitoken-service/personal-api/personal-api-key/token");
@@ -75,7 +76,7 @@ public sealed class GarminClient(HttpClient http, IConfiguration config, TimePro
             {
                 if (token is null || expires <= time.GetUtcNow())
                     await Authenticate(ct);
-                var delay = TimeSpan.FromMilliseconds(config.GetValue("Garmin:RequestIntervalMs", 350)) - (time.GetUtcNow() - lastRequest);
+                var delay = TimeSpan.FromMilliseconds(options.Value.RequestIntervalMs) - (time.GetUtcNow() - lastRequest);
                 if (delay > TimeSpan.Zero)
                     await Task.Delay(delay, ct);
                 using var req = new HttpRequestMessage(HttpMethod.Get, path);

@@ -2,26 +2,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GarminAnalytics;
 
-public sealed class Analytics(AppDb db, TimeProvider time)
+public sealed class Analytics(AppDb db, LocalCalendar calendar)
 {
-    // Calendar days, weeks and clock times follow the deployment's TZ, Copenhagen when unset.
-    public static readonly TimeZoneInfo Zone = ResolveZone(Environment.GetEnvironmentVariable("TZ"));
-    public static string ZoneId => IanaId(Zone);
-    public static TimeZoneInfo ResolveZone(string? tz)
-    {
-        var id = string.IsNullOrWhiteSpace(tz) ? "Europe/Copenhagen" : tz.Trim().TrimStart(':');
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(id);
-        }
-        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            throw new InvalidOperationException($"TZ '{tz}' is not a known time zone. Use an IANA name such as Europe/Copenhagen.", e);
-        }
-    }
-    // Browsers format with IANA names, so convert Windows ids (e.g. on a Windows dev machine).
-    public static string IanaId(TimeZoneInfo zone) => zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : "UTC";
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+    public DateOnly Today => calendar.Today;
     public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, string bucket, string comparison, CancellationToken ct)
     {
         if (from > to || from < new DateOnly(2000, 1, 1) || to > Today.AddDays(1))

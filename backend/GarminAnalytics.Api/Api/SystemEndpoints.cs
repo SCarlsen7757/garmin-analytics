@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
@@ -21,7 +22,7 @@ public static class SystemEndpoints
         return app;
     }
 
-    public static async Task<SystemStatus> Read(AppDb db, SystemTelemetry telemetry, IConfiguration config, TimeProvider time, CancellationToken ct)
+    public static async Task<SystemStatus> Read(AppDb db, SystemTelemetry telemetry, IOptions<GarminOptions> garmin, IOptions<AppOptions> app, TimeProvider time, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
         bool connected;
@@ -35,8 +36,8 @@ public static class SystemEndpoints
         }
         watch.Stop();
         var runtime = telemetry.Snapshot();
-        var configured = !string.IsNullOrWhiteSpace(config["GARMIN_API_KEY"]);
-        var worker = config.GetValue<bool>("DisableWorker") ? "disabled" : !configured ? "unconfigured" : runtime.LastHeartbeat is null ? "starting" : time.GetUtcNow() - runtime.LastHeartbeat > TimeSpan.FromSeconds(30) ? "heartbeat delayed" : "online";
+        var configured = garmin.Value.Configured;
+        var worker = app.Value.DisableWorker ? "disabled" : !configured ? "unconfigured" : runtime.LastHeartbeat is null ? "starting" : time.GetUtcNow() - runtime.LastHeartbeat > TimeSpan.FromSeconds(30) ? "heartbeat delayed" : "online";
         if (!connected)
             return new("online", "unavailable", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, "Database unavailable", null, null, 0, 0, 0, 0, 0, [], []);
         var state = await db.SyncStates.AsNoTracking().FirstOrDefaultAsync(ct);

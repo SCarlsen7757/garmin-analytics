@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GarminAnalytics;
 
-public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, SystemTelemetry? telemetry = null)
+public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, LocalCalendar calendar, SystemTelemetry? telemetry = null)
 {
     private async Task Save(CancellationToken ct)
     {
@@ -95,8 +95,8 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             await Put(date, "sleepScore", row.Number("sleepScores", "overall", "value"), ct);
             var start = row.Timestamp("sleepStartTimestampGMT");
             var end = row.Timestamp("sleepEndTimestampGMT");
-            await Put(date, "bedtime", start is { } s ? (TimeZoneInfo.ConvertTime(s, Analytics.Zone).TimeOfDay.TotalHours + 12) % 24 : null, ct);
-            await Put(date, "wakeTime", end is { } e ? TimeZoneInfo.ConvertTime(e, Analytics.Zone).TimeOfDay.TotalHours : null, ct);
+            await Put(date, "bedtime", start is { } s ? (calendar.ToLocal(s).TimeOfDay.TotalHours + 12) % 24 : null, ct);
+            await Put(date, "wakeTime", end is { } e ? calendar.ToLocal(e).TimeOfDay.TotalHours : null, ct);
         }
         await Save(ct);
         var hrv = await Fetch("hrv", $"/hrv-service/hrv/daily/{from:yyyy-MM-dd}/{to:yyyy-MM-dd}", ct);
@@ -133,7 +133,7 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             run.Name = row.Text("activityName") ?? "Run";
             run.StartedAt = started.Value;
             var localText = row.Text("startTimeLocal");
-            run.Date = localText is { Length: >= 10 } && DateOnly.TryParse(localText[..10], out var local) ? local : DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(started.Value, Analytics.Zone).DateTime);
+            run.Date = localText is { Length: >= 10 } && DateOnly.TryParse(localText[..10], out var local) ? local : calendar.ToLocalDate(started.Value);
             run.DistanceKm = (row.Number("distance") ?? 0) / 1000;
             run.DurationSeconds = row.Number("duration") ?? 0;
             run.ElevationM = row.Number("elevationGain");
