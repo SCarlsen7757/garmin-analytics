@@ -5,6 +5,8 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
@@ -47,17 +49,12 @@ builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogL
 var app = builder.Build();
 _ = app.Services.GetRequiredService<SystemTelemetry>();
 _ = app.Services.GetRequiredService<LocalCalendar>(); // Fail at startup on an unknown TZ, before migrations.
-app.Use(async (context, next) =>
+app.UseExceptionHandler();
+app.Use((context, next) =>
 {
+    // Responses contain private health data and must not be cached.
     context.Response.Headers.CacheControl = "no-store";
-    try
-    {
-        await next();
-    }
-    catch (ArgumentException e)
-    {
-        await Results.Problem(e.Message, statusCode: 400).ExecuteAsync(context);
-    }
+    return next(context);
 });
 app.MapOpenApi();
 app.MapSystemEndpoints();

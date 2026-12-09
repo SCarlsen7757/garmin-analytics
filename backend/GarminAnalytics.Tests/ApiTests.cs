@@ -1,0 +1,91 @@
+using System.Net;
+using System.Net.Http.Json;
+using GarminAnalytics;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace GarminAnalytics.Tests;
+
+// Exercises the HTTP contract: status codes, problem details and headers.
+public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
+{
+    private WebApplicationFactory<Program> Factory(Action<IServiceCollection>? services = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+    {
+        b.UseSetting("DATABASE_URL", fixture.Container.GetConnectionString());
+        b.UseSetting("DisableWorker", "true");
+        b.UseSetting("SkipMigrations", "true");
+        b.UseSetting("TZ", LocalCalendar.DefaultZone);
+        if (services is not null)
+            b.ConfigureTestServices(services);
+    });
+
+    private static async Task<ProblemDetails> Problem(HttpResponseMessage response, HttpStatusCode status)
+    {
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        return (await response.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken))!;
+    }
+
+    [Theory]
+    [InlineData("/api/series?metrics=sleep&from=2026-10-10&to=2026-10-01", "Invalid date range")]
+    [InlineData("/api/series?metrics=notAMetric&from=2026-10-01&to=2026-10-10", "Unknown metric")]
+    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&bucket=year", "Bucket must be")]
+    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=decade", "Comparison must be")]
+    [InlineData("/api/activities?limit=1000", "Invalid pagination")]
+    public async Task InvalidRequestsReturnProblemDetails(string url, string detail)
+    {
+        await using var factory = Factory();
+        var problem = await Problem(await factory.CreateClient().GetAsync(url, TestContext.Current.CancellationToken), HttpStatusCode.BadRequest);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains(detail, problem.Detail);
+    }
+
+    [Fact]
+    public async Task UnparsableParametersReturnProblemDetails()
+    {
+        await using var factory = Factory();
+        await Problem(await factory.CreateClient().GetAsync("/api/series?metrics=sleep&from=yesterday&to=2026-10-10", TestContext.Current.CancellationToken), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task UnknownActivityIsNotFound()
+    {
+        await fixture.Clear();
+        await using var factory = Factory();
+        var response = await factory.CreateClient().GetAsync("/api/activities/404", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // Starts normally, then fails once the test turns it on.
+    private sealed class FailingClock : TimeProvider
+    {
+        public bool Fail;
+        public override DateTimeOffset GetUtcNow() => Fail ? throw new InvalidOperationException("internal detail that must stay private") : DateTimeOffset.UtcNow;
+    }
+
+    [Fact]
+    public async Task UnexpectedErrorsHideTheirMessage()
+    {
+        var clock = new FailingClock();
+        await using var factory = Factory(s => s.AddSingleton<TimeProvider>(clock));
+        var client = factory.CreateClient();
+        clock.Fail = true;
+        var response = await client.GetAsync("/api/overview", TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.DoesNotContain("internal detail", body);
+    }
+
+    [Fact]
+    public async Task ResponsesAreNotCached()
+    {
+        await using var factory = Factory();
+        var response = await factory.CreateClient().GetAsync("/api/config", TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+}

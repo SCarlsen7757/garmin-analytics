@@ -11,7 +11,7 @@ public static class ActivityEndpoints
     public static IEndpointRouteBuilder MapActivityEndpoints(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api/activities").WithTags("Activities");
-        api.MapGet("", List).WithName("GetActivities");
+        api.MapGet("", List).WithName("GetActivities").ProducesProblem(StatusCodes.Status400BadRequest);
         api.MapGet("/{id:long}", Get).WithName("GetActivity");
         return app;
     }
@@ -19,7 +19,7 @@ public static class ActivityEndpoints
     private static async Task<ActivityPage> List(AppDb db, CancellationToken ct, DateOnly? from = null, DateOnly? to = null, int offset = 0, int limit = 25)
     {
         if (offset < 0 || limit is < 1 or > 100 || from > to)
-            throw new ArgumentException("Invalid pagination or date range.");
+            throw new RequestValidationException("Invalid pagination or date range.");
         var q = db.Runs.AsNoTracking().Where(x => (from == null || x.Date >= from) && (to == null || x.Date <= to));
         var page = await q.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Skip(offset).Take(limit).ToListAsync(ct);
         return new ActivityPage(page.Select(Metrics.Dto).ToList(), await q.CountAsync(ct), offset, limit);

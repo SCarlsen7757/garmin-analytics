@@ -9,7 +9,7 @@ public static class AnalyticsEndpoints
         api.MapGet("/config", (LocalCalendar calendar) => new AppConfig(calendar.IanaId)).WithName("GetConfig");
         api.MapGet("/overview", async (Analytics a, CancellationToken ct) => await a.Overview(ct)).WithName("GetOverview");
         api.MapGet("/series", async (string metrics, DateOnly from, DateOnly to, Analytics a, CancellationToken ct, string bucket = "week", string comparison = "none") =>
-            await a.Series(metrics, from, to, bucket, comparison, ct)).WithName("GetSeries");
+            await a.Series(metrics, from, to, bucket, comparison, ct)).WithName("GetSeries").ProducesProblem(StatusCodes.Status400BadRequest);
         return app;
     }
 }
