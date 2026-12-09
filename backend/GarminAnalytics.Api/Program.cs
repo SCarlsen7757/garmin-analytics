@@ -10,7 +10,6 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
-    o.SerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
     // Enums travel as the same kebab-case names they are stored under.
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower));

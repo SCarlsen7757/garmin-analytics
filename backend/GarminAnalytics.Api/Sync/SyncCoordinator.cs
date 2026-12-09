@@ -32,6 +32,6 @@ public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<Garmin
         var s = await State(ct);
         return new(garmin.Value.Configured, s.LastSuccess, s.Phase, s.Error,
             await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct), s.HistoryComplete, s.HistoryCursor,
-            await db.Capabilities.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct));
+            await db.Capabilities.AsNoTracking().OrderBy(x => x.Name).Select(x => new CapabilityDto(x.Name, x.Status, x.CheckedAt)).ToListAsync(ct));
     }
 }

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using GarminAnalytics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +26,9 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         if (services is not null)
             b.ConfigureTestServices(services);
     });
+
+    // The API writes enums as kebab-case names.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower) } };
 
     private static async Task<ProblemDetails> Problem(HttpResponseMessage response, HttpStatusCode status)
     {
@@ -73,6 +78,44 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         Assert.Contains("\"aggregation\":\"sum\"", series);
         var run = await client.GetStringAsync("/api/activities/7", TestContext.Current.CancellationToken);
         Assert.Contains("\"detailStatus\":\"unsupported-format\"", run);
+    }
+
+    [Fact]
+    public async Task ActivityDetailSendsLapsAndSamplesWithoutStorageKeys()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            var start = new DateTimeOffset(2026, 10, 2, 7, 0, 0, TimeSpan.Zero);
+            db.Runs.Add(new()
+            {
+                Id = 8,
+                Name = "Run",
+                Date = new(2026, 10, 2),
+                StartedAt = start,
+                DistanceKm = 2,
+                DurationSeconds = 600,
+                DetailStatus = DetailStatus.Available,
+                Laps = [new() { Index = 1, DistanceKm = 1, DurationSeconds = 300 }, new() { Index = 2, DistanceKm = 1, DurationSeconds = 300 }],
+                Samples = [new() { Index = 0, Timestamp = start, DistanceKm = 0, HeartRate = 120 }, new() { Index = 1, Timestamp = start.AddMinutes(10), DistanceKm = 2, HeartRate = 150 }],
+            });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using var factory = Factory();
+        var detail = await factory.CreateClient().GetFromJsonAsync<ActivityDetail>("/api/activities/8", Json, TestContext.Current.CancellationToken);
+        Assert.Equal([1, 2], detail!.Laps.Select(x => x.Index));
+        Assert.Equal([120.0, 150.0], detail.Samples.Select(x => x.HeartRate!.Value));
+        var json = await factory.CreateClient().GetStringAsync("/api/activities/8", TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("runId", json);
+    }
+
+    [Fact]
+    public async Task ContractExposesNoEntities()
+    {
+        await using var factory = Factory();
+        var contract = await factory.CreateClient().GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        foreach (var entity in new[] { "Run", "RunLap", "RunSample", "Capability", "SyncJob", "SyncState", "DailyMetric", "RawPayload" })
+            Assert.DoesNotContain($"\"#/components/schemas/{entity}\"", contract);
     }
 
     [Fact]

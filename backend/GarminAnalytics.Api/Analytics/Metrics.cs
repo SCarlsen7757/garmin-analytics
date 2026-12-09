@@ -69,7 +69,7 @@ public static class Metrics
         _ => throw new RequestValidationException("Bucket must be day, week, or month.")
     };
     public static double? Pace(double km, double seconds) => km > 0 ? seconds / 60 / km : null;
-    public static RunDto Dto(Run r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
+    public static ActivitySummary Summary(Run r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
     public static (DateOnly From, DateOnly To)? ComparisonRange(DateOnly from, DateOnly to, Comparison comparison) => comparison switch
     {
         Comparison.None => null,

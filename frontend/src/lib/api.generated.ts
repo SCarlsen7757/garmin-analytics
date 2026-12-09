@@ -169,14 +169,39 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityDetail: {
+            activity: components["schemas"]["ActivitySummary"];
+            laps: components["schemas"]["LapDto"][];
+            samples: components["schemas"]["SampleDto"][];
+        };
         ActivityPage: {
-            items: components["schemas"]["RunDto"][];
+            items: components["schemas"]["ActivitySummary"][];
             /** Format: int32 */
             total: number;
             /** Format: int32 */
             offset: number;
             /** Format: int32 */
             limit: number;
+        };
+        ActivitySummary: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: double */
+            distanceKm: number;
+            /** Format: double */
+            durationSeconds: number;
+            /** Format: double */
+            elevationM: null | number;
+            /** Format: double */
+            averageHr: null | number;
+            /** Format: double */
+            pace: null | number;
+            detailStatus: components["schemas"]["DetailStatus"];
         };
         /** @enum {unknown} */
         Aggregation: "sum" | "mean" | "max" | "weighted";
@@ -185,11 +210,11 @@ export interface components {
         };
         /** @enum {unknown} */
         Bucket: "day" | "week" | "month";
-        Capability: {
-            name?: string;
-            status?: components["schemas"]["CapabilityStatus"];
+        CapabilityDto: {
+            name: string;
+            status: components["schemas"]["CapabilityStatus"];
             /** Format: date-time */
-            checkedAt?: string;
+            checkedAt: string;
         };
         /** @enum {unknown} */
         CapabilityStatus: "unknown" | "available" | "available-no-data" | "unavailable";
@@ -214,6 +239,22 @@ export interface components {
         };
         /** @enum {unknown} */
         JobStatus: "queued" | "running" | "completed";
+        LapDto: {
+            /** Format: int32 */
+            index: number;
+            /** Format: double */
+            distanceKm: null | number;
+            /** Format: double */
+            durationSeconds: null | number;
+            /** Format: double */
+            averageHr: null | number;
+            /** Format: double */
+            averageCadence: null | number;
+            /** Format: double */
+            ascentM: null | number;
+            /** Format: double */
+            descentM: null | number;
+        };
         MetricDefinition: {
             id: string;
             label: string;
@@ -277,67 +318,6 @@ export interface components {
             /** Format: int64 */
             bytes: number;
         };
-        RunDetail: {
-            activity: components["schemas"]["RunDto"];
-            laps: components["schemas"]["RunLap"][];
-            samples: components["schemas"]["RunSample"][];
-        };
-        RunDto: {
-            /** Format: int64 */
-            id: number;
-            name: string;
-            /** Format: date */
-            date: string;
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: double */
-            distanceKm: number;
-            /** Format: double */
-            durationSeconds: number;
-            /** Format: double */
-            elevationM: null | number;
-            /** Format: double */
-            averageHr: null | number;
-            /** Format: double */
-            pace: null | number;
-            detailStatus: components["schemas"]["DetailStatus"];
-        };
-        RunLap: {
-            /** Format: int64 */
-            runId?: number;
-            /** Format: int32 */
-            index?: number;
-            /** Format: double */
-            distanceKm?: null | number;
-            /** Format: double */
-            durationSeconds?: null | number;
-            /** Format: double */
-            averageHr?: null | number;
-            /** Format: double */
-            averageCadence?: null | number;
-            /** Format: double */
-            ascentM?: null | number;
-            /** Format: double */
-            descentM?: null | number;
-        };
-        RunSample: {
-            /** Format: int64 */
-            runId?: number;
-            /** Format: int32 */
-            index?: number;
-            /** Format: date-time */
-            timestamp?: string;
-            /** Format: double */
-            distanceKm?: null | number;
-            /** Format: double */
-            heartRate?: null | number;
-            /** Format: double */
-            pace?: null | number;
-            /** Format: double */
-            elevationM?: null | number;
-            /** Format: double */
-            cadence?: null | number;
-        };
         RuntimeMetrics: {
             /** Format: date-time */
             startedAt: string;
@@ -352,6 +332,20 @@ export interface components {
             rowsWritten: number;
             /** Format: double */
             rowsPerMinute: number;
+        };
+        SampleDto: {
+            /** Format: date-time */
+            timestamp: string;
+            /** Format: double */
+            distanceKm: null | number;
+            /** Format: double */
+            heartRate: null | number;
+            /** Format: double */
+            pace: null | number;
+            /** Format: double */
+            elevationM: null | number;
+            /** Format: double */
+            cadence: null | number;
         };
         SeriesResponse: {
             /** Format: date */
@@ -382,7 +376,7 @@ export interface components {
             historyComplete: boolean;
             /** Format: date */
             historyCursor: null | string;
-            capabilities: components["schemas"]["Capability"][];
+            capabilities: components["schemas"]["CapabilityDto"][];
         };
         SystemJob: {
             /** Format: int64 */
@@ -601,7 +595,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunDetail"];
+                    "application/json": components["schemas"]["ActivityDetail"];
                 };
             };
             /** @description Not Found */

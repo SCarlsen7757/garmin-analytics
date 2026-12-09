@@ -102,7 +102,7 @@ function readingPairs(first: Reading[], second: Reading[], nextDay = false) {
 }
 
 async function loadRuns(selection: { from: string; to: string }, signal: AbortSignal) {
-  const items = new Map<number, Schema<"RunDto">>();
+  const items = new Map<number, Schema<"ActivitySummary">>();
   let offset = 0;
   while (true) {
     const page = await unwrap(
@@ -557,7 +557,7 @@ function sleepTimeline(data: Daily) {
   };
 }
 
-function lengthSpread(data: Groups<Schema<"RunDto">>) {
+function lengthSpread(data: Groups<Schema<"ActivitySummary">>) {
   const theme = chartTheme();
   const groups = [data.current, data.previous].map((runs) =>
     runs.filter((r) => Number.isFinite(r.distanceKm) && r.distanceKm > 0),
@@ -638,7 +638,7 @@ function lengthSpread(data: Groups<Schema<"RunDto">>) {
   };
 }
 
-function rhythmChart(runs: Schema<"RunDto">[]) {
+function rhythmChart(runs: Schema<"ActivitySummary">[]) {
   const theme = chartTheme();
   const recorded = weeklyRhythm(runs);
   const totalRuns = recorded.reduce((sum, day) => sum + day.runs, 0);
@@ -730,7 +730,7 @@ function rhythmChart(runs: Schema<"RunDto">[]) {
   };
 }
 
-function startTimeChart(runs: Schema<"RunDto">[], timeZone: string) {
+function startTimeChart(runs: Schema<"ActivitySummary">[], timeZone: string) {
   const theme = chartTheme();
   const windows = runStartWindows(runs, timeZone);
   const count = windows.reduce((sum, window) => sum + window.count, 0);
@@ -831,7 +831,7 @@ function RunningInsights({
   const charts = useMemo(() => {
     const theme = chartTheme();
     const data = result.data ?? { current: [], previous: [] };
-    const pairs = (runs: Schema<"RunDto">[]) =>
+    const pairs = (runs: Schema<"ActivitySummary">[]) =>
       runs.flatMap((r) =>
         r.pace != null &&
         Number.isFinite(r.pace) &&
@@ -844,7 +844,7 @@ function RunningInsights({
       );
     const groups = { current: pairs(data.current), previous: pairs(data.previous) };
     const observations = (
-      map: (run: Schema<"RunDto">) => { x?: number | null; y?: number | null },
+      map: (run: Schema<"ActivitySummary">) => { x?: number | null; y?: number | null },
     ) => ({
       current: data.current.map((run) => ({ date: run.date, name: run.name, ...map(run) })),
       previous: data.previous.map((run) => ({ date: run.date, name: run.name, ...map(run) })),
