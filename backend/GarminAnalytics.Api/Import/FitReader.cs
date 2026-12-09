@@ -4,7 +4,7 @@ namespace GarminAnalytics;
 
 public static class FitReader
 {
-    // Bump when lap or sample fields are added so stored runs are re-read (see Importer.RefreshDetails).
+    // Bump when lap or sample fields are added so stored runs are re-read (see DetailImporter.RefreshDetails).
     public const int Version = 3;
     public static (List<ActivityLap> Laps, List<ActivitySample> Samples) Read(Stream stream, long id)
     {

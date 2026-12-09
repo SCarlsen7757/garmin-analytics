@@ -13,8 +13,8 @@ public interface IPayloadMapper
     Task MapAsync(JsonElement row, CancellationToken ct);
 }
 
-// Maps stored payloads again after their mapper's version was raised, one batch per call.
-public sealed class PayloadReprocessor(AppDb db, IEnumerable<IPayloadMapper> mappers, ImportStore store)
+// Maps stored payloads again after their mapper's version was raised, one batch per call, newest records first.
+public sealed class PayloadReprocessor(AppDb db, IEnumerable<IPayloadMapper> mappers, ImportStore store, ILogger<PayloadReprocessor>? logger = null)
 {
     public const int BatchSize = 500;
 
@@ -24,14 +24,22 @@ public sealed class PayloadReprocessor(AppDb db, IEnumerable<IPayloadMapper> map
         foreach (var mapper in mappers)
         {
             var batch = await db.Payloads.Where(x => x.Source == mapper.Name && x.MapperVersion < mapper.MapperVersion)
-                .OrderBy(x => x.Key).Take(BatchSize).ToListAsync(ct);
+                .OrderByDescending(x => x.Key).Take(BatchSize).ToListAsync(ct);
             if (batch.Count == 0)
                 continue;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             foreach (var payload in batch)
             {
-                using var json = JsonDocument.Parse(payload.Json);
-                await mapper.MapAsync(json.RootElement, ct);
+                try
+                {
+                    using var json = JsonDocument.Parse(payload.Json);
+                    await mapper.MapAsync(json.RootElement, ct);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // One record the mapper cannot read keeps what it had, so it never blocks the rest of the import.
+                    logger?.LogWarning("Could not map stored payload {Key} from {Source}: {ExceptionType}.", payload.Key, mapper.Name, e.GetType().Name);
+                }
                 payload.MapperVersion = mapper.MapperVersion;
             }
             await store.Save(ct);

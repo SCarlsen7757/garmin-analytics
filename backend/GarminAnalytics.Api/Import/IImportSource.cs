@@ -35,6 +35,8 @@ public static class ImportSourceRegistration
         services.AddScoped<GarminFetcher>();
         services.AddScoped<DetailImporter>();
         services.AddScoped<PayloadReprocessor>();
+        // Sleep is mapped again first after an upgrade, so bedtime and wake time return soonest.
+        Mapped<SleepSource>(services);
         foreach (var sport in ActivitySports.Imported)
         {
             services.AddKeyedScoped(sport, (sp, _) => ActivatorUtilities.CreateInstance<ActivityListSource>(sp, sport));
@@ -42,7 +44,6 @@ public static class ImportSourceRegistration
             services.AddScoped<IPayloadMapper>(sp => sp.GetRequiredKeyedService<ActivityListSource>(sport));
         }
         Mapped<DailySummarySource>(services);
-        Mapped<SleepSource>(services);
         Mapped<HrvSource>(services);
         Mapped<WeightSource>(services);
         services.AddScoped<ActivityFileSource>();

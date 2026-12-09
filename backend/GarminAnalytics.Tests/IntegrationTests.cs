@@ -156,6 +156,13 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         foreach (var source in new[] { "activities:running", "daily-summary", "sleep", "hrv", "weight" }.Except(except))
             db.SourceCheckpoints.Add(new() { Source = source, Complete = true, LastSuccess = DateTimeOffset.UtcNow });
     }
+    // A mapper that cannot read its records; the import carries on without them.
+    private sealed class BrokenMapper : IPayloadMapper
+    {
+        public string Name => "broken";
+        public int MapperVersion => 1;
+        public Task MapAsync(JsonElement row, CancellationToken ct) => throw new InvalidOperationException("Unreadable");
+    }
     // Stands in for a newly added kind of Garmin data: three steps of history.
     private sealed class FakeSource : IImportSource
     {
@@ -381,13 +388,18 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             db.Metrics.Add(new() { Date = new(2026, 10, 25), Metric = "weight", Value = 80200 });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
+        await using (var db = fixture.Db())
+        {
+            db.Payloads.Add(new() { Key = "broken/1", Source = "broken", MapperVersion = 0, RetrievedAt = DateTimeOffset.UtcNow, Json = "{}" });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
         // No API key: re-mapping needs no Garmin access, so the worker still does it.
         var client = new FakeClient();
-        await using var services = Services(client);
+        await using var services = Services(client, configure: s => s.AddScoped<IPayloadMapper, BrokenMapper>());
         using var worker = Worker(services, garmin: Options.Create(new GarminOptions()));
-        // One batch per tick: sleep, then weight.
-        await worker.Tick(TestContext.Current.CancellationToken);
-        await worker.Tick(TestContext.Current.CancellationToken);
+        // One batch per tick: sleep, weight, then the record a mapper cannot read.
+        for (var i = 0; i < 3; i++)
+            await worker.Tick(TestContext.Current.CancellationToken);
         await using var check = fixture.Db();
         Assert.Equal(7, (await check.Metrics.SingleAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken)).Value);
         Assert.Equal(80.2, (await check.Metrics.SingleAsync(x => x.Metric == "weight", TestContext.Current.CancellationToken)).Value);
