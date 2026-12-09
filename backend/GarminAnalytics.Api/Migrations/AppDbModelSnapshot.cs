@@ -16,7 +16,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209193820_GeneralizeRunsToActivities";
+    public override string LastMigrationId => "20261209194807_SourceCheckpoints";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -206,6 +206,31 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.ToTable("Payloads");
             });
 
+        modelBuilder.Entity("GarminAnalytics.SourceCheckpoint", b =>
+            {
+                b.Property<string>("Source")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Complete")
+                    .HasColumnType("boolean");
+
+                b.Property<DateOnly?>("Cursor")
+                    .HasColumnType("date");
+
+                b.Property<string>("Error")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("LastSuccess")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Offset")
+                    .HasColumnType("integer");
+
+                b.HasKey("Source");
+
+                b.ToTable("SourceCheckpoints");
+            });
+
         modelBuilder.Entity("GarminAnalytics.SyncJob", b =>
             {
                 var id = b.Property<long>("Id")
@@ -250,26 +275,8 @@ partial class AppDbModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<bool>("ActivitiesComplete")
-                    .HasColumnType("boolean");
-
-                b.Property<int>("ActivityOffset")
-                    .HasColumnType("integer");
-
-                b.Property<int>("DiscoveryYear")
-                    .HasColumnType("integer");
-
-                b.Property<DateOnly?>("EarliestDate")
-                    .HasColumnType("date");
-
                 b.Property<string>("Error")
                     .HasColumnType("text");
-
-                b.Property<bool>("HistoryComplete")
-                    .HasColumnType("boolean");
-
-                b.Property<DateOnly?>("HistoryCursor")
-                    .HasColumnType("date");
 
                 b.Property<DateTimeOffset?>("LastSuccess")
                     .HasColumnType("timestamp with time zone");

@@ -208,6 +208,13 @@ export interface components {
         AppConfig: {
             timeZone: string;
         };
+        BackfillProgress: {
+            source: string;
+            label: string;
+            /** Format: date */
+            cursor: null | string;
+            complete: boolean;
+        };
         /** @enum {unknown} */
         Bucket: "day" | "week" | "month";
         CapabilityDto: {
@@ -374,8 +381,7 @@ export interface components {
             error: null | string;
             busy: boolean;
             historyComplete: boolean;
-            /** Format: date */
-            historyCursor: null | string;
+            backfill: components["schemas"]["BackfillProgress"][];
             capabilities: components["schemas"]["CapabilityDto"][];
         };
         SystemJob: {

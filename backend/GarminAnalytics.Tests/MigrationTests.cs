@@ -10,12 +10,14 @@ namespace GarminAnalytics.Tests;
 // Upgrades a database that holds data in an older schema, to show that migrations keep the existing rows.
 public sealed class MigrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
-    // A separate database in the fixture container, so the shared one stays fully migrated.
+    // A new, empty database in the fixture container, so the shared one stays fully migrated.
     private async Task<AppDb> FreshDatabase()
     {
+        var name = $"migration_{Guid.NewGuid():N}";
+        var create = "CREATE DATABASE " + name;
         await using (var admin = fixture.Db())
-            await admin.Database.ExecuteSqlRawAsync("DROP DATABASE IF EXISTS migration_test; CREATE DATABASE migration_test;", TestContext.Current.CancellationToken);
-        var connection = new NpgsqlConnectionStringBuilder(fixture.Container.GetConnectionString()) { Database = "migration_test" }.ConnectionString;
+            await admin.Database.ExecuteSqlRawAsync(create, TestContext.Current.CancellationToken);
+        var connection = new NpgsqlConnectionStringBuilder(fixture.Container.GetConnectionString()) { Database = name }.ConnectionString;
         return new AppDb(new DbContextOptionsBuilder<AppDb>().UseNpgsql(connection).Options);
     }
 
@@ -44,5 +46,50 @@ public sealed class MigrationTests(DatabaseFixture fixture) : IClassFixture<Data
         Assert.Equal(1, Assert.Single(await db.ActivityLaps.ToListAsync(ct)).ActivityId);
         Assert.Equal(120, Assert.Single(await db.ActivitySamples.ToListAsync(ct)).HeartRate);
         Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Theory]
+    // Health discovery still running: the wellness sources have not started.
+    [InlineData(2015, null, false, 150, false, "2015-01-01", false, null, false)]
+    // Discovery finished and the wellness backfill was part way through.
+    [InlineData(1999, "2020-05-31", false, 900, true, "1999-01-01", true, "2020-05-31", false)]
+    // Everything was imported.
+    [InlineData(1999, "1999-12-01", true, 900, true, "1999-01-01", true, "1999-12-01", true)]
+    public async Task BackfillProgressCarriesOverToSourceCheckpoints(int discoveryYear, string? historyCursor, bool historyComplete, int offset, bool activitiesComplete,
+        string dailyCursor, bool dailyComplete, string? wellnessCursor, bool wellnessComplete)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = await FreshDatabase();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261209193820_GeneralizeRunsToActivities", ct);
+        DateOnly? cursor = historyCursor is null ? null : DateOnly.Parse(historyCursor);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "SyncStates" ("Id", "DiscoveryYear", "HistoryCursor", "HistoryComplete", "ActivityOffset", "ActivitiesComplete", "Phase")
+            VALUES (1, {discoveryYear}, {cursor}, {historyComplete}, {offset}, {activitiesComplete}, 'Importing')
+            """, ct);
+
+        await migrator.MigrateAsync(null, ct);
+
+        var checkpoints = await db.SourceCheckpoints.AsNoTracking().ToDictionaryAsync(x => x.Source, ct);
+        Assert.Equal(["activities:running", "daily-summary", "hrv", "sleep", "weight"], checkpoints.Keys.Order());
+        Assert.Equal(offset, checkpoints["activities:running"].Offset);
+        Assert.Equal(activitiesComplete, checkpoints["activities:running"].Complete);
+        Assert.Equal(DateOnly.Parse(dailyCursor), checkpoints["daily-summary"].Cursor);
+        Assert.Equal(dailyComplete, checkpoints["daily-summary"].Complete);
+        foreach (var source in new[] { "sleep", "hrv", "weight" })
+        {
+            Assert.Equal(wellnessCursor is null ? null : DateOnly.Parse(wellnessCursor), checkpoints[source].Cursor);
+            Assert.Equal(wellnessComplete, checkpoints[source].Complete);
+        }
+        Assert.Equal("Importing", (await db.SyncStates.SingleAsync(ct)).Phase);
+    }
+
+    [Fact]
+    public async Task AFreshDatabaseHasNoCheckpointsUntilTheWorkerNeedsThem()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = await FreshDatabase();
+        await db.GetService<IMigrator>().MigrateAsync(null, ct);
+        Assert.Empty(await db.SourceCheckpoints.ToListAsync(ct));
     }
 }

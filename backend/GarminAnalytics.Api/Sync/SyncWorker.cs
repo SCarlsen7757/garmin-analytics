@@ -37,6 +37,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
         {
             var coordinator = scope.ServiceProvider.GetRequiredService<SyncCoordinator>();
             var importer = scope.ServiceProvider.GetRequiredService<Importer>();
+            var progress = scope.ServiceProvider.GetRequiredService<ImportProgress>();
             // Re-reading saved FIT files needs no Garmin access, so it also runs without an API key.
             if (await importer.RefreshDetails(ct) || !garmin.Value.Configured)
                 return;
@@ -46,9 +47,13 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
             var job = await db.Jobs.Where(x => x.CompletedAt == null).OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (job is not null && job.NotBefore > time.GetUtcNow())
                 return;
-            if (job is null && state.HistoryComplete && !await db.Activities.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct))
+            var sources = await progress.Read(track: true, ct);
+            // Lowest priority first; among equals, the source stepped least recently, so sleep, HRV and weight take turns.
+            var next = sources.Where(x => x.HasWork).OrderBy(x => x.Source.Priority).ThenBy(x => x.Checkpoint.LastSuccess ?? DateTimeOffset.MinValue).FirstOrDefault();
+            if (job is null && next is null)
                 return;
             telemetry?.Begin(state.Phase);
+            SourceProgress? active = null;
             async Task Phase(string phase)
             {
                 state.Phase = phase;
@@ -61,72 +66,39 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                 {
                     job.Status = JobStatus.Running;
                     await Phase("Refreshing the latest seven days");
-                    await db.SaveChangesAsync(ct);
-                    var from = today.AddDays(-6);
-                    await importer.Health(from, today, ct);
-                    await importer.Wellness(from, today, ct);
-                    foreach (var sport in ActivitySports.Imported)
-                        for (var offset = 0; ; offset += 50)
-                            if (await importer.Activities(sport, offset, from, ct) < 50)
-                                break;
+                    foreach (var source in sources)
+                    {
+                        active = source;
+                        await source.Source.RefreshAsync(today.AddDays(-6), today, ct);
+                    }
+                    active = null;
                     job.CompletedAt = time.GetUtcNow();
                     job.Status = JobStatus.Completed;
                     state.LastSuccess = time.GetUtcNow();
-                    state.Error = null;
-                    await db.SaveChangesAsync(ct);
-                }
-                else if (!state.ActivitiesComplete)
-                {
-                    await Phase($"Importing running history · offset {state.ActivityOffset}");
-                    // History is paged for running only until each source keeps its own checkpoint.
-                    var count = await importer.Activities(ActivitySports.Running, state.ActivityOffset, null, ct);
-                    state.ActivityOffset += count;
-                    state.ActivitiesComplete = count < 50;
-                }
-                else if (state.DiscoveryYear >= 2000)
-                {
-                    await Phase($"Discovering health history · {state.DiscoveryYear}");
-                    var earliest = await importer.Health(new(state.DiscoveryYear, 1, 1), state.DiscoveryYear == today.Year ? today : new(state.DiscoveryYear, 12, 31), ct);
-                    if (earliest is not null && (state.EarliestDate is null || earliest < state.EarliestDate))
-                        state.EarliestDate = earliest;
-                    state.DiscoveryYear--;
-                    if (state.DiscoveryYear < 2000)
-                        state.HistoryCursor = today.AddDays(-7);
-                }
-                else if (state.HistoryCursor is { } cursor && cursor >= new DateOnly(2000, 1, 1))
-                {
-                    // Different sources may begin before the first all-day health record.
-                    var lower = new DateOnly(2000, 1, 1);
-                    var from = cursor.AddDays(-30);
-                    if (from < lower)
-                        from = lower;
-                    await Phase($"Importing sleep, HRV and weight · {from:MMM yyyy}");
-                    await importer.Wellness(from, cursor, ct);
-                    state.HistoryCursor = from.AddDays(-1);
                 }
                 else
                 {
-                    var pending = await db.Activities.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).Take(5).ToListAsync(ct);
-                    foreach (var run in pending)
+                    active = next!;
+                    await Phase($"{next!.Source.Label} · {next.Source.Describe(next.Checkpoint)}");
+                    await next.Source.BackfillStepAsync(next.Checkpoint, today, ct);
+                    next.Checkpoint.LastSuccess = time.GetUtcNow();
+                    next.Checkpoint.Error = null;
+                    active = null;
+                    // Keep the newest activities detailed while other history is still backfilling.
+                    if (sources.FirstOrDefault(x => x.Source is ActivityFileSource) is { Source: ActivityFileSource files } queue && queue != next && await files.HasWorkAsync(queue.Checkpoint, ct))
                     {
-                        await Phase("Importing run laps and samples");
-                        await importer.Details(run, ct);
-                    }
-                    state.HistoryComplete = !await db.Activities.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct);
-                    if (state.HistoryComplete)
-                        state.Phase = "Up to date";
-                }
-                // Prioritize one recent detailed run while historical health data is backfilling.
-                if (!state.HistoryComplete)
-                {
-                    var recent = await db.Activities.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).FirstOrDefaultAsync(ct);
-                    if (recent is not null)
-                    {
-                        await Phase("Importing run laps and samples");
-                        await importer.Details(recent, ct);
+                        active = queue;
+                        await Phase($"{files.Label} · {files.Describe(queue.Checkpoint)}");
+                        await files.ImportNewestAsync(ct);
+                        active = null;
                     }
                 }
                 state.Error = null;
+                var idle = true;
+                foreach (var source in sources)
+                    idle &= !await source.Source.HasWorkAsync(source.Checkpoint, ct);
+                if (idle)
+                    state.Phase = "Up to date";
                 await db.SaveChangesAsync(ct);
                 telemetry?.End("completed");
             }
@@ -141,6 +113,9 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                 telemetry?.End("failed");
                 state.Error = e is GarminException ge ? ge.Message : "Import paused. A network or data error occurred, and it will retry automatically.";
                 state.Phase = "Waiting to retry";
+                // The failed source keeps its checkpoint where it was, so the step is retried rather than skipped.
+                if (active is not null)
+                    active.Checkpoint.Error = state.Error;
                 if (job is null || job.CompletedAt is not null)
                 {
                     job = new SyncJob { RequestedAt = time.GetUtcNow() };
