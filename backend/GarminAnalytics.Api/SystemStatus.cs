@@ -19,21 +19,46 @@ public sealed class SystemTelemetry(TimeProvider time)
     private long requests, failures, rateLimits, retries, bytes, rows, operationRows;
     private double requestMs;
     public void Heartbeat() { lock (gate) heartbeat = time.GetUtcNow(); }
-    public void Begin(string phase) { lock (gate) { operationRows = rows; current = new(time.GetUtcNow(), null, phase, "running", 0, 0); } }
-    public void Phase(string phase) { lock (gate) { if (current is not null) current = current with { Phase = phase }; } }
+    public void Begin(string phase)
+    {
+        lock (gate)
+        {
+            operationRows = rows;
+            current = new(time.GetUtcNow(), null, phase, "running", 0, 0);
+        }
+    }
+    public void Phase(string phase)
+    {
+        lock (gate)
+        {
+            if (current is not null)
+                current = current with { Phase = phase };
+        }
+    }
     public void Rows(int count) { lock (gate) rows += count; }
     public void Request(double milliseconds, int status, long size)
     {
-        lock (gate) { requests++; requestMs += milliseconds; bytes += size; if (status == 0 || status >= 400) failures++; if (status == 429) rateLimits++; }
+        lock (gate)
+        {
+            requests++;
+            requestMs += milliseconds;
+            bytes += size;
+            if (status == 0 || status >= 400)
+                failures++;
+            if (status == 429)
+                rateLimits++;
+        }
     }
     public void Retry() { lock (gate) retries++; }
     public void End(string status)
     {
         lock (gate)
         {
-            if (current is null) return;
+            if (current is null)
+                return;
             recent.Enqueue(current with { CompletedAt = time.GetUtcNow(), Status = status, DurationSeconds = (time.GetUtcNow() - current.StartedAt).TotalSeconds, RowsWritten = rows - operationRows });
-            while (recent.Count > 30) recent.Dequeue();
+            while (recent.Count > 30)
+                recent.Dequeue();
             current = null;
         }
     }
@@ -60,13 +85,20 @@ public static class SystemEndpoint
     {
         var watch = Stopwatch.StartNew();
         bool connected;
-        try { connected = await db.Database.CanConnectAsync(ct); }
-        catch (Exception) when (!ct.IsCancellationRequested) { connected = false; }
+        try
+        {
+            connected = await db.Database.CanConnectAsync(ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            connected = false;
+        }
         watch.Stop();
         var runtime = telemetry.Snapshot();
         var configured = !string.IsNullOrWhiteSpace(config["GARMIN_API_KEY"]);
         var worker = config.GetValue<bool>("DisableWorker") ? "disabled" : !configured ? "unconfigured" : runtime.LastHeartbeat is null ? "starting" : time.GetUtcNow() - runtime.LastHeartbeat > TimeSpan.FromSeconds(30) ? "heartbeat delayed" : "online";
-        if (!connected) return new("online", "unavailable", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, "Database unavailable", null, null, 0, 0, 0, 0, 0, [], []);
+        if (!connected)
+            return new("online", "unavailable", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, "Database unavailable", null, null, 0, 0, 0, 0, 0, [], []);
         var state = await db.SyncStates.AsNoTracking().FirstOrDefaultAsync(ct);
         var jobs = await db.Jobs.AsNoTracking().OrderByDescending(x => x.Id).Take(30).ToListAsync(ct);
         var checkpoints = state is null ? new List<ImportCheckpoint>() : new()

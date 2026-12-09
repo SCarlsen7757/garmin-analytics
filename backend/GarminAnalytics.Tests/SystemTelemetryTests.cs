@@ -14,19 +14,28 @@ public class SystemTelemetryTests
     [Fact]
     public void OperationsReportElapsedTimeRowsAndBoundedHistory()
     {
-        var clock = new Clock(); var telemetry = new SystemTelemetry(clock);
-        telemetry.Begin("Discovery"); telemetry.Rows(12); telemetry.Heartbeat();
+        var clock = new Clock();
+        var telemetry = new SystemTelemetry(clock);
+        telemetry.Begin("Discovery");
+        telemetry.Rows(12);
+        telemetry.Heartbeat();
         clock.Now = clock.Now.AddSeconds(30);
         var active = telemetry.Snapshot();
         Assert.Equal(30, active.Current!.DurationSeconds);
         Assert.Equal(12, active.Current.RowsWritten);
         Assert.Equal(24, active.RowsPerMinute);
-        telemetry.Phase("File processing"); telemetry.End("failed");
+        telemetry.Phase("File processing");
+        telemetry.End("failed");
         var operation = Assert.Single(telemetry.Snapshot().RecentOperations);
         Assert.Equal("failed", operation.Status);
         Assert.Equal("File processing", operation.Phase);
         Assert.Null(telemetry.Snapshot().Current);
-        for (var i = 0; i < 35; i++) { telemetry.Begin("Batch"); telemetry.Rows(1); telemetry.End("completed"); }
+        for (var i = 0; i < 35; i++)
+        {
+            telemetry.Begin("Batch");
+            telemetry.Rows(1);
+            telemetry.End("completed");
+        }
         Assert.Equal(30, telemetry.Snapshot().RecentOperations.Count);
         Assert.All(telemetry.Snapshot().RecentOperations, x => Assert.Equal(1, x.RowsWritten));
     }

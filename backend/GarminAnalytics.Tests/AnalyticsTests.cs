@@ -30,7 +30,8 @@ public class AnalyticsTests
         var readings = new[] { new DailyMetric { Date = d, Metric = "hrv", Value = 40 }, new DailyMetric { Date = d.AddDays(2), Metric = "hrv", Value = 60 } };
         Assert.Null(Metrics.Aggregate(Metrics.Get("hrv"), d, d.AddDays(2), "day", readings, [])[1].Value);
         var week = Metrics.Aggregate(Metrics.Get("hrv"), d, d.AddDays(6), "week", readings, []).Single();
-        Assert.Equal(50, week.Value); Assert.Equal(2, week.Observations);
+        Assert.Equal(50, week.Value);
+        Assert.Equal(2, week.Observations);
     }
     [Fact]
     public void RunCaloriesSumPerDayAndStayMissingWithoutReadings()

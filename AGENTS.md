@@ -20,7 +20,7 @@ Garmin Analytics is a self-hosted dashboard for one person's Garmin running, sle
 
 ## Working conventions
 
-- Keep changes focused and follow the surrounding code. Preserve unrelated working-tree changes.
+- Keep changes focused and follow the surrounding code. C# style is defined in `.editorconfig`; run `dotnet format GarminAnalytics.slnx` before committing, and CI rejects unformatted code. Preserve unrelated working-tree changes.
 - Keep ingestion and analytics in the backend, and use the typed application API from the frontend.
 - Update relevant documentation when behavior, setup, or data semantics change.
 - Add or update meaningful tests for behavior changes, and run checks appropriate to the affected code.
@@ -54,6 +54,7 @@ From the repository root:
 
 ```powershell
 dotnet tool restore
+dotnet format GarminAnalytics.slnx --verify-no-changes
 dotnet build GarminAnalytics.slnx
 dotnet test backend/GarminAnalytics.Tests
 npm --prefix frontend ci
