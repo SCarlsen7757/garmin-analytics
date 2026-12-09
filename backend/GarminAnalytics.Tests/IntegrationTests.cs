@@ -23,24 +23,68 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public async Task Clear()
     {
         await using var db = Db();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE \"Metrics\", \"Runs\", \"Laps\", \"Samples\", \"Payloads\", \"Jobs\", \"SyncStates\", \"Capabilities\" CASCADE");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE \"Metrics\", \"Activities\", \"ActivityLaps\", \"ActivitySamples\", \"Payloads\", \"Jobs\", \"SyncStates\", \"Capabilities\" CASCADE");
     }
 }
 public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
     [Fact]
+    public async Task ActivitiesKeepTheirSportAndGarminType()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var client = new FakeClient { ActivityList = """[{"activityId":321,"activityName":"Ridge loop","activityType":{"typeKey":"trail_running"},"startTimeGMT":"2026-10-25T08:00:00Z","startTimeLocal":"2026-10-25T09:00:00","distance":12000,"duration":5400}]""" };
+        await NewImporter(db, client).Activities(ActivitySports.Running, 0, null, TestContext.Current.CancellationToken);
+        Assert.Contains("activityType=running", client.ActivityPath);
+        var activity = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ActivitySports.Running, activity.Sport);
+        Assert.Equal("trail_running", activity.TypeKey);
+    }
+
+    [Fact]
+    public async Task DetailsReadASavedFitFileWithoutDownloadingIt()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var activity = new Activity { Id = 654, Name = "Run", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow };
+        db.Activities.Add(activity);
+        db.Payloads.Add(new() { Key = "fit/654", Json = "{}", File = [1, 2, 3], RetrievedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var client = new FakeClient();
+        await NewImporter(db, client).Details(activity, TestContext.Current.CancellationToken);
+        Assert.Equal(0, client.Downloads);
+        // The saved bytes are not a FIT file, which proves they were the ones read.
+        Assert.Equal(DetailStatus.UnsupportedFormat, activity.DetailStatus);
+    }
+
+    [Fact]
+    public async Task RunningMetricsIgnoreOtherSports()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var d = new DateOnly(2026, 10, 26);
+        db.Activities.Add(new() { Id = 1, Name = "Run", Date = d, StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
+        db.Activities.Add(new() { Id = 2, Sport = "cycling", Name = "Ride", Date = d, StartedAt = DateTimeOffset.UtcNow, DistanceKm = 40, DurationSeconds = 5400 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+        var result = await new Analytics(db, Calendar(clock)).Series("distance,runs", d, d, Bucket.Day, Comparison.None, TestContext.Current.CancellationToken);
+        Assert.Equal(10, result.Series[0].Points.Single().Value);
+        Assert.Equal(1, result.Series[1].Points.Single().Value);
+    }
+
+    [Fact]
     public async Task EnumsAreStoredAsKebabCaseNamesAndConstrained()
     {
         await fixture.Clear();
         await using var db = fixture.Db();
-        db.Runs.Add(new() { Id = 1, Name = "Run", Date = new(2026, 10, 2), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.UnsupportedFormat });
+        db.Activities.Add(new() { Id = 1, Name = "Run", Date = new(2026, 10, 2), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.UnsupportedFormat });
         db.Capabilities.Add(new() { Name = "sleep", Status = CapabilityStatus.AvailableNoData, CheckedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var ct = TestContext.Current.CancellationToken;
-        Assert.Equal("unsupported-format", await db.Database.SqlQuery<string>($"SELECT \"DetailStatus\" AS \"Value\" FROM \"Runs\"").SingleAsync(ct));
+        Assert.Equal("unsupported-format", await db.Database.SqlQuery<string>($"SELECT \"DetailStatus\" AS \"Value\" FROM \"Activities\"").SingleAsync(ct));
         Assert.Equal("available-no-data", await db.Database.SqlQuery<string>($"SELECT \"Status\" AS \"Value\" FROM \"Capabilities\"").SingleAsync(ct));
-        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlRawAsync("UPDATE \"Runs\" SET \"DetailStatus\" = 'done'", ct));
-        Assert.Equal("CK_Runs_DetailStatus", error.ConstraintName);
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlRawAsync("UPDATE \"Activities\" SET \"DetailStatus\" = 'done'", ct));
+        Assert.Equal("CK_Activities_DetailStatus", error.ConstraintName);
     }
 
     private sealed class OverviewClock : TimeProvider
@@ -54,7 +98,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await using var db = fixture.Db();
         var today = new DateOnly(2026, 10, 27); // Tuesday: Sunday must still count.
         foreach (var offset in new[] { -7, -6, -2, 0, 1 })
-            db.Runs.Add(new() { Id = 100 + offset, Date = today.AddDays(offset), StartedAt = new DateTimeOffset(today.AddDays(offset).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1800, ElevationM = 20 });
+            db.Activities.Add(new() { Id = 100 + offset, Date = today.AddDays(offset), StartedAt = new DateTimeOffset(today.AddDays(offset).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1800, ElevationM = 20 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var result = await new Analytics(db, Calendar(new OverviewClock())).Overview(TestContext.Current.CancellationToken);
         Assert.Equal(today.AddDays(-6), result.Last7DaysStart);
@@ -83,7 +127,14 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         public bool FailHrv;
         public bool DenyWeight;
         public int ActivityCalls;
-        public Task<byte[]?> Download(long id, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+        public int Downloads;
+        public string? ActivityPath;
+        public string? ActivityList;
+        public Task<byte[]?> Download(long id, CancellationToken ct)
+        {
+            Downloads++;
+            return Task.FromResult<byte[]?>(null);
+        }
         public Task<JsonElement?> Json(string path, CancellationToken ct)
         {
             if (path.Contains("hrv") && FailHrv)
@@ -102,7 +153,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             if (path.Contains("activitylist"))
             {
                 ActivityCalls++;
-                json = """[{"activityId":123,"activityName":"Fixture run","startTimeGMT":"2026-10-25T08:00:00Z","startTimeLocal":"2026-10-25T09:00:00","distance":5000,"duration":1800,"averageHR":140}]""";
+                ActivityPath = path;
+                json = ActivityList ?? """[{"activityId":123,"activityName":"Fixture run","startTimeGMT":"2026-10-25T08:00:00Z","startTimeLocal":"2026-10-25T09:00:00","distance":5000,"duration":1800,"averageHR":140}]""";
             }
             return Task.FromResult<JsonElement?>(JsonDocument.Parse(json).RootElement.Clone());
         }
@@ -114,7 +166,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await using (var db = fixture.Db())
         {
             db.SyncStates.Add(new() { LastSuccess = DateTimeOffset.UtcNow, ActivitiesComplete = true, DiscoveryYear = 1999, HistoryComplete = true });
-            db.Runs.Add(new() { Id = 992, Name = "Pending file", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow });
+            db.Activities.Add(new() { Id = 992, Name = "Pending file", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         var telemetry = new SystemTelemetry(TimeProvider.System);
@@ -122,7 +174,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         using var worker = Worker(services, telemetry);
         await worker.Tick(TestContext.Current.CancellationToken);
         await using var check = fixture.Db();
-        Assert.Equal(DetailStatus.Unavailable, (await check.Runs.SingleAsync(TestContext.Current.CancellationToken)).DetailStatus);
+        Assert.Equal(DetailStatus.Unavailable, (await check.Activities.SingleAsync(TestContext.Current.CancellationToken)).DetailStatus);
         Assert.Equal("completed", Assert.Single(telemetry.Snapshot().RecentOperations).Status);
         Assert.True(telemetry.Snapshot().RowsWritten > 0);
         await worker.Tick(TestContext.Current.CancellationToken);
@@ -135,8 +187,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await fixture.Clear();
         await using (var db = fixture.Db())
         {
-            db.Runs.Add(new() { Id = 993, Name = "Imported earlier", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.Available });
-            db.Laps.Add(new() { RunId = 993, Index = 1, DistanceKm = 1, DurationSeconds = 300, AverageHr = 140 });
+            db.Activities.Add(new() { Id = 993, Name = "Imported earlier", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.Available });
+            db.ActivityLaps.Add(new() { ActivityId = 993, Index = 1, DistanceKm = 1, DurationSeconds = 300, AverageHr = 140 });
             db.Payloads.Add(new() { Key = "fit/993", File = FitTests.SyntheticFit(), RetrievedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
@@ -147,11 +199,11 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             Assert.False(await importer.RefreshDetails(TestContext.Current.CancellationToken));
         }
         await using var check = fixture.Db();
-        var lap = await check.Laps.SingleAsync(TestContext.Current.CancellationToken);
+        var lap = await check.ActivityLaps.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(171, lap.AverageCadence);
         Assert.Equal(12, lap.AscentM);
-        Assert.Equal(169, (await check.Samples.SingleAsync(TestContext.Current.CancellationToken)).Cadence);
-        Assert.Equal(FitReader.Version, (await check.Runs.SingleAsync(TestContext.Current.CancellationToken)).DetailVersion);
+        Assert.Equal(169, (await check.ActivitySamples.SingleAsync(TestContext.Current.CancellationToken)).Cadence);
+        Assert.Equal(FitReader.Version, (await check.Activities.SingleAsync(TestContext.Current.CancellationToken)).DetailVersion);
     }
 
     [Fact]
@@ -160,7 +212,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await fixture.Clear();
         await using var db = fixture.Db();
         db.SyncStates.Add(new() { ActivitiesComplete = true, DiscoveryYear = 1999, HistoryCursor = new(2026, 9, 1) });
-        db.Runs.Add(new() { Id = 991, Name = "Private route name", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 12.345, DetailStatus = DetailStatus.Pending });
+        db.Activities.Add(new() { Id = 991, Name = "Private route name", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 12.345, DetailStatus = DetailStatus.Pending });
         db.Metrics.Add(new() { Date = new(2026, 10, 25), Metric = "restingHr", Value = 53.21 });
         db.Jobs.Add(new() { RequestedAt = DateTimeOffset.UtcNow.AddMinutes(-2), CompletedAt = DateTimeOffset.UtcNow, Status = JobStatus.Completed });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -190,9 +242,9 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         {
             await importer.Health(d, d, TestContext.Current.CancellationToken);
             await importer.Wellness(d, d, TestContext.Current.CancellationToken);
-            await importer.Activities(0, null, TestContext.Current.CancellationToken);
+            await importer.Activities(ActivitySports.Running, 0, null, TestContext.Current.CancellationToken);
         }
-        Assert.Equal(1, await db.Runs.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, await db.Activities.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(7, (await db.Metrics.SingleAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken)).Value);
         Assert.All(await db.Metrics.ToListAsync(TestContext.Current.CancellationToken), x => Assert.Equal(d, x.Date));
         Assert.False(await db.Metrics.AnyAsync(x => x.Metric == "stress", TestContext.Current.CancellationToken));
@@ -237,7 +289,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             new DailyMetric { Date = d, Metric = "steps", Value = 4000 },
             new DailyMetric { Date = d.AddDays(2), Metric = "steps", Value = 6000 },
             new DailyMetric { Date = d, Metric = "stress", Value = 30 });
-        db.Runs.Add(new() { Id = 501, Name = "Run", Date = d.AddDays(3), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
+        db.Activities.Add(new() { Id = 501, Name = "Run", Date = d.AddDays(3), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
         var result = await new Analytics(db, Calendar(clock)).Series("sleep,hrv,steps,distance", d, d.AddDays(13), Bucket.Week, Comparison.None, TestContext.Current.CancellationToken);

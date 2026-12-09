@@ -113,10 +113,11 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
     // Live Personal API responses use grams despite Swagger describing kilograms.
     // Also accept kg in case Garmin corrects the representation in the future.
     public static double? WeightKg(double? value) => value > 1000 ? value / 1000 : value;
-    public async Task<int> Activities(int offset, DateOnly? from, CancellationToken ct)
+    // Imports one page of up to 50 activities of a sport (an ActivitySports key), newest first.
+    public async Task<int> Activities(string sport, int offset, DateOnly? from, CancellationToken ct)
     {
-        var path = $"/activitylist-service/activities/search/activities?activityType=running&start={offset}&limit=50" + (from is { } d ? $"&startDate={d:yyyy-MM-dd}" : "");
-        var data = await Fetch("running", path, ct);
+        var path = $"/activitylist-service/activities/search/activities?activityType={sport}&start={offset}&limit=50" + (from is { } d ? $"&startDate={d:yyyy-MM-dd}" : "");
+        var data = await Fetch(sport, path, ct);
         var rows = data?.Rows().ToList() ?? [];
         foreach (var row in rows)
         {
@@ -124,13 +125,15 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             var started = row.Timestamp("startTimeGMT");
             if (id == 0 || started is null)
                 continue;
-            var run = await db.Runs.FindAsync([id], ct);
+            var run = await db.Activities.FindAsync([id], ct);
             if (run is null)
             {
-                run = new Run { Id = id };
+                run = new Activity { Id = id };
                 db.Add(run);
             }
-            run.Name = row.Text("activityName") ?? "Run";
+            run.Sport = sport;
+            run.TypeKey = row.Text("activityType", "typeKey");
+            run.Name = row.Text("activityName") ?? "Activity";
             run.StartedAt = started.Value;
             var localText = row.Text("startTimeLocal");
             run.Date = localText is { Length: >= 10 } && DateOnly.TryParse(localText[..10], out var local) ? local : calendar.ToLocalDate(started.Value);
@@ -144,27 +147,32 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
         await Save(ct);
         return rows.Count;
     }
-    public async Task Details(Run run, CancellationToken ct)
+    public async Task Details(Activity run, CancellationToken ct)
     {
         try
         {
-            var summary = await Fetch("runDetails", $"/activity-service/activity/{run.Id}", ct);
-            var bytes = await client.Download(run.Id, ct);
+            // A FIT file saved earlier is read again instead of downloading it a second time.
+            var bytes = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{run.Id}").Select(x => x.File).FirstOrDefaultAsync(ct);
             if (bytes is null)
             {
-                run.DetailStatus = DetailStatus.Unavailable;
-                await Save(ct);
-                return;
+                await Fetch("runDetails", $"/activity-service/activity/{run.Id}", ct);
+                bytes = await client.Download(run.Id, ct);
+                if (bytes is null)
+                {
+                    run.DetailStatus = DetailStatus.Unavailable;
+                    await Save(ct);
+                    return;
+                }
+                await Raw($"fit/{run.Id}", "{}", bytes, ct);
             }
-            await Raw($"fit/{run.Id}", "{}", bytes, ct);
             if (await Decode(bytes, run.Id, ct) is not { } decoded)
             {
                 run.DetailStatus = DetailStatus.UnsupportedFormat;
                 await Save(ct);
                 return;
             }
-            await db.Laps.Where(x => x.RunId == run.Id).ExecuteDeleteAsync(ct);
-            await db.Samples.Where(x => x.RunId == run.Id).ExecuteDeleteAsync(ct);
+            await db.ActivityLaps.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
+            await db.ActivitySamples.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
             db.AddRange(decoded.Laps);
             db.AddRange(decoded.Samples);
             run.DetailStatus = DetailStatus.Available;
@@ -186,7 +194,7 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
     // Returns whether any run was refreshed so the caller can come back for the next batch.
     public async Task<bool> RefreshDetails(CancellationToken ct)
     {
-        var runs = await db.Runs.Where(x => x.DetailStatus == DetailStatus.Available && x.DetailVersion < FitReader.Version).OrderByDescending(x => x.Date).Take(20).ToListAsync(ct);
+        var runs = await db.Activities.Where(x => x.DetailStatus == DetailStatus.Available && x.DetailVersion < FitReader.Version).OrderByDescending(x => x.Date).Take(20).ToListAsync(ct);
         foreach (var run in runs)
         {
             var file = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{run.Id}").Select(x => x.File).FirstOrDefaultAsync(ct);
@@ -194,8 +202,8 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             {
                 if (file is not null && await Decode(file, run.Id, ct) is { } decoded)
                 {
-                    await db.Laps.Where(x => x.RunId == run.Id).ExecuteDeleteAsync(ct);
-                    await db.Samples.Where(x => x.RunId == run.Id).ExecuteDeleteAsync(ct);
+                    await db.ActivityLaps.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
+                    await db.ActivitySamples.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
                     db.AddRange(decoded.Laps);
                     db.AddRange(decoded.Samples);
                 }
@@ -207,7 +215,7 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
         await Save(ct);
         return runs.Count > 0;
     }
-    private static async Task<(List<RunLap> Laps, List<RunSample> Samples)?> Decode(byte[] bytes, long id, CancellationToken ct)
+    private static async Task<(List<ActivityLap> Laps, List<ActivitySample> Samples)?> Decode(byte[] bytes, long id, CancellationToken ct)
     {
         using var input = new MemoryStream(bytes);
         if (bytes.Length < 2 || bytes[0] != 'P' || bytes[1] != 'K')

@@ -16,7 +16,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209192709_EnumCheckConstraints";
+    public override string LastMigrationId => "20261209193820_GeneralizeRunsToActivities";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,127 @@ partial class AppDbModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("GarminAnalytics.Activity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<double?>("AverageHr")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("Calories")
+                    .HasColumnType("double precision");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<string>("DetailStatus")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("DetailVersion")
+                    .HasColumnType("integer");
+
+                b.Property<double>("DistanceKm")
+                    .HasColumnType("double precision");
+
+                b.Property<double>("DurationSeconds")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("ElevationM")
+                    .HasColumnType("double precision");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Sport")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TypeKey")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Date");
+
+                b.HasIndex("Sport", "Date");
+
+                b.ToTable("Activities", t =>
+                    {
+                        t.HasCheckConstraint("CK_Activities_DetailStatus", "\"DetailStatus\" IN ('pending', 'available', 'unavailable', 'unsupported-format')");
+                    });
+            });
+
+        modelBuilder.Entity("GarminAnalytics.ActivityLap", b =>
+            {
+                b.Property<long>("ActivityId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("Index")
+                    .HasColumnType("integer");
+
+                b.Property<double?>("AscentM")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("AverageCadence")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("AverageHr")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("DescentM")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("DistanceKm")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("DurationSeconds")
+                    .HasColumnType("double precision");
+
+                b.HasKey("ActivityId", "Index");
+
+                b.ToTable("ActivityLaps");
+            });
+
+        modelBuilder.Entity("GarminAnalytics.ActivitySample", b =>
+            {
+                b.Property<long>("ActivityId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("Index")
+                    .HasColumnType("integer");
+
+                b.Property<double?>("Cadence")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("DistanceKm")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("ElevationM")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("HeartRate")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("Pace")
+                    .HasColumnType("double precision");
+
+                b.Property<DateTimeOffset>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("ActivityId", "Index");
+
+                b.ToTable("ActivitySamples");
+            });
 
         modelBuilder.Entity("GarminAnalytics.Capability", b =>
             {
@@ -83,118 +204,6 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasKey("Key");
 
                 b.ToTable("Payloads");
-            });
-
-        modelBuilder.Entity("GarminAnalytics.Run", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<double?>("AverageHr")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("Calories")
-                    .HasColumnType("double precision");
-
-                b.Property<DateOnly>("Date")
-                    .HasColumnType("date");
-
-                b.Property<string>("DetailStatus")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<int>("DetailVersion")
-                    .HasColumnType("integer");
-
-                b.Property<double>("DistanceKm")
-                    .HasColumnType("double precision");
-
-                b.Property<double>("DurationSeconds")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("ElevationM")
-                    .HasColumnType("double precision");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("StartedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Date");
-
-                b.ToTable("Runs", t =>
-                    {
-                        t.HasCheckConstraint("CK_Runs_DetailStatus", "\"DetailStatus\" IN ('pending', 'available', 'unavailable', 'unsupported-format')");
-                    });
-            });
-
-        modelBuilder.Entity("GarminAnalytics.RunLap", b =>
-            {
-                b.Property<long>("RunId")
-                    .HasColumnType("bigint");
-
-                b.Property<int>("Index")
-                    .HasColumnType("integer");
-
-                b.Property<double?>("AscentM")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("AverageCadence")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("AverageHr")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("DescentM")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("DistanceKm")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("DurationSeconds")
-                    .HasColumnType("double precision");
-
-                b.HasKey("RunId", "Index");
-
-                b.ToTable("Laps");
-            });
-
-        modelBuilder.Entity("GarminAnalytics.RunSample", b =>
-            {
-                b.Property<long>("RunId")
-                    .HasColumnType("bigint");
-
-                b.Property<int>("Index")
-                    .HasColumnType("integer");
-
-                b.Property<double?>("Cadence")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("DistanceKm")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("ElevationM")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("HeartRate")
-                    .HasColumnType("double precision");
-
-                b.Property<double?>("Pace")
-                    .HasColumnType("double precision");
-
-                b.Property<DateTimeOffset>("Timestamp")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("RunId", "Index");
-
-                b.ToTable("Samples");
             });
 
         modelBuilder.Entity("GarminAnalytics.SyncJob", b =>
@@ -274,25 +283,25 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.ToTable("SyncStates");
             });
 
-        modelBuilder.Entity("GarminAnalytics.RunLap", b =>
+        modelBuilder.Entity("GarminAnalytics.ActivityLap", b =>
             {
-                b.HasOne("GarminAnalytics.Run", null)
+                b.HasOne("GarminAnalytics.Activity", null)
                     .WithMany("Laps")
-                    .HasForeignKey("RunId")
+                    .HasForeignKey("ActivityId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
-        modelBuilder.Entity("GarminAnalytics.RunSample", b =>
+        modelBuilder.Entity("GarminAnalytics.ActivitySample", b =>
             {
-                b.HasOne("GarminAnalytics.Run", null)
+                b.HasOne("GarminAnalytics.Activity", null)
                     .WithMany("Samples")
-                    .HasForeignKey("RunId")
+                    .HasForeignKey("ActivityId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
-        modelBuilder.Entity("GarminAnalytics.Run", b =>
+        modelBuilder.Entity("GarminAnalytics.Activity", b =>
             {
                 b.Navigation("Laps");
 

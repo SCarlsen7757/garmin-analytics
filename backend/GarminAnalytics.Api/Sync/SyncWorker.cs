@@ -46,7 +46,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
             var job = await db.Jobs.Where(x => x.CompletedAt == null).OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (job is not null && job.NotBefore > time.GetUtcNow())
                 return;
-            if (job is null && state.HistoryComplete && !await db.Runs.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct))
+            if (job is null && state.HistoryComplete && !await db.Activities.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct))
                 return;
             telemetry?.Begin(state.Phase);
             async Task Phase(string phase)
@@ -65,9 +65,10 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                     var from = today.AddDays(-6);
                     await importer.Health(from, today, ct);
                     await importer.Wellness(from, today, ct);
-                    for (var offset = 0; ; offset += 50)
-                        if (await importer.Activities(offset, from, ct) < 50)
-                            break;
+                    foreach (var sport in ActivitySports.Imported)
+                        for (var offset = 0; ; offset += 50)
+                            if (await importer.Activities(sport, offset, from, ct) < 50)
+                                break;
                     job.CompletedAt = time.GetUtcNow();
                     job.Status = JobStatus.Completed;
                     state.LastSuccess = time.GetUtcNow();
@@ -77,7 +78,8 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                 else if (!state.ActivitiesComplete)
                 {
                     await Phase($"Importing running history · offset {state.ActivityOffset}");
-                    var count = await importer.Activities(state.ActivityOffset, null, ct);
+                    // History is paged for running only until each source keeps its own checkpoint.
+                    var count = await importer.Activities(ActivitySports.Running, state.ActivityOffset, null, ct);
                     state.ActivityOffset += count;
                     state.ActivitiesComplete = count < 50;
                 }
@@ -104,20 +106,20 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                 }
                 else
                 {
-                    var pending = await db.Runs.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).Take(5).ToListAsync(ct);
+                    var pending = await db.Activities.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).Take(5).ToListAsync(ct);
                     foreach (var run in pending)
                     {
                         await Phase("Importing run laps and samples");
                         await importer.Details(run, ct);
                     }
-                    state.HistoryComplete = !await db.Runs.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct);
+                    state.HistoryComplete = !await db.Activities.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct);
                     if (state.HistoryComplete)
                         state.Phase = "Up to date";
                 }
                 // Prioritize one recent detailed run while historical health data is backfilling.
                 if (!state.HistoryComplete)
                 {
-                    var recent = await db.Runs.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).FirstOrDefaultAsync(ct);
+                    var recent = await db.Activities.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).FirstOrDefaultAsync(ct);
                     if (recent is not null)
                     {
                         await Phase("Importing run laps and samples");

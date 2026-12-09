@@ -549,6 +549,7 @@ export interface operations {
             query?: {
                 from?: string;
                 to?: string;
+                sport?: string;
                 offset?: number;
                 limit?: number;
             };

@@ -63,7 +63,7 @@ Releases before `v1.0.0` may include breaking changes. Garmin is the source of t
 The backend exchanges your Garmin API key for a bearer token and keeps the token in memory. During each sync, the backend takes the following steps.
 
 1. Refreshes the last seven days to pick up revised readings.
-2. Fetches all running activities one page at a time.
+2. Fetches all running activities one page at a time. Running includes Garmin subtypes such as trail and treadmill runs; each activity keeps its sport (`running`) and Garmin type (`trail_running`).
 3. Imports historical all-day health, sleep, HRV, and weight data back to 2000, processing each source independently.
 4. Downloads and decodes the original activity files, starting with recent runs.
 
@@ -74,6 +74,7 @@ The backend saves jobs and checkpoints in PostgreSQL so an interrupted import ca
 - The dashboard uses metric units and displays times in the configured time zone (`TZ`). Weeks start on Monday. Each activity keeps its original local date, and each sleep record uses the date Garmin assigns to it.
 - Missing readings appear as gaps. A week with no imported runs also appears as a gap. A chart may draw a line between recorded values on either side of a gap without adding readings for the missing dates.
 - Distance, time, elevation, steps, and run count are totals for the period. The longest run is the greatest distance covered in a single run. Health and sleep averages use only days with readings. The latest running summary covers today and the previous six days.
+- Running metrics count every activity imported under the running sport, whatever its Garmin subtype.
 - Pace is total timer duration divided by total distance. Average running heart rate weights each run by its duration and includes only runs with heart rate data.
 - The dashboard calculates average bedtime using hours since noon, so bedtimes on either side of midnight are averaged together correctly.
 - Weekly and monthly summaries include partial weeks and months at the start and end of the selected period.
