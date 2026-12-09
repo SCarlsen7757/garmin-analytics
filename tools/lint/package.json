@@ -1,0 +1,12 @@
+{
+  "name": "garmin-analytics-lint",
+  "private": true,
+  "description": "Lints the frontend with eslint-config-next. Isolated because typescript-eslint needs the TypeScript 6 compiler API, while the frontend uses TypeScript 7.",
+  "type": "module",
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "next": "16.5.1",
+    "typescript": "6.0.3"
+  }
+}

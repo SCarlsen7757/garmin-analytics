@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
+    "lint": "npm --prefix ../tools/lint ci --no-audit --no-fund && node ../tools/lint/node_modules/eslint/bin/eslint.js --config ../tools/lint/eslint.config.js --max-warnings 0 .",
+    "test": "vitest run",
     "generate:api": "npm --prefix ../tools/openapi-codegen ci --no-audit --no-fund && npm --prefix ../tools/openapi-codegen run generate",
     "test:e2e": "playwright test"
   },
@@ -31,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "prettier": "3.10.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

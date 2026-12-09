@@ -10,6 +10,7 @@ Garmin Analytics is a self-hosted dashboard for one person's Garmin running, sle
 - `docs/openapi.json`: checked-in application API contract.
 - `frontend/src/lib/api.generated.ts`: generated API types; regenerate instead of editing manually.
 - `tools/openapi-codegen/`: isolated generator package for those types. It pins TypeScript 5 because openapi-typescript needs the TypeScript 5 compiler API, while the frontend uses TypeScript 7.
+- `tools/lint/`: isolated ESLint package with `eslint-config-next`, run by `npm --prefix frontend run lint`. It pins TypeScript 6 because typescript-eslint needs the TypeScript 6 compiler API. Keep its `next` and `eslint-config-next` versions equal to the frontend's `next`.
 - `docs/garmin-openapi.json`: reference Garmin API contract.
 - `scripts/Test-Deployment.ps1`: CI smoke test for `compose.release.yaml`. Keep the two in step.
 - `.github/release.yml`: groups merged pull requests by label in generated release notes.
@@ -57,10 +58,12 @@ dotnet build GarminAnalytics.slnx
 dotnet test backend/GarminAnalytics.Tests
 npm --prefix frontend ci
 npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend run test
 npm --prefix frontend run build
 ```
 
-Backend integration tests require Docker and create disposable databases. Browser checks require the Compose stack running; data-dependent checks may also need imported activities:
+Backend integration tests require Docker and create disposable databases. Frontend unit tests (`src/**/*.test.ts`, Vitest) cover pure modules; browser behavior belongs in the Playwright specs under `frontend/tests/`. Browser checks require the Compose stack running; data-dependent checks may also need imported activities:
 
 ```powershell
 cd frontend

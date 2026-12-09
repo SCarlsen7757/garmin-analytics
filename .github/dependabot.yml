@@ -98,6 +98,32 @@ updates:
       - dependency-name: typescript
         update-types: [version-update:semver-major]
 
+  # typescript-eslint, used by eslint-config-next, needs the TypeScript 6 compiler API, so the
+  # linter lives in its own package. eslint-config-next and next must match the frontend's next.
+  - package-ecosystem: npm
+    directory: /tools/lint
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    labels: [dependencies, npm]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      lint:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: next
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint-config-next
+        update-types: [version-update:semver-major]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

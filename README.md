@@ -89,10 +89,12 @@ dotnet build GarminAnalytics.slnx
 dotnet test backend/GarminAnalytics.Tests
 npm --prefix frontend ci
 npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend run test
 npm --prefix frontend run build
 ```
 
-Integration tests start disposable PostgreSQL containers. Browser tests require a running Compose stack, and some also require imported data.
+Integration tests start disposable PostgreSQL containers. The frontend `test` script runs unit tests with Vitest, and `lint` runs ESLint from the separate `tools/lint` package. Browser tests require a running Compose stack, and some also require imported data.
 
 ```powershell
 cd frontend
