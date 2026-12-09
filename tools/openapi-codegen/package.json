@@ -1,0 +1,12 @@
+{
+  "name": "garmin-analytics-openapi-codegen",
+  "private": true,
+  "description": "Generates frontend/src/lib/api.generated.ts. Isolated because openapi-typescript needs the TypeScript 5 compiler API, while the frontend uses TypeScript 7.",
+  "scripts": {
+    "generate": "openapi-typescript ../../docs/openapi.json -o ../../frontend/src/lib/api.generated.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

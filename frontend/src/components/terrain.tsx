@@ -1,0 +1,261 @@
+"use client";
+import { terrainSpline } from "@/lib/terrain-spline";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Info } from "lucide-react";
+import { api, unwrap } from "@/lib/api";
+import { dateLabel, valueLabel } from "@/lib/dates";
+
+type Point = { date: string; value?: number | null };
+
+// Isolines of a smooth field: each observed week contributes a hill whose
+// height is proportional to recorded distance. No random or fabricated values.
+export function terrainField(points: Point[]) {
+  const max = Math.max(1, ...points.map((p) => p.value ?? 0));
+  const peaks = points.map((p, i) => ({
+    x: ((i + 0.5) / points.length) * 600,
+    y: 155 - ((p.value ?? 0) / max) * 90,
+    value: p.value == null ? 0 : p.value / max,
+    angle:
+      (((points[i + 1]?.value ?? p.value ?? 0) - (points[i - 1]?.value ?? p.value ?? 0)) / max) *
+      0.65,
+  }));
+  const width = Math.max(18, 330 / Math.max(1, points.length));
+  const field = (x: number, y: number) =>
+    peaks.reduce((sum, p) => {
+      const dx = x - p.x,
+        dy = y - p.y;
+      const u = dx * Math.cos(p.angle) + dy * Math.sin(p.angle);
+      const v = -dx * Math.sin(p.angle) + dy * Math.cos(p.angle);
+      const spread = width * (0.8 + p.value * 0.4);
+      return (
+        sum +
+        p.value * Math.exp(-((u * u) / (spread * spread) + (v * v) / (30 + p.value * 24) ** 2) / 2)
+      );
+    }, 0);
+  const grid = Array.from({ length: 45 }, (_, j) =>
+    Array.from({ length: 121 }, (_, i) => field(i * 5, j * 5)),
+  );
+  return { grid, peaks };
+}
+
+export function terrainPaths(grid: number[][]) {
+  const paths: string[] = [];
+  // Log-spaced contours include the hills' outer slopes, so short periods
+  // produce a continuous backdrop reaching the tile edges. The floor keeps
+  // long flat stretches, where the field decays towards zero, from stacking
+  // every level far from the hills.
+  const values = grid.flat();
+  const peak = Math.max(...values);
+  const minimum = Math.max(Number.MIN_VALUE, Math.min(...values) * 1.01, peak * 0.01);
+  const maximum = Math.max(minimum * 1.01, peak * 0.98);
+  for (let contour = 0; contour < 16; contour++) {
+    const level = Math.exp(
+      Math.log(minimum) + ((Math.log(maximum) - Math.log(minimum)) * contour) / 15,
+    );
+    const segments: number[][][] = [];
+    for (let j = 0; j < 44; j++)
+      for (let i = 0; i < 120; i++) {
+        const corners = [
+          [i * 5, j * 5],
+          [(i + 1) * 5, j * 5],
+          [(i + 1) * 5, (j + 1) * 5],
+          [i * 5, (j + 1) * 5],
+        ];
+        const values = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]];
+        const edges: number[][] = [];
+        for (let k = 0; k < 4; k++) {
+          const next = (k + 1) % 4;
+          if (values[k] >= level === values[next] >= level) continue;
+          const t = (level - values[k]) / (values[next] - values[k]);
+          edges.push([
+            corners[k][0] + t * (corners[next][0] - corners[k][0]),
+            corners[k][1] + t * (corners[next][1] - corners[k][1]),
+          ]);
+        }
+        for (let k = 0; k + 1 < edges.length; k += 2) segments.push([edges[k], edges[k + 1]]);
+      }
+    paths.push(terrainSpline(segments));
+  }
+  return paths;
+}
+
+export function terrainContours(points: Point[]) {
+  const { grid, peaks } = terrainField(points);
+  return { paths: terrainPaths(grid), peaks };
+}
+
+const MORPH_MS = 700;
+
+// Changing period morphs the height field itself, so contours slide, merge
+// and split into the new terrain instead of cutting between two drawings.
+function Contours({ points }: { points: Point[] }) {
+  const hasData = points.some((p) => p.value != null);
+  const target = useMemo(() => terrainField(points).grid, [points]);
+  const [grid, setGrid] = useState(target);
+  const shown = useRef(target);
+  useEffect(() => {
+    const from = shown.current;
+    if (from === target) return;
+    const show = (next: number[][]) => {
+      shown.current = next;
+      setGrid(next);
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return show(target);
+    const start = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - start) / MORPH_MS);
+      const ease = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+      show(
+        t === 1 ? target : from.map((row, j) => row.map((v, i) => v + (target[j][i] - v) * ease)),
+      );
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  const paths = useMemo(() => (hasData ? terrainPaths(grid) : []), [grid, hasData]);
+  if (!hasData) return <div className="terrain-empty">No running records in this period</div>;
+  return (
+    // Decorative: the totals beside it are the information.
+    <figure className="terrain-figure" aria-hidden="true">
+      <svg viewBox="0 0 600 220" preserveAspectRatio="none">
+        <g fill="none" stroke="currentColor" strokeWidth="1.1" opacity="0.65">
+          {paths.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+        </g>
+      </svg>
+    </figure>
+  );
+}
+
+// Opens on hover or keyboard focus via CSS, and clicking pins it open for touch.
+// `open` is undefined while CSS decides, true when pinned, false when
+// dismissed with Escape until the pointer or focus leaves. `aria-expanded` follows what is
+// actually visible, so it also covers the hover and focus cases that CSS opens.
+function TerrainInfo() {
+  const [open, setOpen] = useState<boolean>();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    const unpin = (event: PointerEvent) =>
+      !root.current?.contains(event.target as Node) && setOpen(undefined);
+    document.addEventListener("keydown", dismiss);
+    if (open) document.addEventListener("pointerdown", unpin);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", unpin);
+    };
+  }, [open]);
+  const reset = () => open === false && setOpen(undefined);
+  const visible = open === true || (open !== false && (hovered || focused));
+  return (
+    <div
+      ref={root}
+      className="terrain-info"
+      data-open={open}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => {
+        setHovered(false);
+        reset();
+      }}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (root.current?.contains(event.relatedTarget)) return;
+        setFocused(false);
+        reset();
+      }}
+    >
+      <button
+        type="button"
+        className="terrain-info-button"
+        aria-label="About the terrain"
+        aria-expanded={visible}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Info size={16} aria-hidden />
+      </button>
+      <div role="tooltip" className="terrain-info-popover">
+        <p>
+          Each week in the period is a hill. Its height is that week&apos;s running distance
+          relative to the biggest week, so weeks without runs are flat valleys.
+        </p>
+        <p>
+          Hills lean towards the trend between the weeks either side. They are summed into one
+          height field, traced as contour lines like a topographic map, and smoothed into curves.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function TerrainSummary({ from, to }: { from: string; to: string }) {
+  const result = useQuery({
+    queryKey: ["series", "terrain", from, to],
+    queryFn: async ({ signal }) => {
+      const results = await Promise.all(
+        ["distance,runs", "duration,elevation"].map((metrics) =>
+          unwrap(
+            api.GET("/api/series", {
+              signal,
+              params: { query: { metrics, from, to, bucket: "week", comparison: "none" } },
+            }),
+          ),
+        ),
+      );
+      return { series: results.flatMap((response) => response.series) };
+    },
+    placeholderData: keepPreviousData,
+    refetchInterval: 60000,
+  });
+  const distance = result.data?.series.find((s) => s.metric.id === "distance")?.points ?? [];
+  return (
+    <section className="terrain-summary" aria-busy={result.isPlaceholderData}>
+      <TerrainInfo />
+      <div className="terrain-data">
+        <h2>Running summary</h2>
+        <p>
+          {dateLabel(from)} – {dateLabel(to)}
+        </p>
+        <dl className="period-stats">
+          {[
+            ["distance", "Distance", "km"],
+            ["runs", "Runs", ""],
+            ["duration", "Time running", "h"],
+            ["elevation", "Elevation gain", "m"],
+          ].map(([id, label, unit]) => {
+            const values =
+              result.data?.series
+                .find((s) => s.metric.id === id)
+                ?.points.filter((p) => p.value != null) ?? [];
+            const total = values.length ? values.reduce((n, p) => n + (p.value ?? 0), 0) : null;
+            return (
+              <div key={id}>
+                <dt>{label}</dt>
+                <dd>
+                  {valueLabel(total, unit)}
+                  {unit && unit !== "h" && <small> {unit}</small>}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+        <span className="terrain-note">Totals of imported records · partial weeks included</span>
+      </div>
+      {result.isError ? (
+        <div role="alert" className="terrain-empty">
+          Could not load running summary.{" "}
+          <button className="button button-outline" onClick={() => result.refetch()}>
+            Retry
+          </button>
+        </div>
+      ) : result.isLoading ? (
+        <div className="terrain-empty">Loading running summary…</div>
+      ) : (
+        <Contours points={distance} />
+      )}
+    </section>
+  );
+}

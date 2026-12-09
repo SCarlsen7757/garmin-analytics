@@ -1,0 +1,148 @@
+# Dependabot version updates. Security updates are enabled in the repository settings.
+#
+# Runtime majors are moved deliberately, not by Dependabot:
+# - .NET: the target framework, SDK/runtime images, CI `dotnet-version`, and the
+#   framework-coupled packages (EF Core, ASP.NET Core, Npgsql, dotnet-ef) move together.
+# - Node.js: the Docker image, CI `node-version`, and `@types/node` move together, LTS lines only.
+# - PostgreSQL: every major needs a database reset and re-import from Garmin (see README),
+#   which is a breaking change. The Testcontainers image in
+#   backend/GarminAnalytics.Tests/IntegrationTests.cs is not tracked and must match compose.
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    labels: [dependencies, nuget]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      ef-aspnet-npgsql:
+        patterns:
+          - Microsoft.EntityFrameworkCore*
+          - Microsoft.AspNetCore.*
+          - Npgsql*
+          - dotnet-ef
+      test:
+        patterns:
+          - xunit*
+          - Microsoft.NET.Test.Sdk
+          - Testcontainers*
+      minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: Microsoft.EntityFrameworkCore*
+        update-types: [version-update:semver-major]
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types: [version-update:semver-major]
+      - dependency-name: Npgsql*
+        update-types: [version-update:semver-major]
+      - dependency-name: dotnet-ef
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    labels: [dependencies, npm]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      next-react:
+        patterns:
+          - next
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+      tailwind:
+        patterns:
+          - tailwindcss
+          - "@tailwindcss/*"
+      openapi:
+        patterns:
+          - openapi-fetch
+          - openapi-typescript
+      minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  # openapi-typescript needs the TypeScript 5 compiler API (peer typescript ^5.x), so the
+  # generator lives in its own package. Lift the ignore once openapi-typescript supports TS 7.
+  - package-ecosystem: npm
+    directory: /tools/openapi-codegen
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    labels: [dependencies, npm]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      openapi-codegen:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    labels: [dependencies, github-actions]
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    labels: [dependencies, docker]
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      - dependency-name: "*dotnet/sdk"
+        update-types: [version-update:semver-major]
+      - dependency-name: "*dotnet/aspnet"
+        update-types: [version-update:semver-major]
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    labels: [dependencies, docker]
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]

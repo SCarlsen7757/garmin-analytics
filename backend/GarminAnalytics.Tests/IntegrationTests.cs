@@ -1,0 +1,186 @@
+using System.Text.Json;
+using GarminAnalytics;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace GarminAnalytics.Tests;
+
+public sealed class DatabaseFixture : IAsyncLifetime
+{
+    public readonly PostgreSqlContainer Container = new PostgreSqlBuilder("postgres:19-alpine").Build();
+    public async ValueTask InitializeAsync() { await Container.StartAsync(); await using var db = Db(); await db.Database.MigrateAsync(); }
+    public ValueTask DisposeAsync() => Container.DisposeAsync();
+    public AppDb Db() => new(new DbContextOptionsBuilder<AppDb>().UseNpgsql(Container.GetConnectionString()).Options);
+    public async Task Clear() { await using var db = Db(); await db.Database.ExecuteSqlRawAsync("TRUNCATE \"Metrics\", \"Runs\", \"Laps\", \"Samples\", \"Payloads\", \"Jobs\", \"SyncStates\", \"Capabilities\" CASCADE"); }
+}
+public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
+{
+    private sealed class OverviewClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 10, 27, 12, 0, 0, TimeSpan.Zero);
+    }
+    [Fact]
+    public async Task OverviewUsesSevenLocalCalendarDaysIncludingToday()
+    {
+        await fixture.Clear(); await using var db = fixture.Db();
+        var today = new DateOnly(2026, 10, 27); // Tuesday: Sunday must still count.
+        foreach (var offset in new[] { -7, -6, -2, 0, 1 })
+            db.Runs.Add(new() { Id = 100 + offset, Date = today.AddDays(offset), StartedAt = new DateTimeOffset(today.AddDays(offset).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1800, ElevationM = 20 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, new OverviewClock()).Overview(TestContext.Current.CancellationToken);
+        Assert.Equal(today.AddDays(-6), result.Last7DaysStart);
+        Assert.Equal(3, result.Last7DaysRuns);
+        Assert.Equal(15, result.Last7DaysDistanceKm);
+        Assert.Equal(5400, result.Last7DaysDurationSeconds);
+        Assert.Equal(60, result.Last7DaysElevationM);
+    }
+
+    private static IConfiguration Config => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["GARMIN_API_KEY"] = "fixture" }).Build();
+    private sealed class FakeClient : IGarminClient
+    {
+        public bool FailHrv;
+        public bool DenyWeight;
+        public int ActivityCalls;
+        public Task<byte[]?> Download(long id, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+        public Task<JsonElement?> Json(string path, CancellationToken ct)
+        {
+            if (path.Contains("hrv") && FailHrv) throw new GarminException(429, "Limited", TimeSpan.FromSeconds(60));
+            if (path.Contains("weight") && DenyWeight) throw new GarminException(403, "Unavailable");
+            var json = "[]";
+            if (path.Contains("dailysummaries")) json = """{"data":[{"calendarDate":"2026-10-25","heartRate":{"restingValue":51},"stress":{"avgLevel":-1},"movement":{"steps":{"value":8000}}}]}""";
+            if (path.Contains("sleep")) json = """[{"calendarDate":"2026-10-25","sleepTimeSeconds":25200,"sleepStartTimestampGMT":"2026-10-24T21:30:00Z","sleepEndTimestampGMT":"2026-10-25T05:30:00Z","sleepScores":{"overall":{"value":80}}}]""";
+            if (path.Contains("hrv")) json = """{"hrvSummaries":[{"calendarDate":"2026-10-25","lastNightAvg":48}]}""";
+            if (path.Contains("weight")) json = """{"dailyWeightSummaries":[{"summaryDate":"2026-10-25","latestWeight":{"weight":80200}}]}""";
+            if (path.Contains("activitylist")) { ActivityCalls++; json = """[{"activityId":123,"activityName":"Fixture run","startTimeGMT":"2026-10-25T08:00:00Z","startTimeLocal":"2026-10-25T09:00:00","distance":5000,"duration":1800,"averageHR":140}]"""; }
+            return Task.FromResult<JsonElement?>(JsonDocument.Parse(json).RootElement.Clone());
+        }
+    }
+    [Fact]
+    public async Task NewPendingFilesAreProcessedAfterHistoryWasComplete()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            db.SyncStates.Add(new() { LastSuccess = DateTimeOffset.UtcNow, ActivitiesComplete = true, DiscoveryYear = 1999, HistoryComplete = true });
+            db.Runs.Add(new() { Id = 992, Name = "Pending file", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var telemetry = new SystemTelemetry(TimeProvider.System);
+        await using var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System).AddSingleton(Config).AddSingleton(telemetry).AddSingleton<IGarminClient>(new FakeClient())
+            .AddDbContext<AppDb>(o => o.UseNpgsql(fixture.Container.GetConnectionString())).AddScoped<Analytics>().AddScoped<Importer>().AddScoped<SyncCoordinator>().BuildServiceProvider();
+        using var worker = new SyncWorker(services.GetRequiredService<IServiceScopeFactory>(), Config, TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>(), telemetry);
+        await worker.Tick(TestContext.Current.CancellationToken);
+        await using var check = fixture.Db();
+        Assert.Equal("unavailable", (await check.Runs.SingleAsync(TestContext.Current.CancellationToken)).DetailStatus);
+        Assert.Equal("completed", Assert.Single(telemetry.Snapshot().RecentOperations).Status);
+        Assert.True(telemetry.Snapshot().RowsWritten > 0);
+        await worker.Tick(TestContext.Current.CancellationToken);
+        Assert.Single(telemetry.Snapshot().RecentOperations); // Idle polling is not import work.
+    }
+
+    [Fact]
+    public async Task OlderDetailsAreReReadFromTheSavedFitFile()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            db.Runs.Add(new() { Id = 993, Name = "Imported earlier", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DetailStatus = "available" });
+            db.Laps.Add(new() { RunId = 993, Index = 1, DistanceKm = 1, DurationSeconds = 300, AverageHr = 140 });
+            db.Payloads.Add(new() { Key = "fit/993", File = FitTests.SyntheticFit(), RetrievedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using (var db = fixture.Db())
+        {
+            var importer = new Importer(db, new FakeClient(), TimeProvider.System);
+            Assert.True(await importer.RefreshDetails(TestContext.Current.CancellationToken));
+            Assert.False(await importer.RefreshDetails(TestContext.Current.CancellationToken));
+        }
+        await using var check = fixture.Db();
+        var lap = await check.Laps.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(171, lap.AverageCadence); Assert.Equal(12, lap.AscentM);
+        Assert.Equal(169, (await check.Samples.SingleAsync(TestContext.Current.CancellationToken)).Cadence);
+        Assert.Equal(FitReader.Version, (await check.Runs.SingleAsync(TestContext.Current.CancellationToken)).DetailVersion);
+    }
+
+    [Fact]
+    public async Task SystemStatusExposesOnlyOperationalDataAndDoesNotCreateJobs()
+    {
+        await fixture.Clear(); await using var db = fixture.Db();
+        db.SyncStates.Add(new() { ActivitiesComplete = true, DiscoveryYear = 1999, HistoryCursor = new(2026, 9, 1) });
+        db.Runs.Add(new() { Id = 991, Name = "Private route name", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 12.345, DetailStatus = "pending" });
+        db.Metrics.Add(new() { Date = new(2026, 10, 25), Metric = "restingHr", Value = 53.21 });
+        db.Jobs.Add(new() { RequestedAt = DateTimeOffset.UtcNow.AddMinutes(-2), CompletedAt = DateTimeOffset.UtcNow, Status = "completed" });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var status = await SystemEndpoint.Read(db, new SystemTelemetry(TimeProvider.System), Config, TimeProvider.System, TestContext.Current.CancellationToken);
+        Assert.Equal("connected", status.Database);
+        Assert.Equal(1, status.PendingFiles);
+        Assert.Equal(4, status.Checkpoints.Count);
+        Assert.Single(status.Jobs);
+        Assert.True(status.Jobs[0].TurnaroundSeconds >= 120);
+        Assert.Equal(0, status.QueuedJobs);
+        Assert.Equal(1, await db.Jobs.CountAsync(TestContext.Current.CancellationToken));
+        var json = JsonSerializer.Serialize(status);
+        Assert.DoesNotContain("Private route name", json);
+        Assert.DoesNotContain("12.345", json);
+        Assert.DoesNotContain("53.21", json);
+        Assert.DoesNotContain("fixture", json);
+    }
+
+    [Fact]
+    public async Task ImportsAreIdempotentAndSleepKeepsGarminDate()
+    {
+        await fixture.Clear(); await using var db = fixture.Db(); var importer = new Importer(db, new FakeClient(), TimeProvider.System);
+        var d = new DateOnly(2026, 10, 25);
+        for (var i = 0; i < 2; i++) { await importer.Health(d, d, TestContext.Current.CancellationToken); await importer.Wellness(d, d, TestContext.Current.CancellationToken); await importer.Activities(0, null, TestContext.Current.CancellationToken); }
+        Assert.Equal(1, await db.Runs.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(7, (await db.Metrics.SingleAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken)).Value);
+        Assert.All(await db.Metrics.ToListAsync(TestContext.Current.CancellationToken), x => Assert.Equal(d, x.Date));
+        Assert.False(await db.Metrics.AnyAsync(x => x.Metric == "stress", TestContext.Current.CancellationToken));
+        Assert.Equal(80.2, (await db.Metrics.SingleAsync(x => x.Metric == "weight", TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(11.5, (await db.Metrics.SingleAsync(x => x.Metric == "bedtime", TestContext.Current.CancellationToken)).Value);
+    }
+    [Fact]
+    public async Task PartialFailureCanResumeWithoutDuplicates()
+    {
+        await fixture.Clear(); var client = new FakeClient { FailHrv = true }; var d = new DateOnly(2026, 10, 25);
+        await using (var db = fixture.Db()) { var importer = new Importer(db, client, TimeProvider.System); await Assert.ThrowsAsync<GarminException>(() => importer.Wellness(d, d, TestContext.Current.CancellationToken)); Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken)); }
+        client.FailHrv = false;
+        await using (var db = fixture.Db()) { await new Importer(db, client, TimeProvider.System).Wellness(d, d, TestContext.Current.CancellationToken); Assert.Equal(1, await db.Metrics.CountAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken)); Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "hrv", TestContext.Current.CancellationToken)); }
+    }
+    [Fact]
+    public async Task MissingPermissionRecordsCapabilityWithoutFailingOtherMetrics()
+    {
+        await fixture.Clear(); await using var db = fixture.Db();
+        await new Importer(db, new FakeClient { DenyWeight = true }, TimeProvider.System).Wellness(new(2026, 10, 25), new(2026, 10, 25), TestContext.Current.CancellationToken);
+        Assert.Equal("unavailable", (await db.Capabilities.FindAsync(["weight"], TestContext.Current.CancellationToken))!.Status);
+        Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
+    }
+    [Fact]
+    public async Task ConcurrentRequestsCoalesceAndFreshPageLoadsDoNotSync()
+    {
+        await fixture.Clear();
+        var requested = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => { await using var db = fixture.Db(); return await new SyncCoordinator(db, TimeProvider.System, Config).Request(false, TestContext.Current.CancellationToken); }));
+        Assert.Single(requested, x => x);
+        await using var check = fixture.Db(); var job = await check.Jobs.SingleAsync(TestContext.Current.CancellationToken); job.Status = "completed"; job.CompletedAt = DateTimeOffset.UtcNow;
+        (await check.SyncStates.SingleAsync(TestContext.Current.CancellationToken)).LastSuccess = DateTimeOffset.UtcNow; await check.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.False(await new SyncCoordinator(check, TimeProvider.System, Config).Request(true, TestContext.Current.CancellationToken));
+    }
+    [Fact]
+    public async Task InterruptedJobIsRecoveredAndBackfillCheckpointPersists()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db()) { db.SyncStates.Add(new() { DiscoveryYear = 1999, HistoryCursor = new(2026, 9, 30), EarliestDate = new(2026, 9, 1), ActivitiesComplete = true }); db.Jobs.Add(new() { Status = "running", RequestedAt = DateTimeOffset.UtcNow, NotBefore = DateTimeOffset.UtcNow }); await db.SaveChangesAsync(TestContext.Current.CancellationToken); }
+        var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System).AddSingleton(Config).AddSingleton<IGarminClient>(new FakeClient())
+            .AddDbContext<AppDb>(o => o.UseNpgsql(fixture.Container.GetConnectionString())).AddScoped<Analytics>().AddScoped<Importer>().AddScoped<SyncCoordinator>().BuildServiceProvider();
+        using var worker = new SyncWorker(services.GetRequiredService<IServiceScopeFactory>(), Config, TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>());
+        await worker.Tick(TestContext.Current.CancellationToken); await worker.Tick(TestContext.Current.CancellationToken);
+        await using var check = fixture.Db();
+        Assert.NotNull((await check.Jobs.FirstAsync(TestContext.Current.CancellationToken)).CompletedAt);
+        Assert.Equal(new DateOnly(2026, 8, 30), (await check.SyncStates.SingleAsync(TestContext.Current.CancellationToken)).HistoryCursor);
+        await services.DisposeAsync();
+    }
+}

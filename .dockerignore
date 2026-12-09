@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/node_modules
+**/.next
+.git
+.env*
+data
+debug.log
+.local
+backups
+**/test-results
+**/playwright-report

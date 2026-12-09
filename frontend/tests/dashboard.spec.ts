@@ -1,0 +1,199 @@
+import { test, expect } from "@playwright/test";
+
+test("live overview and navigation render without browser errors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("response", (r) => {
+    if (r.url().includes("/api/series?") && !r.ok()) errors.push(`Series HTTP ${r.status()}`);
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest measurements" })).toHaveCount(0);
+  await expect(page.getByText("Loading readings…")).toHaveCount(0, { timeout: 30000 });
+  await expect(page.getByText("Loading running summary…")).toHaveCount(0, { timeout: 30000 });
+  await expect(page.getByText("Could not load running summary.")).toHaveCount(0);
+  for (const name of ["Running", "Sleep", "Health", "Explorer"]) {
+    await page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+test("explorer supports separate trends, relationships and distributions", async ({ page }) => {
+  await page.goto("/explorer");
+  await expect(page.getByLabel("First metric").locator("option")).not.toHaveCount(0);
+  await page.getByLabel("Date range").selectOption("all");
+  await page.getByLabel("Group by").selectOption("month");
+  await expect(page.getByLabel("Comparison", { exact: true })).toHaveCount(0);
+  await page.getByLabel("First metric").selectOption("distance");
+  await page.getByLabel("Second metric").selectOption("duration");
+  await page.getByLabel("Display").selectOption("bar");
+  await expect(page.locator(".chart-panel canvas")).toHaveCount(2);
+  await page.getByLabel("Date range").selectOption("custom");
+  await expect(page.getByLabel("Start date")).toBeVisible();
+  await page.getByLabel("Start date").fill("2026-09-01");
+  await page.getByLabel("End date").fill("2026-09-30");
+  await expect(page.getByText("1 Sept 2026 – 30 Sept 2026")).toBeVisible();
+  await page.getByLabel("View", { exact: true }).selectOption("relationship");
+  await expect(page.locator(".insight-panel canvas")).toHaveCount(1);
+  await expect(page.getByText(/paired days/)).toBeVisible();
+  await page.getByLabel("View", { exact: true }).selectOption("distribution");
+  await expect(page.getByLabel("Second metric")).toHaveCount(0);
+  await expect(page.locator(".insight-panel canvas")).toHaveCount(1);
+  await expect(page.locator(".insight-panel .panel-heading > span")).toHaveText(/^\d+ days$/);
+  await page.getByLabel("View", { exact: true }).selectOption("relationship");
+  await page.getByLabel("Second metric").selectOption("");
+  await expect(
+    page.getByText("Select a second measurement to explore a relationship."),
+  ).toBeVisible();
+});
+test("run details expose laps and sample charts", async ({ page, request }) => {
+  const response = await request.get("/api/activities?limit=1");
+  const data = await response.json();
+  test.skip(!data.items?.length, "No imported running activity yet");
+  await page.goto(`/running/${data.items[0].id}`);
+  await expect(page.getByRole("heading", { name: data.items[0].name, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Laps", exact: true, level: 2 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Heart rate through your run", level: 2 }),
+  ).toBeVisible();
+  const laps = page.getByRole("region", { name: "Run laps" });
+  await expect(laps).toHaveAttribute("tabindex", "0");
+  await expect(laps.getByRole("columnheader", { name: "Lap", exact: true })).toBeVisible();
+  await expect(page.getByText(/^Diff compares each lap/)).toBeVisible();
+});
+test("empty history and offline chart have honest states", async ({ page }) => {
+  await page.route("**/api/series?**", (route) =>
+    route.fulfill({
+      json: {
+        from: "2026-01-01",
+        to: "2026-01-02",
+        bucket: "day",
+        comparisonFrom: null,
+        comparisonTo: null,
+        series: [],
+      },
+    }),
+  );
+  await page.goto("/sleep");
+  await expect(page.getByText("No readings in this period").first()).toBeVisible();
+  await page.unroute("**/api/series?**");
+  await page.route("**/api/series?**", (route) =>
+    route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
+  );
+  await page.reload();
+  await expect(page.getByText("Could not load this chart.").first()).toBeVisible();
+});
+test("custom and preset ranges recover from unavailable date metadata", async ({ page }) => {
+  let configAvailable = false;
+  await page.route("**/api/config", (route) =>
+    configAvailable
+      ? route.fulfill({ json: { timeZone: "UTC" } })
+      : route.fulfill({ status: 503, json: {} }),
+  );
+  await page.route("**/api/overview", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/api/sync", (route) => route.fulfill({ json: { configured: false } }));
+  await page.route("**/api/activities?**", (route) =>
+    route.fulfill({ json: { items: [], total: 0 } }),
+  );
+  await page.route("**/api/series?**", (route) => route.fulfill({ json: { series: [] } }));
+
+  const custom = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return (
+      url.pathname === "/api/activities" &&
+      url.searchParams.get("from") === "2026-09-01" &&
+      url.searchParams.get("to") === "2026-09-30"
+    );
+  });
+  await page.goto("/running?range=custom&from=2026-09-01&to=2026-09-30");
+  await custom;
+
+  const startTime = page.locator(".insight-panel").filter({
+    has: page.getByRole("heading", { name: "When you start running" }),
+  });
+  await expect(startTime.getByRole("alert")).toHaveText(/Could not load this chart/);
+  await expect(startTime).toHaveAttribute("aria-busy", "false");
+
+  const browserToday = await page.evaluate(() => new Intl.DateTimeFormat("en-CA").format());
+  const preset = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.pathname === "/api/activities" && url.searchParams.get("to") === browserToday;
+  });
+  await page.getByLabel("Date range").selectOption("week");
+  await preset;
+
+  configAvailable = true;
+  await startTime.getByRole("button", { name: "Retry" }).click();
+  for (const name of ["Weekly running rhythm chart", "When you start running chart"]) {
+    const chart = page.getByRole("figure", { name });
+    await expect(chart.getByText("No readings in this period")).toBeVisible();
+    await expect(chart.getByText("Show data as table")).toHaveCount(0);
+    await expect(chart.locator("figcaption")).toHaveCount(0);
+  }
+});
+test("the current year opens on dated cells and calendar arrows follow dates", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/**", (route) => {
+    switch (new URL(route.request().url()).pathname) {
+      case "/api/overview":
+        return route.fulfill({ json: { today: "2026-03-04", earliestDate: "2025-01-01" } });
+      case "/api/config":
+        return route.fulfill({ json: { timeZone: "UTC" } });
+      case "/api/series":
+        return route.fulfill({ json: { series: [] } });
+      case "/api/activities":
+        return route.fulfill({ json: { items: [], total: 0 } });
+      default:
+        return route.fulfill({ json: { configured: false } });
+    }
+  });
+  await page.goto("/running");
+  const calendar = page.getByRole("group", { name: "Running calendar" });
+  const day = (date: string) => calendar.getByRole("button", { name: `${date}: No recorded run` });
+  const latest = day("4 Mar 2026");
+  await expect(latest).toBeInViewport();
+  await page.getByLabel("Calendar year").selectOption("2026");
+  await expect(latest).toBeInViewport();
+
+  await latest.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(latest).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(day("25 Feb 2026")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(day("26 Feb 2026")).toBeFocused();
+  await expect(page.locator(".running-calendar").getByRole("status")).toHaveText(
+    "26 Feb 2026: No recorded run",
+  );
+});
+test("mobile overview fits the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  const sidebar = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+  await expect(sidebar).toHaveAttribute("aria-expanded", "false");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBeTruthy();
+  await sidebar.click();
+  await expect(sidebar).toHaveAttribute("aria-expanded", "true");
+  await page.reload();
+  await expect(sidebar).toHaveAttribute("aria-expanded", "true");
+});
+test("API rejects invalid ranges and cross-site mutations", async ({ request }) => {
+  expect(
+    (await request.get("/api/series?metrics=unknown&from=2026-01-01&to=2026-01-02")).status(),
+  ).toBe(400);
+  expect(
+    (await request.get("/api/series?metrics=sleep&from=2026-02-01&to=2026-01-02")).status(),
+  ).toBe(400);
+  expect(
+    (
+      await request.post("/api/sync", {
+        data: { ifStale: true },
+        headers: { Origin: "https://unrelated.example" },
+      })
+    ).status(),
+  ).toBe(403);
+  expect((await request.post("/api/sync", { data: { ifStale: true } })).status()).toBe(200);
+});

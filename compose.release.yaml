@@ -1,0 +1,54 @@
+name: garmin-analytics
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: garmin
+      POSTGRES_USER: garmin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U garmin -d garmin]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  backend:
+    image: ghcr.io/scarlsen7757/garmin-analytics-backend:${APP_VERSION:?Set APP_VERSION in .env}
+    environment:
+      DATABASE_URL: Host=db;Database=garmin;Username=garmin;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      GARMIN_API_KEY: ${GARMIN_API_KEY:?Set GARMIN_API_KEY in .env}
+      TZ: ${TZ:-Europe/Copenhagen}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    image: ghcr.io/scarlsen7757/garmin-analytics-frontend:${APP_VERSION:?Set APP_VERSION in .env}
+    environment:
+      BACKEND_URL: http://backend:8080
+      TZ: ${TZ:-Europe/Copenhagen}
+    ports:
+      - '${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:3000'
+    depends_on:
+      - backend
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(4000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+    restart: unless-stopped
+    logging: *logging
