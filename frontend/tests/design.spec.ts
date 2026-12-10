@@ -109,6 +109,21 @@ test("Overview streak and narrow grouped bars stay compact and readable", async 
       },
     });
   });
+  // Fourteen consecutive weeks with runs, ending in the current week of 26 October.
+  await page.route("**/api/insights/streak?**", (route) => {
+    const weeks = Number(new URL(route.request().url()).searchParams.get("weeks"));
+    return route.fulfill({
+      json: {
+        currentWeek: "2026-10-26",
+        streak: 14,
+        weeks: Array.from({ length: weeks }, (_, i) => {
+          const date = shift("2026-10-26", -7 * (weeks - 1 - i));
+          const index = (Date.parse(date) - Date.parse("2026-07-27")) / (7 * 86400000);
+          return { date, runs: index >= 0 ? (index % 4) + 1 : null };
+        }),
+      },
+    });
+  });
   await page.goto("/");
   const streak = page.locator(".weekly-streak");
   await expect(streak.locator(".streak-count")).toHaveText("14 weeks");

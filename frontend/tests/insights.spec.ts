@@ -1,6 +1,57 @@
 import { test, expect, type Page } from "@playwright/test";
-import { comparisonDates } from "../src/lib/insight-data";
 import { shift } from "../src/lib/dates";
+
+// The comparison period the backend uses, so mocked series line up with real ones.
+function comparisonDates(from: string, to: string, comparison: string) {
+  if (comparison === "none") return null;
+  if (comparison === "year") {
+    const priorYear = (date: string) => {
+      const d = new Date(date + "T12:00:00Z");
+      const month = d.getUTCMonth();
+      d.setUTCFullYear(d.getUTCFullYear() - 1);
+      if (d.getUTCMonth() !== month) d.setUTCDate(0);
+      return d.toISOString().slice(0, 10);
+    };
+    return { from: priorYear(from), to: priorYear(to) };
+  }
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+  return { from: shift(from, -days), to: shift(from, -1) };
+}
+
+// Runs as /api/insights/running describes them, with every tenth heart rate missing.
+function runningPeriod(date: string, count: number) {
+  const runs = Array.from({ length: count }, (_, i) => ({
+    id: i + 1,
+    name: `Run ${i + 1}`,
+    date,
+    distanceKm: 3 + (i % 15),
+    pace: 5 + (i % 20) / 10,
+    averageHr: i % 9 ? 130 + (i % 35) : null,
+    climbPerKm: 30 / (3 + (i % 15)),
+  }));
+  const pairs = (
+    x: (r: (typeof runs)[number]) => number | null,
+    y: (r: (typeof runs)[number]) => number | null,
+  ) =>
+    runs.flatMap((r) =>
+      x(r) != null && y(r) != null ? [{ date, name: r.name, x: x(r)!, y: y(r)! }] : [],
+    );
+  return {
+    runs,
+    heartRate: pairs(
+      (r) => r.pace,
+      (r) => r.averageHr,
+    ),
+    distance: pairs(
+      (r) => r.distanceKm,
+      (r) => r.pace,
+    ),
+    climbing: pairs(
+      (r) => r.climbPerKm,
+      (r) => r.pace,
+    ),
+  };
+}
 
 async function fixtures(page: Page) {
   const requests: URLSearchParams[] = [];
@@ -63,6 +114,43 @@ async function fixtures(page: Page) {
         detailStatus: "available",
       }));
       return route.fulfill({ json: { items, total: 101, offset, limit } });
+    }
+    if (url.pathname === "/api/insights/running") {
+      requests.push(q);
+      const from = q.get("from")!,
+        to = q.get("to")!;
+      const comparison = comparisonDates(from, to, q.get("comparison") ?? "none");
+      const weekdays = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+      ];
+      return route.fulfill({
+        json: {
+          from,
+          to,
+          comparisonFrom: comparison?.from ?? null,
+          comparisonTo: comparison?.to ?? null,
+          timeZone: "UTC",
+          current: runningPeriod(from, 101),
+          comparison: comparison ? runningPeriod(comparison.from, 40) : runningPeriod(from, 0),
+          rhythm: weekdays.map((name, i) => ({
+            name,
+            seconds: i ? 0 : 181800,
+            runs: i ? 0 : 101,
+            share: i ? 0 : 100,
+          })),
+          startWindows: ["00–04", "04–08", "08–12", "12–16", "16–20", "20–24"].map((name, i) => ({
+            name,
+            count: i === 2 ? 101 : 0,
+            share: i === 2 ? 100 : 0,
+          })),
+        },
+      });
     }
     if (url.pathname === "/api/series") {
       requests.push(q);

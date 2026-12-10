@@ -14,11 +14,15 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     "health",
     "system",
     "config",
+    "insights",
   ];
   if (
     !allowed.includes(path[0]) ||
     path.length > 2 ||
-    (path.length === 2 && (path[0] !== "activities" || !/^\d+$/.test(path[1])))
+    (path.length === 2 &&
+      !(path[0] === "activities" && /^\d+$/.test(path[1])) &&
+      !(path[0] === "insights" && ["running", "streak"].includes(path[1]))) ||
+    (path[0] === "insights" && path.length !== 2)
   )
     return new Response(null, { status: 404 });
   if (request.method === "POST" && (path[0] !== "sync" || path.length !== 1))

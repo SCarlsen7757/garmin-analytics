@@ -146,81 +146,6 @@ export function calorieSplit(
   };
 }
 
-export function runStartWindows(runs: { startedAt: string }[], timeZone: string) {
-  const hour = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    hour: "2-digit",
-    hourCycle: "h23",
-  });
-  const windows = ["00–04", "04–08", "08–12", "12–16", "16–20", "20–24"].map((name) => ({
-    name,
-    count: 0,
-    share: 0,
-  }));
-  for (const run of runs) {
-    const date = new Date(run.startedAt);
-    if (!Number.isFinite(date.getTime())) continue;
-    windows[Math.floor(Number(hour.format(date)) / 4)].count++;
-  }
-  const total = windows.reduce((sum, window) => sum + window.count, 0);
-  return windows.map((window) => ({ ...window, share: total ? (window.count / total) * 100 : 0 }));
-}
-
-export function weeklyRhythm(runs: { date: string; durationSeconds: number }[]) {
-  const days = weekdays.map((name) => ({ name, seconds: 0, runs: 0, share: 0 }));
-  for (const run of runs) {
-    // Garmin's activity date is already local, so don't shift it through the browser timezone.
-    const weekday = new Date(`${run.date}T12:00:00Z`).getUTCDay();
-    if (
-      !Number.isFinite(weekday) ||
-      !Number.isFinite(run.durationSeconds) ||
-      run.durationSeconds <= 0
-    )
-      continue;
-    const day = days[(weekday + 6) % 7];
-    day.seconds += run.durationSeconds;
-    day.runs++;
-  }
-  const total = days.reduce((sum, day) => sum + day.seconds, 0);
-  return days.map((day) => ({ ...day, share: total ? (day.seconds / total) * 100 : 0 }));
-}
-
-// Use recorded ascent per kilometre so longer runs are not automatically hillier.
-export function runPacePairs(
-  runs: {
-    date: string;
-    name: string;
-    distanceKm: number;
-    pace?: number | null;
-    elevationM?: number | null;
-  }[],
-  measure: "distance" | "climbing",
-): Pair[] {
-  return runs.flatMap((run) => {
-    if (
-      !Number.isFinite(run.distanceKm) ||
-      run.distanceKm <= 0 ||
-      run.pace == null ||
-      !Number.isFinite(run.pace) ||
-      run.pace <= 0
-    )
-      return [];
-    if (
-      measure === "climbing" &&
-      (run.elevationM == null || !Number.isFinite(run.elevationM) || run.elevationM < 0)
-    )
-      return [];
-    return [
-      {
-        date: run.date,
-        name: run.name,
-        x: measure === "distance" ? run.distanceKm : run.elevationM! / run.distanceKm,
-        y: run.pace,
-      },
-    ];
-  });
-}
-
 // Pack in screen space, retaining the original distance and input order.
 export function beeswarmOffsets(
   values: number[],
@@ -302,22 +227,4 @@ export function distribution(
     }),
   );
   return bins;
-}
-
-export function comparisonDates(from: string, to: string, comparison: string) {
-  if (comparison === "none") return null;
-  if (comparison === "year") {
-    const priorYear = (date: string) => {
-      const d = new Date(date + "T12:00:00Z");
-      const month = d.getUTCMonth();
-      d.setUTCFullYear(d.getUTCFullYear() - 1);
-      if (d.getUTCMonth() !== month) d.setUTCDate(0);
-      return d.toISOString().slice(0, 10);
-    };
-    return { from: priorYear(from), to: priorYear(to) };
-  }
-  const days =
-    (new Date(to + "T12:00:00Z").getTime() - new Date(from + "T12:00:00Z").getTime()) / 86400000 +
-    1;
-  return { from: shift(from, -days), to: shift(from, -1) };
 }

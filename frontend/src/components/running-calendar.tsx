@@ -2,10 +2,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useLayoutEffect, useState } from "react";
 import { api, unwrap } from "@/lib/api";
-import { dateLabel, shift } from "@/lib/dates";
+import { dateLabel, shift, weekStart } from "@/lib/dates";
 import { shortWeekdays, valueLabel } from "@/lib/format";
 import { moveInGrid } from "@/lib/grid-navigation";
-import { weekStart } from "@/lib/running-streak";
 import { Button } from "@/components/ui/button";
 
 // The five shades of each calendar are the `--heat-<name>-<level>` tokens in globals.css.

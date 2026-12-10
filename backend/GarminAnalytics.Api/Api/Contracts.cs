@@ -31,3 +31,22 @@ public record SyncStatus(bool Configured, DateTimeOffset? LastSuccess, string Ph
 public record SyncRequest(bool IfStale = false);
 
 public record SyncAccepted(bool Queued);
+
+// One run as the running insights see it: readings that are missing or not positive are null.
+public record RunPoint(long Id, string Name, DateOnly Date, double? DistanceKm, double? Pace, double? AverageHr, double? ClimbPerKm);
+
+public record RunPair(DateOnly Date, string Name, double X, double Y);
+
+// Runs in one period, with the pairs each scatter plots: pace vs heart rate, distance vs pace, climbing vs pace.
+public record RunningPeriod(List<RunPoint> Runs, List<RunPair> HeartRate, List<RunPair> Distance, List<RunPair> Climbing);
+
+public record WeekdayShare(string Name, double Seconds, int Runs, double Share);
+
+public record StartWindow(string Name, int Count, double Share);
+
+public record RunningInsightsResponse(DateOnly From, DateOnly To, DateOnly? ComparisonFrom, DateOnly? ComparisonTo, string TimeZone,
+    RunningPeriod Current, RunningPeriod Comparison, List<WeekdayShare> Rhythm, List<StartWindow> StartWindows);
+
+public record StreakWeek(DateOnly Date, int? Runs);
+
+public record StreakResponse(DateOnly CurrentWeek, int Streak, List<StreakWeek> Weeks);

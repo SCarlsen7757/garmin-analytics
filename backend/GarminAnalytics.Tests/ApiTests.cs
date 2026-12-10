@@ -46,6 +46,8 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=9", "Comparison must be")]
     [InlineData("/api/series?metrics=sleep,deep,light,rem,awake,sleepScore,bedtime,wakeTime,hrv,restingHr,stress,steps,weight&from=2026-10-01&to=2026-10-10", "Select between 1 and 12 metrics")]
     [InlineData("/api/activities?limit=1000", "Invalid pagination")]
+    [InlineData("/api/insights/running?from=2026-10-10&to=2026-10-01", "Invalid date range")]
+    [InlineData("/api/insights/streak?weeks=0", "Weeks must be between 1 and 520.")]
     public async Task InvalidRequestsReturnProblemDetails(string url, string detail)
     {
         await using var factory = Factory();
@@ -124,6 +126,42 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         Assert.Equal(2, (await client.GetFromJsonAsync<ActivityPage>("/api/activities", Json, TestContext.Current.CancellationToken))!.Total);
         var running = await client.GetFromJsonAsync<ActivityPage>("/api/activities?sport=running", Json, TestContext.Current.CancellationToken);
         Assert.Equal(1, Assert.Single(running!.Items).Id);
+    }
+
+    [Fact]
+    public async Task RunningInsightsCompareRunsOfTheSelectedPeriods()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            db.Activities.Add(new() { Id = 1, Name = "Morning", Date = new(2026, 10, 5), StartedAt = new(2026, 10, 5, 5, 0, 0, TimeSpan.Zero), DistanceKm = 10, DurationSeconds = 3000, AverageHr = 150, ElevationM = 50 });
+            db.Activities.Add(new() { Id = 2, Name = "Earlier", Date = new(2026, 9, 30), StartedAt = new(2026, 9, 30, 16, 0, 0, TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1800 });
+            db.Activities.Add(new() { Id = 3, Sport = "cycling", Name = "Ride", Date = new(2026, 10, 6), StartedAt = new(2026, 10, 6, 7, 0, 0, TimeSpan.Zero), DistanceKm = 30, DurationSeconds = 3600 });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using var factory = Factory();
+        var insights = (await factory.CreateClient().GetFromJsonAsync<RunningInsightsResponse>("/api/insights/running?from=2026-10-01&to=2026-10-07&comparison=previous", Json, TestContext.Current.CancellationToken))!;
+        Assert.Equal(new DateOnly(2026, 9, 24), insights.ComparisonFrom);
+        var run = Assert.Single(insights.Current.Runs);
+        Assert.Equal((1L, 5.0, 5.0), (run.Id, run.Pace!.Value, run.ClimbPerKm!.Value));
+        Assert.Equal((5.0, 150.0), (insights.Current.HeartRate.Single().X, insights.Current.HeartRate.Single().Y));
+        Assert.Equal("Earlier", Assert.Single(insights.Comparison.Runs).Name);
+        Assert.Empty(insights.Comparison.HeartRate);
+        // 05:00 UTC is 06:00 in Copenhagen; weekday and start window describe the current period only.
+        Assert.Equal(1, insights.StartWindows[1].Count);
+        Assert.Equal(100, insights.Rhythm[0].Share);
+    }
+
+    [Fact]
+    public async Task StreakListsTheRequestedWeeks()
+    {
+        await fixture.Clear();
+        await using var factory = Factory();
+        var streak = (await factory.CreateClient().GetFromJsonAsync<StreakResponse>("/api/insights/streak?weeks=3", Json, TestContext.Current.CancellationToken))!;
+        Assert.Equal(0, streak.Streak);
+        Assert.Equal(3, streak.Weeks.Count);
+        Assert.Equal(streak.CurrentWeek, streak.Weeks[^1].Date);
+        Assert.All(streak.Weeks, w => Assert.Null(w.Runs));
     }
 
     [Fact]

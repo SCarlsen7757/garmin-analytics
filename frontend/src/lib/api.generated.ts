@@ -117,6 +117,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRunningInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/streak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRunningStreak"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/activities": {
         parameters: {
             query?: never;
@@ -328,6 +360,51 @@ export interface components {
             /** Format: int64 */
             bytes: number;
         };
+        RunningInsightsResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            comparisonFrom: null | string;
+            /** Format: date */
+            comparisonTo: null | string;
+            timeZone: string;
+            current: components["schemas"]["RunningPeriod"];
+            comparison: components["schemas"]["RunningPeriod"];
+            rhythm: components["schemas"]["WeekdayShare"][];
+            startWindows: components["schemas"]["StartWindow"][];
+        };
+        RunningPeriod: {
+            runs: components["schemas"]["RunPoint"][];
+            heartRate: components["schemas"]["RunPair"][];
+            distance: components["schemas"]["RunPair"][];
+            climbing: components["schemas"]["RunPair"][];
+        };
+        RunPair: {
+            /** Format: date */
+            date: string;
+            name: string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
+        RunPoint: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            distanceKm: null | number;
+            /** Format: double */
+            pace: null | number;
+            /** Format: double */
+            averageHr: null | number;
+            /** Format: double */
+            climbPerKm: null | number;
+        };
         RuntimeMetrics: {
             /** Format: date-time */
             startedAt: string;
@@ -368,6 +445,26 @@ export interface components {
             /** Format: date */
             comparisonTo: null | string;
             series: components["schemas"]["MetricSeries"][];
+        };
+        StartWindow: {
+            name: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            share: number;
+        };
+        StreakResponse: {
+            /** Format: date */
+            currentWeek: string;
+            /** Format: int32 */
+            streak: number;
+            weeks: components["schemas"]["StreakWeek"][];
+        };
+        StreakWeek: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            runs: null | number;
         };
         SyncAccepted: {
             queued: boolean;
@@ -428,6 +525,15 @@ export interface components {
             unavailableFiles: number;
             checkpoints: components["schemas"]["ImportCheckpoint"][];
             jobs: components["schemas"]["SystemJob"][];
+        };
+        WeekdayShare: {
+            name: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: int32 */
+            runs: number;
+            /** Format: double */
+            share: number;
         };
     };
     responses: never;
@@ -540,6 +646,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRunningInsights: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                comparison?: "none" | "previous" | "year";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningInsightsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRunningStreak: {
+        parameters: {
+            query: {
+                weeks: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakResponse"];
                 };
             };
             /** @description Bad Request */

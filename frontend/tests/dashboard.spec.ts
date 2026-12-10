@@ -96,11 +96,37 @@ test("custom and preset ranges recover from unavailable date metadata", async ({
     route.fulfill({ json: { items: [], total: 0 } }),
   );
   await page.route("**/api/series?**", (route) => route.fulfill({ json: { series: [] } }));
+  const noRuns = { runs: [], heartRate: [], distance: [], climbing: [] };
+  await page.route("**/api/insights/running?**", (route) =>
+    configAvailable
+      ? route.fulfill({
+          json: {
+            timeZone: "UTC",
+            current: noRuns,
+            comparison: noRuns,
+            rhythm: [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+              "Sunday",
+            ].map((name) => ({ name, seconds: 0, runs: 0, share: 0 })),
+            startWindows: ["00–04", "04–08", "08–12", "12–16", "16–20", "20–24"].map((name) => ({
+              name,
+              count: 0,
+              share: 0,
+            })),
+          },
+        })
+      : route.fulfill({ status: 503, json: {} }),
+  );
 
   const custom = page.waitForRequest((request) => {
     const url = new URL(request.url());
     return (
-      url.pathname === "/api/activities" &&
+      url.pathname === "/api/insights/running" &&
       url.searchParams.get("from") === "2026-09-01" &&
       url.searchParams.get("to") === "2026-09-30"
     );
@@ -117,10 +143,12 @@ test("custom and preset ranges recover from unavailable date metadata", async ({
   const browserToday = await page.evaluate(() => new Intl.DateTimeFormat("en-CA").format());
   const preset = page.waitForRequest((request) => {
     const url = new URL(request.url());
-    return url.pathname === "/api/activities" && url.searchParams.get("to") === browserToday;
+    return url.pathname === "/api/insights/running" && url.searchParams.get("to") === browserToday;
   });
   await page.getByLabel("Date range").selectOption("week");
   await preset;
+  // The new range fails too, once its one retry is spent.
+  await expect(startTime.getByRole("button", { name: "Retry" })).toBeVisible();
 
   configAvailable = true;
   await startTime.getByRole("button", { name: "Retry" }).click();

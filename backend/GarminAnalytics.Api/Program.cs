@@ -45,6 +45,7 @@ builder.Services.AddHttpClient("Garmin", (sp, c) =>
 builder.Services.AddSingleton<IGarminClient>(sp => ActivatorUtilities.CreateInstance<GarminClient>(sp, sp.GetRequiredService<IHttpClientFactory>().CreateClient("Garmin")));
 builder.Services.AddImportSources();
 builder.Services.AddScoped<Analytics>();
+builder.Services.AddScoped<RunningInsights>();
 builder.Services.AddScoped<SyncCoordinator>();
 if (!builder.Configuration.GetValue<bool>("DisableWorker"))
     builder.Services.AddHostedService<SyncWorker>();

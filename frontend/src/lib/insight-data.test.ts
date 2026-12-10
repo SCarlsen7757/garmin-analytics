@@ -1,13 +1,9 @@
 import { expect, test } from "vitest";
 import {
-  comparisonDates,
   distribution,
   pairReadings,
   beeswarmOffsets,
   sleepWindows,
-  runPacePairs,
-  weeklyRhythm,
-  runStartWindows,
   sleepComposition,
   stressBeforeSleep,
   weeklyHealth,
@@ -106,39 +102,7 @@ test("calorie split estimates sleep from resting burn and keeps the parts adding
   expect(calorieSplit([day("2026-03-01", 2400)], [], [], []).count).toBe(0);
 });
 
-test("insight calculations align dates, preserve missingness, and handle midnight and leap years", () => {
-  const runsAt = [
-    { startedAt: "2026-07-01T06:00:00Z" }, // 08:00 during daylight saving.
-    { startedAt: "2026-01-01T06:00:00Z" }, // 07:00 during winter.
-    { startedAt: "2026-07-01T22:00:00Z" }, // Midnight the next local day.
-    { startedAt: "invalid" },
-  ];
-  const starts = runStartWindows(runsAt, "Europe/Copenhagen");
-  expect(starts.map((window) => window.count)).toEqual([1, 1, 1, 0, 0, 0]);
-  expect(starts.reduce((sum, window) => sum + window.share, 0)).toBeCloseTo(100);
-  expect(runStartWindows(runsAt, "UTC").map((window) => window.count)).toEqual([0, 2, 0, 0, 0, 1]);
-  const rhythm = weeklyRhythm([
-    { date: "2026-10-26", durationSeconds: 1800 },
-    { date: "2026-10-26", durationSeconds: 1800 },
-    { date: "2026-10-25", durationSeconds: 3600 },
-    { date: "2026-10-27", durationSeconds: 0 },
-    { date: "invalid", durationSeconds: 1000 },
-  ]);
-  expect(rhythm[0]).toEqual({ name: "Monday", seconds: 3600, runs: 2, share: 50 });
-  expect(rhythm[6].share).toBe(50);
-  expect(rhythm.reduce((sum, day) => sum + day.share, 0)).toBe(100);
-  expect(weeklyRhythm([]).every((day) => day.share === 0)).toBeTruthy();
-  const runs = [
-    { date: "2026-10-01", name: "Flat", distanceKm: 5, pace: 6, elevationM: 0 },
-    { date: "2026-10-02", name: "Hills", distanceKm: 10, pace: 7, elevationM: 150 },
-    { date: "2026-10-03", name: "Unknown ascent", distanceKm: 8, pace: 6, elevationM: null },
-    { date: "2026-10-04", name: "Invalid", distanceKm: 0, pace: 6, elevationM: 20 },
-  ];
-  expect(runPacePairs(runs, "climbing").map((p) => [p.x, p.y])).toEqual([
-    [0, 6],
-    [15, 7],
-  ]);
-  expect(runPacePairs(runs, "distance").map((p) => p.x)).toEqual([5, 10, 8]);
+test("layout and pairing helpers keep order and never fabricate readings", () => {
   const distances = [5, 5, 5.1, 7, 7, 12];
   for (const width of [190, 480]) {
     const offsets = beeswarmOffsets(distances, width, 14);
@@ -182,12 +146,4 @@ test("insight calculations align dates, preserve missingness, and handle midnigh
   expect(bins.reduce((sum, b) => sum + b.previous, 0)).toBe(2);
   expect(distribution([7, 7, null], []).reduce((sum, b) => sum + b.current, 0)).toBe(2);
   expect(distribution([null], [])).toEqual([]);
-  expect(comparisonDates("2024-02-29", "2024-03-02", "year")).toEqual({
-    from: "2023-02-28",
-    to: "2023-03-02",
-  });
-  expect(comparisonDates("2026-10-01", "2026-10-07", "previous")).toEqual({
-    from: "2026-09-24",
-    to: "2026-09-30",
-  });
 });

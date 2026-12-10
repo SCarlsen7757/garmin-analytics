@@ -11,6 +11,10 @@ export function shift(date: string, days: number) {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+// The Monday that starts the date's week.
+export function weekStart(date: string) {
+  return shift(date, -((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7));
+}
 export function range(preset: string, end: string, earliest?: string | null) {
   const weekday = (new Date(`${end}T12:00:00Z`).getUTCDay() + 6) % 7;
   if (preset === "week") return { from: shift(end, -weekday), to: end };
