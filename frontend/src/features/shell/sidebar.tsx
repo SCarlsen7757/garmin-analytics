@@ -97,7 +97,6 @@ export function Sidebar({
           >
             <n.icon size={19} />
             <span className="nav-label">{n.name}</span>
-            {page === n.id && <span className="nav-dot" />}
           </Link>
         ))}
       </nav>

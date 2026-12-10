@@ -41,16 +41,25 @@
   --heat-sleep-4: #bcb6e2;
   --streak-on: #81b8aa;
   --streak-off: #26363d;
-  --radius: 14px;
+  --page-top: #142127;
+  --page-mid: #111a21;
+  --page-bottom: #0d151c;
+  --nav-active: #30443f;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   color-scheme: dark;
 }
 html {
   scrollbar-gutter: stable;
   scroll-padding-top: var(--topbar-height, 9rem);
 }
+/* Cards sit on an opaque surface without outlines, so the page gradient separates them. */
 body {
   margin: 0;
-  background: var(--background);
+  min-height: 100dvh;
+  background: var(--background)
+    linear-gradient(145deg, var(--page-top), var(--page-mid) 55%, var(--page-bottom)) fixed;
   color: var(--foreground);
   font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
   font-size: 0.875rem;
@@ -121,7 +130,7 @@ h3 {
   inset: 12px auto auto 12px;
   z-index: 20;
   padding: 10px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--foreground);
 }
@@ -132,8 +141,14 @@ h3 {
   inset: 0 auto 0 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
+  /* A sea-glass tint at the top that fades into the page, with an accent edge. */
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--primary) 9%, var(--surface)),
+    var(--surface) 45%,
+    var(--page-bottom)
+  );
+  border-right: 1px solid color-mix(in oklab, var(--primary) 14%, transparent);
   padding: 36px 23px 20px;
   display: flex;
   flex-direction: column;
@@ -149,42 +164,54 @@ h3 {
   padding: 0 11px;
 }
 .brand-mark {
-  background: var(--primary);
+  background: linear-gradient(160deg, #a5cfbd, #72a99e);
   color: var(--background);
   width: 36px;
   height: 37px;
   display: grid;
   place-items: center;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
 }
 .sidebar nav {
   margin-top: 45px;
 }
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 13px;
   padding: 13px 15px;
   margin-bottom: 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 0.8125rem;
   transition: background 0.15s;
 }
-.nav-item:hover {
-  background: var(--surface);
-}
-.nav-item.active {
-  background: var(--surface);
-  color: var(--foreground);
-  font-weight: 600;
-}
-.nav-dot {
-  width: 5px;
-  height: 5px;
+/* The bar marks the current page at every sidebar width, including the icon rail. */
+.nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  width: 3px;
+  height: 20px;
+  margin-block: auto;
+  border-radius: 2px;
   background: var(--primary);
-  border-radius: 50%;
-  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-item {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .nav-item[aria-current="page"]::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .nav-item:focus-visible {
+    outline-color: Highlight;
+  }
 }
 .sidebar-toggle {
   margin: auto 0 0;
@@ -208,12 +235,12 @@ h3 {
   top: 0;
   z-index: 11;
   height: 73px;
-  border-bottom: 1px solid var(--border);
   padding: 0 46px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: var(--surface);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--shadow) 35%, transparent);
 }
 .breadcrumb {
   font-size: 0.6875rem;
@@ -265,7 +292,7 @@ h1 {
   justify-content: center;
   gap: 8px;
   white-space: nowrap;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
   font-size: 0.6875rem;
   padding: 10px 14px;
@@ -313,8 +340,7 @@ h1 {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 20px;
   background: var(--surface);
 }
@@ -353,7 +379,7 @@ h1 {
   display: grid;
   place-items: center;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 .stat-icon.purple {
@@ -390,8 +416,7 @@ h1 {
 }
 .panel {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 23px;
   min-width: 0;
 }
@@ -433,7 +458,7 @@ h1 {
 .icon-link {
   color: var(--muted);
   border: 1px solid var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   width: 27px;
   height: 27px;
   display: grid;
@@ -559,8 +584,7 @@ h1 {
   align-items: center;
   flex-wrap: wrap;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 12px 16px;
   margin-bottom: 25px;
 }
@@ -572,7 +596,7 @@ h1 {
   font-size: 0.6875rem;
 }
 .filter-bar select {
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   padding: 5px;
   color: var(--foreground);
@@ -581,7 +605,7 @@ h1 {
 .filter-bar input {
   max-width: 140px;
   padding: 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-size: 0.6875rem;
   color: var(--foreground);
 }
@@ -613,7 +637,7 @@ h1 {
 }
 .explorer-selectors select {
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--foreground);
   font-size: 0.75rem;
@@ -638,11 +662,7 @@ h1 {
   gap: 16px;
   margin: 24px 0;
   color: inherit;
-  transition: border-color 0.15s ease;
-}
-.runs-link:hover,
-.runs-link:focus-visible {
-  border-color: var(--primary);
+  transition: background 0.15s ease;
 }
 .runs-link-text {
   flex: 1;
@@ -728,12 +748,11 @@ tr:hover td {
   color: var(--muted);
 }
 .notice {
-  border: 1px solid var(--border);
   background: var(--surface);
   padding: 14px 18px;
   font-size: 0.75rem;
   color: var(--muted);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   margin-bottom: 20px;
   display: flex;
   align-items: center;
@@ -794,7 +813,7 @@ tr:hover td {
   .app-shell:not(.sidebar-expanded) .sidebar {
     --sidebar-collapsed: 1;
   }
-  .app-shell:not(.sidebar-expanded) :is(.nav-dot, .sidebar-toggle > span, .sidebar-close-icon) {
+  .app-shell:not(.sidebar-expanded) :is(.sidebar-toggle > span, .sidebar-close-icon) {
     display: none;
   }
   .app-shell:not(.sidebar-expanded) .sidebar-open-icon {
@@ -835,7 +854,7 @@ tr:hover td {
   .brand-mark {
     width: 30px;
     height: 31px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
   .nav-item {
     padding: 11px;
@@ -908,7 +927,7 @@ tr:hover td {
 .sidebar-collapsed .brand {
   padding: 0;
 }
-.sidebar-collapsed :is(.nav-dot, .sidebar-toggle > span, .sidebar-close-icon) {
+.sidebar-collapsed :is(.sidebar-toggle > span, .sidebar-close-icon) {
   display: none;
 }
 .sidebar-collapsed .sidebar-open-icon {
@@ -961,15 +980,18 @@ tr:hover td {
 }
 
 /* The sea-glass accent is reserved for selection and running data. */
-.nav-item.active {
-  background: color-mix(in oklab, var(--primary) 7.8431%, transparent);
-  color: var(--primary);
-}
 .nav-item:hover,
 .button-outline:hover,
 .icon-link:hover,
+.runs-link:is(:hover, :focus-visible),
 tr:hover td {
   background: var(--raised);
+}
+/* After the hover rule, so the current page keeps its fill under the pointer. */
+.nav-item[aria-current="page"] {
+  background: var(--nav-active);
+  color: var(--foreground);
+  font-weight: 600;
 }
 .brand-mark,
 .button-primary {
@@ -1040,8 +1062,7 @@ tr:hover td {
   }
 }
 .notice {
-  background: color-mix(in oklab, var(--warn) 4.7059%, transparent);
-  border-color: color-mix(in oklab, var(--warn) 27.0588%, transparent);
+  background: color-mix(in oklab, var(--warn) 5%, var(--surface));
   color: #e1c897;
 }
 input,
@@ -1070,7 +1091,7 @@ td,
 }
 .overview-period select {
   padding: 8px 12px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .page-topbar {
   height: auto;
@@ -1109,7 +1130,7 @@ td,
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--primary);
 }
 .header-back:hover {
@@ -1170,8 +1191,7 @@ td,
   overflow: hidden;
   min-height: 325px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   padding: 30px;
 }
 .terrain-summary::after {
@@ -1295,7 +1315,7 @@ td,
   padding: 14px 16px;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: 0 10px 28px color-mix(in oklab, var(--shadow) 30.1961%, transparent);
   color: var(--muted);
   font-size: 0.75rem;
@@ -1358,8 +1378,7 @@ td,
   padding: 18px 22px;
   margin-bottom: 22px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .system-service {
   display: flex;
@@ -1614,7 +1633,7 @@ td,
   height: fit-content;
   margin: auto;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--muted);
   font-size: 0.75rem;
@@ -1645,7 +1664,7 @@ td,
 .calendar-year {
   margin-left: auto;
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-size: 0.75rem;
 }
 .calendar-grid,
