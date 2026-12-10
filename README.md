@@ -47,7 +47,7 @@ Edit the settings in `.env`. Git ignores this file.
 | `POSTGRES_PASSWORD` | Database password (required for release deployments). You can generate one with `openssl rand -hex 32`. After initialization, this value must match the password in PostgreSQL. |
 | `APP_VERSION` | Release tag to run, such as `v0.1.0`, or `latest` to follow new releases. Applies only to release deployments. |
 | `APP_BIND_ADDRESS`, `APP_PORT` | Address and port for the frontend. The default is `127.0.0.1:3000`. |
-| `TZ` | IANA time zone for day boundaries and displayed times. The default is `Europe/Copenhagen`. Changing it leaves previously imported data as it was. |
+| `TZ` | IANA time zone for day boundaries and displayed times. The default is `Europe/Copenhagen`. Changing it applies to bedtime and wake time for all history; only run dates that Garmin gives without a local time keep the zone they were imported with. |
 | `GARMIN_HISTORY_START` | First day of history to import, as `yyyy-MM-dd`, such as `2018-01-01`. It must be `2000-01-01` or later and not in the future. Leave it empty to import everything Garmin has since 2000. Moving it earlier imports the missing history; moving it later stops the import there and keeps what is already stored. |
 
 Enclose secret values in single quotes. After editing `.env`, rerun the Compose `up -d` command to apply your changes. Stopping and starting existing containers keeps their old settings.
