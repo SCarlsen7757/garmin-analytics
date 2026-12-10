@@ -22,6 +22,7 @@ services:
       DATABASE_URL: Host=db;Database=garmin;Username=garmin;Password=${POSTGRES_PASSWORD:-local-development-change-me}
       GARMIN_API_KEY: ${GARMIN_API_KEY:?Set GARMIN_API_KEY in .env (copy .env.example)}
       TZ: ${TZ:-Europe/Copenhagen}
+      GARMIN_HISTORY_START: ${GARMIN_HISTORY_START:-}
     depends_on:
       db:
         condition: service_healthy

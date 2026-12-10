@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
-public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<GarminOptions> garmin, ImportProgress progress)
+public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<GarminOptions> garmin, ImportProgress progress, ImportHistory history)
 {
     public async Task<SyncState> State(CancellationToken ct)
     {
@@ -32,8 +32,8 @@ public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<Garmin
         var s = await State(ct);
         var sources = await progress.Read(track: false, ct);
         return new(garmin.Value.Configured, s.LastSuccess, s.Phase, s.Error,
-            await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct), sources.All(x => !x.HasWork),
-            sources.Select(x => new BackfillProgress(x.Source.Name, x.Source.Label, x.Checkpoint.Cursor, !x.HasWork)).ToList(),
+            await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct), sources.All(x => !x.HasWork), history.Start, ImportProgress.Overall(sources),
+            sources.Select(x => new BackfillProgress(x.Source.Name, x.Source.Label, x.Checkpoint.Cursor, !x.HasWork, x.Progress)).ToList(),
             await db.Capabilities.AsNoTracking().OrderBy(x => x.Name).Select(x => new CapabilityDto(x.Name, x.Status, x.CheckedAt)).ToListAsync(ct));
     }
 }

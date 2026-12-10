@@ -730,7 +730,8 @@
           "source",
           "label",
           "cursor",
-          "complete"
+          "complete",
+          "progress"
         ],
         "type": "object",
         "properties": {
@@ -749,6 +750,13 @@
           },
           "complete": {
             "type": "boolean"
+          },
+          "progress": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -1031,7 +1039,8 @@
         "required": [
           "name",
           "status",
-          "detail"
+          "detail",
+          "progress"
         ],
         "type": "object",
         "properties": {
@@ -1043,6 +1052,13 @@
           },
           "detail": {
             "type": "string"
+          },
+          "progress": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -1933,6 +1949,8 @@
           "error",
           "busy",
           "historyComplete",
+          "historyStart",
+          "progress",
           "backfill",
           "capabilities"
         ],
@@ -1962,6 +1980,17 @@
           },
           "historyComplete": {
             "type": "boolean"
+          },
+          "historyStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "progress": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           },
           "backfill": {
             "type": "array",
@@ -2042,7 +2071,9 @@
           "completedFiles",
           "unavailableFiles",
           "checkpoints",
-          "jobs"
+          "jobs",
+          "historyStart",
+          "importProgress"
         ],
         "type": "object",
         "properties": {
@@ -2116,6 +2147,17 @@
             "items": {
               "$ref": "#/components/schemas/SystemJob"
             }
+          },
+          "historyStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "importProgress": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

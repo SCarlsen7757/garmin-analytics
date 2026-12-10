@@ -1057,7 +1057,6 @@ option {
 td,
 .pagination,
 .system-facts dd,
-.system-checkpoint > span,
 .stat-value,
 .period-stats dd {
   font-variant-numeric: tabular-nums;
@@ -1392,39 +1391,101 @@ td,
   line-height: 1.5;
   margin-bottom: 20px;
 }
-.system-checkpoints {
-  display: grid;
-  gap: 0;
-}
-.system-checkpoint {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.8125rem;
-}
-.system-checkpoint:last-child {
-  border: 0;
-}
-.system-checkpoint small {
-  display: block;
+.import-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  vertical-align: middle;
   color: var(--muted);
-  margin-top: 7px;
-  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
-.system-checkpoint > span {
-  color: var(--primary);
-  text-align: right;
+.queue-progress {
+  width: 100%;
+  margin-top: 24px;
 }
-.system-table {
-  margin-bottom: 22px;
+.import-progress progress {
+  width: 120px;
 }
-/* Row headers look like the data cells beside them. */
-.system-table tbody th {
-  padding: 16px 10px;
-  border-bottom: 1px solid var(--surface);
+.import-progress progress,
+.queue-progress {
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.import-progress progress::-webkit-progress-bar,
+.queue-progress::-webkit-progress-bar {
+  background: var(--border);
+}
+.import-progress progress::-webkit-progress-value,
+.queue-progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 3px;
+}
+.import-progress progress::-moz-progress-bar,
+.queue-progress::-moz-progress-bar {
+  background: var(--primary);
+  border-radius: 3px;
+}
+.status-table {
+  font-size: 0.8125rem;
+  white-space: normal;
+}
+.status-table th[scope="row"],
+.status-table td {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  font-size: inherit;
   font-weight: 400;
+  letter-spacing: normal;
+}
+.status-table th[scope="row"] {
+  padding-right: 16px;
+  white-space: nowrap;
+}
+.status-table td {
+  width: 62%;
+  text-align: right;
+  color: var(--muted);
+}
+.status-table tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+.status-table tfoot th[scope="row"],
+.status-table tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+.import-cell {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+.status-table .import-progress {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  margin: 0;
+}
+.status-table .import-progress progress {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: 220px;
+}
+.status-table .import-progress > span {
+  min-width: 3ch;
+}
+.status-done {
+  color: var(--primary);
+}
+.status-warn {
+  color: var(--warn);
 }
 .system-updated {
   color: var(--muted);
@@ -1519,10 +1580,6 @@ td,
   margin-bottom: 0;
 }
 .page-main .system-services,
-.page-main .system-table {
-  margin-bottom: 12px;
-}
-
 .running-calendar {
   margin-bottom: 12px;
   padding: 18px 23px;

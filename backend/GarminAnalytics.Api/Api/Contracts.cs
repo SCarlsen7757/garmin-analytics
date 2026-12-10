@@ -24,10 +24,14 @@ public record Overview(DateOnly Today, DateOnly Last7DaysStart, Dictionary<strin
 
 public record AppConfig(string TimeZone);
 
-// Backfill progress of one import source; Cursor is the oldest date it has reached, for date sources.
-public record BackfillProgress(string Source, string Label, DateOnly? Cursor, bool Complete);
+// Backfill progress of one import source. Cursor is the source's checkpoint date; Progress is the share of its
+// history imported, from 0 to 1, or null when it cannot be told.
+public record BackfillProgress(string Source, string Label, DateOnly? Cursor, bool Complete, double? Progress);
 
-public record SyncStatus(bool Configured, DateTimeOffset? LastSuccess, string Phase, string? Error, bool Busy, bool HistoryComplete, List<BackfillProgress> Backfill, List<CapabilityDto> Capabilities);
+// HistoryStart is the first day the import reaches back to (GARMIN_HISTORY_START). Progress is the mean of the
+// sources' progress, or null when none can tell theirs.
+public record SyncStatus(bool Configured, DateTimeOffset? LastSuccess, string Phase, string? Error, bool Busy, bool HistoryComplete, DateOnly HistoryStart, double? Progress,
+    List<BackfillProgress> Backfill, List<CapabilityDto> Capabilities);
 
 public record SyncRequest(bool IfStale = false);
 

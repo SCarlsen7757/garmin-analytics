@@ -29,6 +29,15 @@ public sealed class ActivityFileSource(AppDb db, DetailImporter importer) : IImp
             await importer.Details(activity, ct);
     }
 
+    // Files read out of all activities. It can fall while the activity lists still add runs to the queue.
+    public async Task<double?> ProgressAsync(SourceCheckpoint checkpoint, bool hasWork, DateOnly today, CancellationToken ct)
+    {
+        if (!hasWork)
+            return 1;
+        var total = await db.Activities.CountAsync(ct);
+        return total == 0 ? null : (double)await db.Activities.CountAsync(x => x.DetailStatus != DetailStatus.Pending, ct) / total;
+    }
+
     public string Describe(SourceCheckpoint checkpoint) => "Laps and samples, newest first";
 
     private Task<List<Activity>> Pending(int count, CancellationToken ct) =>

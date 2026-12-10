@@ -110,7 +110,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
 
     private static readonly IOptions<GarminOptions> Garmin = Options.Create(new GarminOptions { ApiKey = "fixture" });
     private static LocalCalendar Calendar(TimeProvider? time = null, string zone = LocalCalendar.DefaultZone) => new(LocalCalendar.Resolve(zone), time ?? TimeProvider.System);
-    private static Import NewImport(AppDb db, IGarminClient client) => new(db, client);
+    private static Import NewImport(AppDb db, IGarminClient client, ImportHistory? history = null) => new(db, client, history ?? new(ImportHistory.Earliest));
     // The import sources over one database context, as the worker's scope would build them.
     private sealed class Import
     {
@@ -121,15 +121,15 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         public readonly WeightSource Weight;
         public readonly DetailImporter Details;
         public readonly PayloadReprocessor Reprocessor;
-        public Import(AppDb db, IGarminClient client)
+        public Import(AppDb db, IGarminClient client, ImportHistory history)
         {
             var store = new ImportStore(db, TimeProvider.System);
             var garmin = new GarminFetcher(db, client, TimeProvider.System, store);
-            Running = new(ActivitySports.Running, garmin, store, db, Calendar());
-            Health = new(garmin, store);
-            Sleep = new(garmin, store);
-            Hrv = new(garmin, store);
-            Weight = new(garmin, store);
+            Running = new(ActivitySports.Running, garmin, store, db, Calendar(), history);
+            Health = new(garmin, store, history);
+            Sleep = new(garmin, store, history);
+            Hrv = new(garmin, store, history);
+            Weight = new(garmin, store, history);
             Details = new(db, garmin, store);
             Reprocessor = new(db, [Running, Health, Sleep, Hrv, Weight], store);
         }
@@ -190,6 +190,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         public int Downloads;
         public string? ActivityPath;
         public string? ActivityList;
+        public readonly List<string> Paths = [];
         public Task<byte[]?> Download(long id, CancellationToken ct)
         {
             Downloads++;
@@ -197,6 +198,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         }
         public Task<JsonElement?> Json(string path, CancellationToken ct)
         {
+            Paths.Add(path);
             if (path.Contains("hrv") && FailHrv)
                 throw new GarminException(429, "Limited", TimeSpan.FromSeconds(60));
             if (path.Contains("weight") && DenyWeight)
@@ -281,12 +283,18 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         await using var services = Services(new FakeClient());
         await using var scope = services.CreateAsyncScope();
-        var status = await SystemEndpoints.Read(db, scope.ServiceProvider.GetRequiredService<ImportProgress>(), new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
+        var status = await SystemEndpoints.Read(db, scope.ServiceProvider.GetRequiredService<ImportProgress>(), new ImportHistory(ImportHistory.Earliest), new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
         Assert.Equal("connected", status.Database);
         Assert.Equal(1, status.PendingFiles);
         Assert.Equal(6, status.Checkpoints.Count);
         Assert.Equal("Checkpoint: 2026-09-01", status.Checkpoints.Single(x => x.Name == "Sleep").Detail);
         Assert.Equal("pending", status.Checkpoints.Single(x => x.Name == "Activity files").Status);
+        // One activity, its file still pending; sleep has reached September of this year out of history back to 2000.
+        Assert.Equal(0, status.Checkpoints.Single(x => x.Name == "Activity files").Progress);
+        Assert.InRange(status.Checkpoints.Single(x => x.Name == "Sleep").Progress!.Value, 0.001, 0.2);
+        Assert.Equal(1, status.Checkpoints.Single(x => x.Name == "HRV").Progress);
+        Assert.InRange(status.ImportProgress!.Value, 0.5, 0.99);
+        Assert.Equal(ImportHistory.Earliest, status.HistoryStart);
         Assert.Single(status.Jobs);
         Assert.True(status.Jobs[0].TurnaroundSeconds >= 120);
         Assert.Equal(0, status.QueuedJobs);
@@ -467,7 +475,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     public async Task ConcurrentRequestsCoalesceAndFreshPageLoadsDoNotSync()
     {
         await fixture.Clear();
-        var requested = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => { await using var db = fixture.Db(); return await new SyncCoordinator(db, TimeProvider.System, Garmin, new ImportProgress(db, [])).Request(false, TestContext.Current.CancellationToken); }));
+        var requested = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => { await using var db = fixture.Db(); return await new SyncCoordinator(db, TimeProvider.System, Garmin, new ImportProgress(db, [], Calendar()), new(ImportHistory.Earliest)).Request(false, TestContext.Current.CancellationToken); }));
         Assert.Single(requested, x => x);
         await using var check = fixture.Db();
         var job = await check.Jobs.SingleAsync(TestContext.Current.CancellationToken);
@@ -475,7 +483,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         job.CompletedAt = DateTimeOffset.UtcNow;
         (await check.SyncStates.SingleAsync(TestContext.Current.CancellationToken)).LastSuccess = DateTimeOffset.UtcNow;
         await check.SaveChangesAsync(TestContext.Current.CancellationToken);
-        Assert.False(await new SyncCoordinator(check, TimeProvider.System, Garmin, new ImportProgress(check, [])).Request(true, TestContext.Current.CancellationToken));
+        Assert.False(await new SyncCoordinator(check, TimeProvider.System, Garmin, new ImportProgress(check, [], Calendar()), new(ImportHistory.Earliest)).Request(true, TestContext.Current.CancellationToken));
     }
     [Fact]
     public async Task InterruptedJobIsRecoveredAndBackfillCheckpointPersists()
@@ -553,5 +561,71 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         var job = await check.Jobs.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(JobStatus.Queued, job.Status);
         Assert.True(job.NotBefore > DateTimeOffset.UtcNow.AddSeconds(30));
+    }
+
+    [Fact]
+    public async Task DailySummariesStartAtTheHistoryStartWithinItsYear()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var client = new FakeClient();
+        var import = NewImport(db, client, new(new(2020, 5, 1)));
+        var checkpoint = new SourceCheckpoint { Source = "daily-summary", Cursor = new(2020, 1, 1) };
+        await import.Health.BackfillStepAsync(checkpoint, new(2026, 12, 10), TestContext.Current.CancellationToken);
+        Assert.Contains("startDate=2020-05-01&endDate=2020-12-31", client.Paths.Single());
+        Assert.True(checkpoint.Complete);
+        Assert.False(await import.Health.HasWorkAsync(checkpoint, TestContext.Current.CancellationToken));
+        Assert.Equal("Imported back to 2020-05-01", import.Health.Describe(checkpoint));
+        // An earlier start reopens the source at the year it stopped before.
+        Assert.True(await NewImport(db, client, new(new(2018, 1, 1))).Health.HasWorkAsync(checkpoint, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task TheActivityListStopsAtTheHistoryStartAndResumesWhenItMovesEarlier()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var client = new FakeClient
+        {
+            ActivityList = """
+                [{"activityId":3,"startTimeGMT":"2026-10-25T08:00:00Z","startTimeLocal":"2026-10-25T09:00:00","distance":5000,"duration":1800},
+                 {"activityId":2,"startTimeGMT":"2020-05-01T08:00:00Z","startTimeLocal":"2020-05-01T09:00:00","distance":5000,"duration":1800},
+                 {"activityId":1,"startTimeGMT":"2019-03-01T08:00:00Z","startTimeLocal":"2019-03-01T09:00:00","distance":5000,"duration":1800}]
+                """,
+        };
+        var checkpoint = new SourceCheckpoint { Source = "activities:running" };
+        var running = NewImport(db, client, new(new(2020, 1, 1))).Running;
+        await running.BackfillStepAsync(checkpoint, new(2026, 12, 10), TestContext.Current.CancellationToken);
+        Assert.Equal([2L, 3L], await db.Activities.Select(x => x.Id).OrderBy(x => x).ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(2, checkpoint.Offset);
+        Assert.Equal(new DateOnly(2020, 1, 1), checkpoint.Cursor);
+        Assert.True(checkpoint.Complete);
+        Assert.False(await running.HasWorkAsync(checkpoint, TestContext.Current.CancellationToken));
+        // An earlier start resumes at the first activity left out, and the list running out closes it for good.
+        var earlier = NewImport(db, client, new(new(2018, 1, 1))).Running;
+        Assert.True(await earlier.HasWorkAsync(checkpoint, TestContext.Current.CancellationToken));
+        Assert.Equal(0.78, (await earlier.ProgressAsync(checkpoint, true, new(2026, 12, 10), TestContext.Current.CancellationToken))!.Value, 2);
+        await earlier.BackfillStepAsync(checkpoint, new(2026, 12, 10), TestContext.Current.CancellationToken);
+        Assert.Contains("start=2&", client.ActivityPath);
+        Assert.Equal(ImportHistory.Earliest, checkpoint.Cursor);
+        Assert.False(await NewImport(db, client, new(ImportHistory.Earliest)).Running.HasWorkAsync(checkpoint, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task WindowSourcesFollowTheHistoryStartAndReportProgress()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var today = new DateOnly(2026, 12, 10);
+        var later = NewImport(db, new FakeClient(), new(new(2016, 12, 10))).Sleep;
+        var halfway = new SourceCheckpoint { Source = "sleep", Cursor = new(2021, 12, 9) };
+        Assert.Equal(0.5, (await later.ProgressAsync(halfway, true, today, TestContext.Current.CancellationToken))!.Value, 2);
+        var done = new SourceCheckpoint { Source = "sleep", Cursor = new(2016, 12, 9), Complete = true };
+        Assert.False(await later.HasWorkAsync(done, TestContext.Current.CancellationToken));
+        Assert.Equal("Imported back to 2016-12-10", later.Describe(done));
+        // A start moved earlier reopens it, and its progress falls to the share already imported.
+        var earlier = NewImport(db, new FakeClient(), new(new(2006, 12, 10))).Sleep;
+        Assert.True(await earlier.HasWorkAsync(done, TestContext.Current.CancellationToken));
+        Assert.Equal(0.5, (await earlier.ProgressAsync(done, true, today, TestContext.Current.CancellationToken))!.Value, 2);
     }
 }

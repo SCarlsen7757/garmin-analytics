@@ -19,6 +19,26 @@ test("live overview and navigation render without browser errors", async ({ page
   expect(errors).toEqual([]);
 });
 test("filters live in the URL and only the sync status polls", async ({ page }) => {
+  // A settled status, so an import running on the test stack does not refresh the charts.
+  const lastSuccess = new Date().toISOString();
+  await page.route("**/api/sync", (route) =>
+    route.request().method() !== "GET"
+      ? route.fallback()
+      : route.fulfill({
+          json: {
+            configured: true,
+            lastSuccess,
+            phase: "Up to date",
+            error: null,
+            busy: false,
+            historyComplete: true,
+            historyStart: "2000-01-01",
+            progress: 1,
+            backfill: [],
+            capabilities: [],
+          },
+        }),
+  );
   await page.clock.install();
   await page.goto("/sleep");
   await page.getByLabel("Date range").selectOption("year");
@@ -69,6 +89,8 @@ test("an import in progress refreshes charts about once a minute", async ({ page
             error: null,
             busy: false,
             historyComplete: false,
+            historyStart: "2000-01-01",
+            progress: 0.5,
             backfill: [],
             capabilities: [],
           },
@@ -91,6 +113,79 @@ test("an import in progress refreshes charts about once a minute", async ({ page
   expect(refreshed.length).toBeGreaterThanOrEqual(2);
   for (let i = 1; i < refreshed.length; i++)
     expect(refreshed[i] - refreshed[i - 1]).toBeGreaterThanOrEqual(6);
+});
+
+test("import progress shows in the header between syncs and per source on System", async ({
+  page,
+  request,
+}) => {
+  await page.route("**/api/sync", (route) =>
+    route.request().method() !== "GET"
+      ? route.fallback()
+      : route.fulfill({
+          json: {
+            configured: true,
+            lastSuccess: new Date().toISOString(),
+            phase: "Sleep · Checkpoint: 2020-06-30",
+            error: null,
+            busy: false,
+            historyComplete: false,
+            historyStart: "2015-01-01",
+            progress: 0.426,
+            backfill: [],
+            capabilities: [
+              { name: "hrv", status: "available", checkedAt: "2026-12-10T10:00:00Z" },
+              { name: "sleep", status: "available-no-data", checkedAt: "2026-12-10T10:00:00Z" },
+              { name: "weight", status: "unavailable", checkedAt: "2026-12-10T10:00:00Z" },
+            ],
+          },
+        }),
+  );
+  await page.goto("/");
+  const health = page.getByRole("status").filter({ hasText: "Importing your Garmin history" });
+  await expect(health).toContainText("Importing history back to 1 Jan 2015.");
+  await expect(health).toContainText("42%");
+  await expect(page.getByRole("progressbar", { name: "Garmin history imported" })).toHaveAttribute(
+    "value",
+    "0.426",
+  );
+
+  const fixture = await (await request.get("/api/system")).json();
+  await page.route("**/api/system", (route) =>
+    route.fulfill({
+      json: {
+        ...fixture,
+        historyStart: "2015-01-01",
+        importProgress: 0.75,
+        checkpoints: [
+          { name: "Sleep", status: "in progress", detail: "Checkpoint: 2020-06-30", progress: 0.5 },
+          { name: "HRV", status: "complete", detail: "Imported back to 2015-01-01", progress: 1 },
+          { name: "Weight", status: "retrying", detail: "Checkpoint: 2021-01-01", progress: 0.4 },
+        ],
+      },
+    }),
+  );
+  await page.goto("/system");
+  await expect(page.getByText("From 1 Jan 2015")).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: "All Garmin history imported" }),
+  ).toHaveAttribute("value", "0.75");
+  await expect(page.getByRole("progressbar", { name: "Sleep imported" })).toHaveAttribute(
+    "value",
+    "0.5",
+  );
+  // A complete source shows a word, not a full bar; checkpoint details are not shown.
+  const table = page.getByRole("table", { name: "Import progress by source" });
+  await expect(table.getByRole("row", { name: /HRV/ })).toHaveText(/HRV\s*Complete/);
+  await expect(page.getByRole("progressbar", { name: "HRV imported" })).toHaveCount(0);
+  await expect(table.getByRole("row", { name: /Weight/ })).toContainText("Retrying");
+  await expect(table).not.toContainText("Checkpoint");
+  const availability = page.getByRole("table", { name: "Garmin data availability by source" });
+  await expect(availability.getByRole("row")).toHaveText([
+    /HRV\s*Connected/,
+    /Sleep\s*No records returned/,
+    /Weight\s*Unavailable from Garmin/,
+  ]);
 });
 
 test("explorer supports separate trends, relationships and distributions", async ({ page }) => {
