@@ -15,7 +15,12 @@ public sealed class GarminFetcher(AppDb db, IGarminClient client, TimeProvider t
         try
         {
             var data = await client.Json(path, ct);
-            status.Status = data is null ? CapabilityStatus.AvailableNoData : CapabilityStatus.Available;
+            // Backfill asks for years before the account had a device, which Garmin answers with nothing, so an empty
+            // answer never undoes a capability that has already returned data.
+            if (data is not null)
+                status.Status = CapabilityStatus.Available;
+            else if (status.Status != CapabilityStatus.Available)
+                status.Status = CapabilityStatus.AvailableNoData;
             status.CheckedAt = time.GetUtcNow();
             await store.Save(ct);
             return data;

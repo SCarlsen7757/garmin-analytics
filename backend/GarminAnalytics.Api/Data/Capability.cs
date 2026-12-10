@@ -3,7 +3,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GarminAnalytics;
 
-// Whether a Garmin endpoint answers for this account; AvailableNoData answered with nothing to import.
+// Whether a Garmin endpoint answers for this account. Available has returned data at least once; AvailableNoData
+// has answered, but only with nothing to import.
 public enum CapabilityStatus
 {
     Unknown,
