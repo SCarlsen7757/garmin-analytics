@@ -340,7 +340,7 @@ test("System is operational only, polls, and does not request personal analytics
   await page.goto("/system");
   await expect(page.getByRole("heading", { name: "System", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Backend performance" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Refresh job history" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import progress" })).toBeVisible();
   await expect.poll(() => systemPolls, { timeout: 12000 }).toBeGreaterThan(1);
   expect(personalRequests).toEqual([]);
   expect(syncPosts).toBe(0);

@@ -1,5 +1,4 @@
 "use client";
-import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api";
 import { useTimeZone, zoneLabel } from "@/lib/time-zone";
@@ -23,8 +22,6 @@ function Facts({ items }: { items: [string, React.ReactNode][] }) {
 
 export default function SystemPage() {
   const timeZone = useTimeZone();
-  const operationsCaption = useId();
-  const jobsCaption = useId();
   const query = useQuery({
     queryKey: ["system"],
     queryFn: () => unwrap(api.GET("/api/system")),
@@ -195,7 +192,7 @@ export default function SystemPage() {
                   aria-label="Discovered file queue processed"
                   max={s.pendingFiles + s.completedFiles + s.unavailableFiles}
                   value={s.completedFiles + s.unavailableFiles}
-                  style={{ width: "100%", marginTop: 24, accentColor: "var(--primary)" }}
+                  className="queue-progress"
                 />
                 <p className="muted-hint">
                   Of files discovered so far. The queue can grow during discovery.
@@ -242,100 +239,10 @@ export default function SystemPage() {
           </p>
         )}
       </section>
-      <section className="panel system-table">
-        <div className="panel-heading">
-          <div>
-            <h2>Recent import operations</h2>
-            <p>Last 30 operations since startup · includes backfill and refresh work</p>
-          </div>
-        </div>
-        {r.recentOperations.length ? (
-          <div
-            className="table-scroll"
-            tabIndex={0}
-            role="region"
-            aria-labelledby={operationsCaption}
-          >
-            <table>
-              <caption id={operationsCaption} className="visually-hidden">
-                Recent import operations
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Started</th>
-                  <th scope="col">Phase</th>
-                  <th scope="col">Outcome</th>
-                  <th scope="col">Duration</th>
-                  <th scope="col">Rows written</th>
-                </tr>
-              </thead>
-              <tbody>
-                {r.recentOperations.map((o, i) => (
-                  <tr key={`${o.startedAt}-${i}`}>
-                    <th scope="row">{timestampLabel(o.startedAt, timeZone)}</th>
-                    <td>{o.phase}</td>
-                    <td>{o.status}</td>
-                    <td>{elapsedLabel(o.durationSeconds)}</td>
-                    <td>{o.rowsWritten}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="muted-hint">No completed operations since backend startup.</p>
-        )}
-      </section>
-      <section className="panel system-table">
-        <div className="panel-heading">
-          <div>
-            <h2>Refresh job history</h2>
-            <p>Last 30 persisted jobs · turnaround includes queue and retry waits</p>
-          </div>
-        </div>
-        {s.jobs.length ? (
-          <div className="table-scroll" tabIndex={0} role="region" aria-labelledby={jobsCaption}>
-            <table>
-              <caption id={jobsCaption} className="visually-hidden">
-                Refresh job history
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Job</th>
-                  <th scope="col">Requested</th>
-                  <th scope="col">Completed</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Retries</th>
-                  <th scope="col">Turnaround</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.jobs.map((j) => (
-                  <tr key={j.id}>
-                    <th scope="row">#{j.id}</th>
-                    <td>{timestampLabel(j.requestedAt, timeZone)}</td>
-                    <td>{timestampLabel(j.completedAt, timeZone)}</td>
-                    <td>{j.status}</td>
-                    <td>{j.attempts}</td>
-                    <td>{elapsedLabel(j.turnaroundSeconds)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="muted-hint">
-            {s.database === "connected"
-              ? "No refresh jobs recorded."
-              : "Job history unavailable while the database is offline."}
-          </p>
-        )}
-      </section>
       <p className="muted-hint">
         Request counters and operation timings reset when the backend restarts. Rows written include
         inserts and updates to import records, payloads, and source status, so they are not counts
-        of unique records. Throughput is averaged over uptime. Refresh jobs and checkpoints survive
-        restarts.
+        of unique records. Throughput is averaged over uptime. Import progress survives restarts.
       </p>
       <p className="system-updated">
         Updated {timestampLabel(s.observedAt, timeZone)} {zoneLabel(timeZone)} time · refreshes

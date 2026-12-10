@@ -1400,8 +1400,15 @@ td,
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.queue-progress {
+  width: 100%;
+  margin-top: 24px;
+}
 .import-progress progress {
   width: 120px;
+}
+.import-progress progress,
+.queue-progress {
   height: 6px;
   appearance: none;
   border: 0;
@@ -1409,14 +1416,17 @@ td,
   background: var(--border);
   overflow: hidden;
 }
-.import-progress progress::-webkit-progress-bar {
+.import-progress progress::-webkit-progress-bar,
+.queue-progress::-webkit-progress-bar {
   background: var(--border);
 }
-.import-progress progress::-webkit-progress-value {
+.import-progress progress::-webkit-progress-value,
+.queue-progress::-webkit-progress-value {
   background: var(--primary);
   border-radius: 3px;
 }
-.import-progress progress::-moz-progress-bar {
+.import-progress progress::-moz-progress-bar,
+.queue-progress::-moz-progress-bar {
   background: var(--primary);
   border-radius: 3px;
 }
@@ -1476,15 +1486,6 @@ td,
 }
 .status-warn {
   color: var(--warn);
-}
-.system-table {
-  margin-bottom: 22px;
-}
-/* Row headers look like the data cells beside them. */
-.system-table tbody th {
-  padding: 16px 10px;
-  border-bottom: 1px solid var(--surface);
-  font-weight: 400;
 }
 .system-updated {
   color: var(--muted);
@@ -1579,10 +1580,6 @@ td,
   margin-bottom: 0;
 }
 .page-main .system-services,
-.page-main .system-table {
-  margin-bottom: 12px;
-}
-
 .running-calendar {
   margin-bottom: 12px;
   padding: 18px 23px;
