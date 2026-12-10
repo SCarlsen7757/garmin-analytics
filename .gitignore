@@ -2,7 +2,7 @@
 .env.*
 !.env.example
 *.log
-data/
+/data/
 **/bin/
 **/obj/
 **/node_modules/

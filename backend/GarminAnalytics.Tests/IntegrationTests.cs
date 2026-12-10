@@ -137,7 +137,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Metrics.Add(new() { Date = new(2026, 10, 25), Metric = "restingHr", Value = 53.21 });
         db.Jobs.Add(new() { RequestedAt = DateTimeOffset.UtcNow.AddMinutes(-2), CompletedAt = DateTimeOffset.UtcNow, Status = "completed" });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var status = await SystemEndpoint.Read(db, new SystemTelemetry(TimeProvider.System), Config, TimeProvider.System, TestContext.Current.CancellationToken);
+        var status = await SystemEndpoints.Read(db, new SystemTelemetry(TimeProvider.System), Config, TimeProvider.System, TestContext.Current.CancellationToken);
         Assert.Equal("connected", status.Database);
         Assert.Equal(1, status.PendingFiles);
         Assert.Equal(4, status.Checkpoints.Count);

@@ -2,38 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GarminAnalytics;
 
-public sealed class SyncCoordinator(AppDb db, TimeProvider time, IConfiguration config)
-{
-    public async Task<SyncState> State(CancellationToken ct)
-    {
-        var state = await db.SyncStates.FindAsync([1], ct);
-        if (state is not null)
-            return state;
-        await db.Database.ExecuteSqlRawAsync("INSERT INTO \"SyncStates\" (\"Id\", \"DiscoveryYear\", \"HistoryComplete\", \"ActivityOffset\", \"ActivitiesComplete\", \"Phase\") VALUES (1, EXTRACT(YEAR FROM NOW())::integer, false, 0, false, 'Waiting for first sync') ON CONFLICT DO NOTHING", ct);
-        return (await db.SyncStates.FindAsync([1], ct))!;
-    }
-    public async Task<bool> Request(bool ifStale, CancellationToken ct)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(78001)", ct);
-        var state = await State(ct);
-        if (ifStale && state.LastSuccess > time.GetUtcNow().AddHours(-1))
-            return false;
-        if (await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct))
-            return false;
-        db.Jobs.Add(new() { RequestedAt = time.GetUtcNow(), NotBefore = time.GetUtcNow() });
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return true;
-    }
-    public async Task<SyncStatus> Status(CancellationToken ct)
-    {
-        var s = await State(ct);
-        return new(!string.IsNullOrWhiteSpace(config["GARMIN_API_KEY"]), s.LastSuccess, s.Phase, s.Error,
-            await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct), s.HistoryComplete, s.HistoryCursor,
-            await db.Capabilities.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct));
-    }
-}
 public sealed class SyncWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider time, ILogger<SyncWorker> logger, SystemTelemetry? telemetry = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -61,7 +29,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IConfiguration confi
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
         await db.Database.OpenConnectionAsync(ct);
-        var acquired = await db.Database.SqlQueryRaw<bool>("SELECT pg_try_advisory_lock(78002) AS \"Value\"").SingleAsync(ct);
+        var acquired = await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({AdvisoryLocks.SyncWorker}) AS \"Value\"").SingleAsync(ct);
         if (!acquired)
             return;
         try
@@ -186,7 +154,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IConfiguration confi
         }
         finally
         {
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock(78002)", CancellationToken.None);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({AdvisoryLocks.SyncWorker})", CancellationToken.None);
         }
     }
 }
