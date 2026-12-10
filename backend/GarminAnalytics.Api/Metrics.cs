@@ -84,7 +84,8 @@ public static class Metrics
                     _ => null
                 };
             }
-            else if (values.Count > 0) value = metric.Aggregation == "sum" ? values.Sum() : values.Average();
+            else if (values.Count > 0)
+                value = metric.Aggregation == "sum" ? values.Sum() : values.Average();
             points.Add(new(start, value.HasValue ? Math.Round(value.Value, 3) : null, metric.Group == "running" ? rs.Count : values.Count));
         }
         return points;

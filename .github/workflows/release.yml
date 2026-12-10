@@ -31,6 +31,7 @@ jobs:
             frontend/package-lock.json
             tools/lint/package-lock.json
       - run: dotnet tool restore
+      - run: dotnet format GarminAnalytics.slnx --verify-no-changes
       - run: dotnet build GarminAnalytics.slnx --configuration Release
       - run: dotnet test backend/GarminAnalytics.Tests --configuration Release --no-build
       - run: npm --prefix frontend ci

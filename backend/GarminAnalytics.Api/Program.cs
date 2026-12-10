@@ -10,7 +10,9 @@ builder.Services.AddSingleton<SystemTelemetry>();
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(builder.Configuration["DATABASE_URL"] ?? "Host=localhost;Database=garmin;Username=garmin;Password=local-development-change-me"));
 builder.Services.AddHttpClient("Garmin", c => { c.BaseAddress = new Uri("https://personal.connectapi.garmin.com"); c.Timeout = TimeSpan.FromSeconds(90); }).RemoveAllLoggers();
 builder.Services.AddSingleton<IGarminClient>(sp => new GarminClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("Garmin"), sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<SystemTelemetry>()));
-builder.Services.AddScoped<Importer>(); builder.Services.AddScoped<Analytics>(); builder.Services.AddScoped<SyncCoordinator>();
+builder.Services.AddScoped<Importer>();
+builder.Services.AddScoped<Analytics>();
+builder.Services.AddScoped<SyncCoordinator>();
 if (!builder.Configuration.GetValue<bool>("DisableWorker")) builder.Services.AddHostedService<SyncWorker>();
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
@@ -20,8 +22,14 @@ _ = Analytics.Zone; // Fail at startup on an unknown TZ rather than on the first
 app.Use(async (context, next) =>
 {
     context.Response.Headers.CacheControl = "no-store";
-    try { await next(); }
-    catch (ArgumentException e) { await Results.Problem(e.Message, statusCode: 400).ExecuteAsync(context); }
+    try
+    {
+        await next();
+    }
+    catch (ArgumentException e)
+    {
+        await Results.Problem(e.Message, statusCode: 400).ExecuteAsync(context);
+    }
 });
 app.MapOpenApi();
 app.MapGet("/health", async (AppDb db, CancellationToken ct) => await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "healthy" }) : Results.StatusCode(503));
@@ -32,14 +40,16 @@ app.MapGet("/api/overview", async (Analytics a, CancellationToken ct) => await a
 app.MapGet("/api/series", async (string metrics, DateOnly from, DateOnly to, Analytics a, CancellationToken ct, string bucket = "week", string comparison = "none") => await a.Series(metrics, from, to, bucket, comparison, ct)).WithName("GetSeries");
 app.MapGet("/api/activities", async (AppDb db, CancellationToken ct, DateOnly? from = null, DateOnly? to = null, int offset = 0, int limit = 25) =>
 {
-    if (offset < 0 || limit is < 1 or > 100 || from > to) throw new ArgumentException("Invalid pagination or date range.");
+    if (offset < 0 || limit is < 1 or > 100 || from > to)
+        throw new ArgumentException("Invalid pagination or date range.");
     var q = db.Runs.AsNoTracking().Where(x => (from == null || x.Date >= from) && (to == null || x.Date <= to));
     return new ActivityPage((await q.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Skip(offset).Take(limit).ToListAsync(ct)).Select(Metrics.Dto).ToList(), await q.CountAsync(ct), offset, limit);
 }).WithName("GetActivities");
 app.MapGet("/api/activities/{id:long}", async Task<Results<Ok<RunDetail>, NotFound>> (long id, AppDb db, CancellationToken ct) =>
 {
     var run = await db.Runs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-    if (run is null) return TypedResults.NotFound();
+    if (run is null)
+        return TypedResults.NotFound();
     var laps = await db.Laps.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index).ToListAsync(ct);
     var samples = await db.Samples.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index).ToListAsync(ct);
     // Keep all samples in storage, limit browser rendering to ~2,000 points.

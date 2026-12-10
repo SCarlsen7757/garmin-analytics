@@ -85,6 +85,7 @@ For local development, install the .NET 11 SDK, Node.js 26, and Docker Desktop. 
 
 ```powershell
 dotnet tool restore
+dotnet format GarminAnalytics.slnx --verify-no-changes
 dotnet build GarminAnalytics.slnx
 dotnet test backend/GarminAnalytics.Tests
 npm --prefix frontend ci
