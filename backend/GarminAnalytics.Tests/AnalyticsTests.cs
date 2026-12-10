@@ -18,7 +18,7 @@ public class AnalyticsTests
     public void PaceUsesTotalTimeAndDistance()
     {
         var d = new DateOnly(2026, 10, 19);
-        var runs = new[] { new Run { Date = d, DistanceKm = 1, DurationSeconds = 300 }, new Run { Date = d, DistanceKm = 9, DurationSeconds = 3600 } };
+        var runs = new[] { new Activity { Date = d, DistanceKm = 1, DurationSeconds = 300 }, new Activity { Date = d, DistanceKm = 9, DurationSeconds = 3600 } };
         var point = Metrics.Aggregate(Metrics.Get("pace"), d, d, Bucket.Day, [], runs).Single();
         Assert.Equal(6.5, point.Value);
         Assert.Null(Metrics.Pace(0, 100));
@@ -37,7 +37,7 @@ public class AnalyticsTests
     public void RunCaloriesSumPerDayAndStayMissingWithoutReadings()
     {
         var d = new DateOnly(2026, 10, 19);
-        var runs = new[] { new Run { Date = d, Calories = 300 }, new Run { Date = d, Calories = 150 }, new Run { Date = d.AddDays(1) } };
+        var runs = new[] { new Activity { Date = d, Calories = 300 }, new Activity { Date = d, Calories = 150 }, new Activity { Date = d.AddDays(1) } };
         var days = Metrics.Aggregate(Metrics.Get("runCalories"), d, d.AddDays(2), Bucket.Day, [], runs);
         Assert.Equal(450, days[0].Value);
         Assert.Null(days[1].Value);
@@ -47,7 +47,7 @@ public class AnalyticsTests
     public void MonthlyTotalsAndLongestRunHaveDifferentAggregations()
     {
         var d = new DateOnly(2026, 10, 19);
-        var runs = new[] { new Run { Date = d, DistanceKm = 5 }, new Run { Date = d.AddDays(2), DistanceKm = 15 } };
+        var runs = new[] { new Activity { Date = d, DistanceKm = 5 }, new Activity { Date = d.AddDays(2), DistanceKm = 15 } };
         Assert.Equal(20, Metrics.Aggregate(Metrics.Get("distance"), d, d.AddDays(6), Bucket.Month, [], runs).Single().Value);
         Assert.Equal(15, Metrics.Aggregate(Metrics.Get("longest"), d, d.AddDays(6), Bucket.Month, [], runs).Single().Value);
     }

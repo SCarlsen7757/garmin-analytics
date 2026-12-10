@@ -108,7 +108,7 @@ async function loadRuns(selection: { from: string; to: string }, signal: AbortSi
     const page = await unwrap(
       api.GET("/api/activities", {
         signal,
-        params: { query: { ...selection, offset, limit: 100 } },
+        params: { query: { ...selection, sport: "running", offset, limit: 100 } },
       }),
     );
     page.items.forEach((item) => items.set(item.id, item));

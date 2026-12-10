@@ -67,7 +67,7 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         await fixture.Clear();
         await using (var db = fixture.Db())
         {
-            db.Runs.Add(new() { Id = 7, Name = "Run", Date = new(2026, 10, 2), StartedAt = new(2026, 10, 2, 7, 0, 0, TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1500, DetailStatus = DetailStatus.UnsupportedFormat });
+            db.Activities.Add(new() { Id = 7, Name = "Run", Date = new(2026, 10, 2), StartedAt = new(2026, 10, 2, 7, 0, 0, TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1500, DetailStatus = DetailStatus.UnsupportedFormat });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         await using var factory = Factory();
@@ -87,7 +87,7 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         await using (var db = fixture.Db())
         {
             var start = new DateTimeOffset(2026, 10, 2, 7, 0, 0, TimeSpan.Zero);
-            db.Runs.Add(new()
+            db.Activities.Add(new()
             {
                 Id = 8,
                 Name = "Run",
@@ -110,11 +110,28 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     }
 
     [Fact]
+    public async Task ActivitiesCanBeFilteredBySport()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            db.Activities.Add(new() { Id = 1, Name = "Run", Date = new(2026, 10, 2), StartedAt = new(2026, 10, 2, 7, 0, 0, TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1500 });
+            db.Activities.Add(new() { Id = 2, Sport = "cycling", Name = "Ride", Date = new(2026, 10, 3), StartedAt = new(2026, 10, 3, 7, 0, 0, TimeSpan.Zero), DistanceKm = 30, DurationSeconds = 3600 });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using var factory = Factory();
+        var client = factory.CreateClient();
+        Assert.Equal(2, (await client.GetFromJsonAsync<ActivityPage>("/api/activities", Json, TestContext.Current.CancellationToken))!.Total);
+        var running = await client.GetFromJsonAsync<ActivityPage>("/api/activities?sport=running", Json, TestContext.Current.CancellationToken);
+        Assert.Equal(1, Assert.Single(running!.Items).Id);
+    }
+
+    [Fact]
     public async Task ContractExposesNoEntities()
     {
         await using var factory = Factory();
         var contract = await factory.CreateClient().GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
-        foreach (var entity in new[] { "Run", "RunLap", "RunSample", "Capability", "SyncJob", "SyncState", "DailyMetric", "RawPayload" })
+        foreach (var entity in new[] { "Activity", "ActivityLap", "ActivitySample", "Capability", "SyncJob", "SyncState", "DailyMetric", "RawPayload" })
             Assert.DoesNotContain($"\"#/components/schemas/{entity}\"", contract);
     }
 

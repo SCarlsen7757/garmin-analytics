@@ -1214,7 +1214,7 @@ function useRuns(selection: Selection, offset: number, limit: number) {
       unwrap(
         api.GET("/api/activities", {
           signal,
-          params: { query: { from: selection.from, to: selection.to, offset, limit } },
+          params: { query: { from: selection.from, to: selection.to, sport: "running", offset, limit } },
         }),
       ),
   });

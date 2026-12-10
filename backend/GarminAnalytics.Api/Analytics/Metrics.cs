@@ -69,7 +69,7 @@ public static class Metrics
         _ => throw new RequestValidationException("Bucket must be day, week, or month.")
     };
     public static double? Pace(double km, double seconds) => km > 0 ? seconds / 60 / km : null;
-    public static ActivitySummary Summary(Run r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
+    public static ActivitySummary Summary(Activity r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
     public static (DateOnly From, DateOnly To)? ComparisonRange(DateOnly from, DateOnly to, Comparison comparison) => comparison switch
     {
         Comparison.None => null,
@@ -77,7 +77,7 @@ public static class Metrics
         Comparison.Year => (from.AddYears(-1), to.AddYears(-1)),
         _ => throw new RequestValidationException("Comparison must be none, previous, or year.")
     };
-    public static List<Point> Aggregate(MetricDefinition metric, DateOnly from, DateOnly to, Bucket bucket, IEnumerable<DailyMetric> readings, IEnumerable<Run> runs)
+    public static List<Point> Aggregate(MetricDefinition metric, DateOnly from, DateOnly to, Bucket bucket, IEnumerable<DailyMetric> readings, IEnumerable<Activity> runs)
     {
         // Group once by bucket start, then walk the buckets so empty ones stay null gaps.
         var days = readings.Where(x => x.Metric == metric.Id && x.Date >= from && x.Date <= to)

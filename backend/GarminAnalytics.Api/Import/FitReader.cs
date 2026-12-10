@@ -6,10 +6,10 @@ public static class FitReader
 {
     // Bump when lap or sample fields are added so stored runs are re-read (see Importer.RefreshDetails).
     public const int Version = 3;
-    public static (List<RunLap> Laps, List<RunSample> Samples) Read(Stream stream, long id)
+    public static (List<ActivityLap> Laps, List<ActivitySample> Samples) Read(Stream stream, long id)
     {
-        var laps = new List<RunLap>();
-        var samples = new List<RunSample>();
+        var laps = new List<ActivityLap>();
+        var samples = new List<ActivitySample>();
         var decoder = new Decode();
         var broadcaster = new MesgBroadcaster();
         decoder.MesgEvent += broadcaster.OnMesg;
@@ -18,7 +18,7 @@ public static class FitReader
             var lap = (LapMesg)args.mesg;
             laps.Add(new()
             {
-                RunId = id,
+                ActivityId = id,
                 Index = laps.Count + 1,
                 DistanceKm = lap.GetTotalDistance() / 1000d,
                 DurationSeconds = lap.GetTotalTimerTime(),
@@ -38,7 +38,7 @@ public static class FitReader
             var speed = record.GetEnhancedSpeed() ?? record.GetSpeed();
             samples.Add(new()
             {
-                RunId = id,
+                ActivityId = id,
                 Index = samples.Count,
                 Timestamp = new DateTimeOffset(System.DateTime.SpecifyKind(timestamp.GetDateTime(), DateTimeKind.Utc)),
                 DistanceKm = record.GetDistance() / 1000d,

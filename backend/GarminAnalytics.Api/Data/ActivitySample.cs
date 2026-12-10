@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GarminAnalytics;
 
-public sealed class RunSample
+public sealed class ActivitySample
 {
-    public long RunId { get; set; }
+    public long ActivityId { get; set; }
     public int Index { get; set; }
     public DateTimeOffset Timestamp { get; set; }
     public double? DistanceKm { get; set; }
@@ -15,10 +15,10 @@ public sealed class RunSample
     public double? Cadence { get; set; }
 }
 
-internal sealed class RunSampleConfiguration : IEntityTypeConfiguration<RunSample>
+internal sealed class ActivitySampleConfiguration : IEntityTypeConfiguration<ActivitySample>
 {
-    public void Configure(EntityTypeBuilder<RunSample> b)
+    public void Configure(EntityTypeBuilder<ActivitySample> b)
     {
-        b.HasKey(x => new { x.RunId, x.Index });
+        b.HasKey(x => new { x.ActivityId, x.Index });
     }
 }

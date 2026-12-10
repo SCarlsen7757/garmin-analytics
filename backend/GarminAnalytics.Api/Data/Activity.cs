@@ -12,9 +12,13 @@ public enum DetailStatus
     UnsupportedFormat,
 }
 
-public sealed class Run
+public sealed class Activity
 {
     public long Id { get; set; }
+    // The Garmin parent type the activity was imported under, such as running.
+    public string Sport { get; set; } = ActivitySports.Running;
+    // Garmin's own type, such as trail_running or treadmill_running; null when the source omitted it.
+    public string? TypeKey { get; set; }
     public string Name { get; set; } = "";
     public DateOnly Date { get; set; }
     public DateTimeOffset StartedAt { get; set; }
@@ -27,18 +31,19 @@ public sealed class Run
     public DetailStatus DetailStatus { get; set; } = DetailStatus.Pending;
     // FitReader.Version that produced the stored laps and samples, so older ones are re-read from the saved FIT file.
     public int DetailVersion { get; set; }
-    public List<RunLap> Laps { get; set; } = [];
-    public List<RunSample> Samples { get; set; } = [];
+    public List<ActivityLap> Laps { get; set; } = [];
+    public List<ActivitySample> Samples { get; set; } = [];
 }
 
-internal sealed class RunConfiguration : IEntityTypeConfiguration<Run>
+internal sealed class ActivityConfiguration : IEntityTypeConfiguration<Activity>
 {
-    public void Configure(EntityTypeBuilder<Run> b)
+    public void Configure(EntityTypeBuilder<Activity> b)
     {
-        b.ToTable(t => t.HasCheckConstraint("CK_Runs_DetailStatus", KebabCaseEnum<DetailStatus>.Check(nameof(Run.DetailStatus))));
+        b.ToTable(t => t.HasCheckConstraint("CK_Activities_DetailStatus", KebabCaseEnum<DetailStatus>.Check(nameof(Activity.DetailStatus))));
         b.Property(x => x.DetailStatus).HasConversion<KebabCaseEnumConverter<DetailStatus>>();
         b.HasIndex(x => x.Date);
-        b.HasMany(x => x.Laps).WithOne().HasForeignKey(x => x.RunId);
-        b.HasMany(x => x.Samples).WithOne().HasForeignKey(x => x.RunId);
+        b.HasIndex(x => new { x.Sport, x.Date });
+        b.HasMany(x => x.Laps).WithOne().HasForeignKey(x => x.ActivityId);
+        b.HasMany(x => x.Samples).WithOne().HasForeignKey(x => x.ActivityId);
     }
 }

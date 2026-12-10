@@ -51,7 +51,7 @@ public static class SystemEndpoints
         };
         return new("online", "connected", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, state?.Phase ?? "Waiting for first sync", state?.Error, state?.LastSuccess,
             await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Queued, ct), await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Running, ct),
-            await db.Runs.CountAsync(x => x.DetailStatus == DetailStatus.Pending, ct), await db.Runs.CountAsync(x => x.DetailStatus == DetailStatus.Available, ct), await db.Runs.CountAsync(x => x.DetailStatus != DetailStatus.Pending && x.DetailStatus != DetailStatus.Available, ct), checkpoints,
+            await db.Activities.CountAsync(x => x.DetailStatus == DetailStatus.Pending, ct), await db.Activities.CountAsync(x => x.DetailStatus == DetailStatus.Available, ct), await db.Activities.CountAsync(x => x.DetailStatus != DetailStatus.Pending && x.DetailStatus != DetailStatus.Available, ct), checkpoints,
             jobs.Select(x => new SystemJob(x.Id, x.RequestedAt, x.CompletedAt, x.Status, x.Attempts, x.NotBefore, x.CompletedAt is { } end ? (end - x.RequestedAt).TotalSeconds : null)).ToList());
     }
 }
