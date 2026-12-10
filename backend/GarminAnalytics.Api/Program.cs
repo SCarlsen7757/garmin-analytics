@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using GarminAnalytics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
@@ -10,14 +11,31 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<AppOptions>()
+    .Configure<IConfiguration>((o, c) =>
+    {
+        o.TimeZone = c["TZ"];
+        o.DisableWorker = c.GetValue<bool>("DisableWorker");
+    })
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<AppOptions>, AppOptionsValidator>();
+builder.Services.AddOptions<GarminOptions>()
+    .Bind(builder.Configuration.GetSection(GarminOptions.Section))
+    .Configure<IConfiguration>((o, c) => o.ApiKey = c[GarminOptions.ApiKeyVariable] ?? o.ApiKey);
+builder.Services.AddSingleton<LocalCalendar>();
 builder.Services.AddSingleton<SystemTelemetry>();
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(builder.Configuration["DATABASE_URL"] ?? "Host=localhost;Database=garmin;Username=garmin;Password=local-development-change-me"));
-builder.Services.AddHttpClient("Garmin", c =>
+builder.Services.AddHttpClient("Garmin", (sp, c) =>
 {
-    c.BaseAddress = new Uri("https://personal.connectapi.garmin.com");
-    c.Timeout = TimeSpan.FromSeconds(90);
-}).RemoveAllLoggers();
-builder.Services.AddSingleton<IGarminClient>(sp => new GarminClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("Garmin"), sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<SystemTelemetry>()));
+    var garmin = sp.GetRequiredService<IOptions<GarminOptions>>().Value;
+    c.BaseAddress = garmin.BaseUrl;
+    c.Timeout = garmin.Timeout;
+})
+    // The singleton client keeps its handler, so recycle connections to follow DNS changes.
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) })
+    .RemoveAllLoggers();
+// Singleton: the client holds the bearer token and spaces requests across the whole process.
+builder.Services.AddSingleton<IGarminClient>(sp => ActivatorUtilities.CreateInstance<GarminClient>(sp, sp.GetRequiredService<IHttpClientFactory>().CreateClient("Garmin")));
 builder.Services.AddScoped<Importer>();
 builder.Services.AddScoped<Analytics>();
 builder.Services.AddScoped<SyncCoordinator>();
@@ -28,7 +46,7 @@ builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogL
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<SystemTelemetry>();
-_ = Analytics.Zone; // Fail at startup on an unknown TZ rather than on the first request.
+_ = app.Services.GetRequiredService<LocalCalendar>(); // Fail at startup on an unknown TZ, before migrations.
 app.Use(async (context, next) =>
 {
     context.Response.Headers.CacheControl = "no-store";

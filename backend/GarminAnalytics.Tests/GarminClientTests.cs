@@ -1,6 +1,6 @@
 using System.Net;
 using GarminAnalytics;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace GarminAnalytics.Tests;
@@ -14,8 +14,8 @@ public class GarminClientTests
         var clock = new Clock();
         var tokens = 0;
         var http = new HttpClient(new Handler(req => { if (req.Method == HttpMethod.Post) { tokens++; return new(HttpStatusCode.OK) { Content = new StringContent("token") }; } return new(HttpStatusCode.OK) { Content = new StringContent("[]") }; })) { BaseAddress = new("https://personal.connectapi.garmin.com") };
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["GARMIN_API_KEY"] = "fixture", ["Garmin:RequestIntervalMs"] = "0" }).Build();
-        var client = new GarminClient(http, config, clock);
+        var options = Options.Create(new GarminOptions { ApiKey = "fixture", RequestIntervalMs = 0 });
+        var client = new GarminClient(http, options, clock);
         await client.Json("/test", TestContext.Current.CancellationToken);
         clock.Now = clock.Now.AddDays(1);
         await client.Json("/test", TestContext.Current.CancellationToken);
@@ -26,7 +26,7 @@ public class GarminClientTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(respond(request));
     }
     private static GarminClient Client(Func<HttpRequestMessage, HttpResponseMessage> respond) => new(new HttpClient(new Handler(respond)) { BaseAddress = new("https://personal.connectapi.garmin.com") },
-        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["GARMIN_API_KEY"] = "fixture-only", ["Garmin:RequestIntervalMs"] = "0" }).Build(), TimeProvider.System);
+        Options.Create(new GarminOptions { ApiKey = "fixture-only", RequestIntervalMs = 0 }), TimeProvider.System);
     [Fact]
     public async Task PlainTextTokenIsCachedAndRenewedOn401()
     {

@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
-public sealed class SyncWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider time, ILogger<SyncWorker> logger, SystemTelemetry? telemetry = null) : BackgroundService
+public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptions> garmin, LocalCalendar calendar, TimeProvider time, ILogger<SyncWorker> logger, SystemTelemetry? telemetry = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -37,10 +38,10 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IConfiguration confi
             var coordinator = scope.ServiceProvider.GetRequiredService<SyncCoordinator>();
             var importer = scope.ServiceProvider.GetRequiredService<Importer>();
             // Re-reading saved FIT files needs no Garmin access, so it also runs without an API key.
-            if (await importer.RefreshDetails(ct) || string.IsNullOrWhiteSpace(config["GARMIN_API_KEY"]))
+            if (await importer.RefreshDetails(ct) || !garmin.Value.Configured)
                 return;
             var state = await coordinator.State(ct);
-            var today = scope.ServiceProvider.GetRequiredService<Analytics>().Today;
+            var today = calendar.Today;
             await coordinator.Request(true, ct);
             var job = await db.Jobs.Where(x => x.CompletedAt == null).OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (job is not null && job.NotBefore > time.GetUtcNow())

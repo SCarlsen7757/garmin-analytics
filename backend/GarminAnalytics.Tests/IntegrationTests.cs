@@ -1,9 +1,9 @@
 using System.Text.Json;
 using GarminAnalytics;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -41,7 +41,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         foreach (var offset in new[] { -7, -6, -2, 0, 1 })
             db.Runs.Add(new() { Id = 100 + offset, Date = today.AddDays(offset), StartedAt = new DateTimeOffset(today.AddDays(offset).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1800, ElevationM = 20 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var result = await new Analytics(db, new OverviewClock()).Overview(TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, Calendar(new OverviewClock())).Overview(TestContext.Current.CancellationToken);
         Assert.Equal(today.AddDays(-6), result.Last7DaysStart);
         Assert.Equal(3, result.Last7DaysRuns);
         Assert.Equal(15, result.Last7DaysDistanceKm);
@@ -49,7 +49,20 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         Assert.Equal(60, result.Last7DaysElevationM);
     }
 
-    private static IConfiguration Config => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["GARMIN_API_KEY"] = "fixture" }).Build();
+    private static readonly IOptions<GarminOptions> Garmin = Options.Create(new GarminOptions { ApiKey = "fixture" });
+    private static LocalCalendar Calendar(TimeProvider? time = null, string zone = LocalCalendar.DefaultZone) => new(LocalCalendar.Resolve(zone), time ?? TimeProvider.System);
+    private static Importer NewImporter(AppDb db, IGarminClient client, string zone = LocalCalendar.DefaultZone) => new(db, client, TimeProvider.System, Calendar(zone: zone));
+    private ServiceProvider Services(IGarminClient client, SystemTelemetry? telemetry = null)
+    {
+        var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System).AddSingleton(Garmin).AddSingleton(Calendar())
+            .AddSingleton(client).AddDbContext<AppDb>(o => o.UseNpgsql(fixture.Container.GetConnectionString()))
+            .AddScoped<Analytics>().AddScoped<Importer>().AddScoped<SyncCoordinator>();
+        if (telemetry is not null)
+            services.AddSingleton(telemetry);
+        return services.BuildServiceProvider();
+    }
+    private static SyncWorker Worker(ServiceProvider services, SystemTelemetry? telemetry = null) =>
+        new(services.GetRequiredService<IServiceScopeFactory>(), Garmin, Calendar(), TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>(), telemetry);
     private sealed class FakeClient : IGarminClient
     {
         public bool FailHrv;
@@ -90,9 +103,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         var telemetry = new SystemTelemetry(TimeProvider.System);
-        await using var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System).AddSingleton(Config).AddSingleton(telemetry).AddSingleton<IGarminClient>(new FakeClient())
-            .AddDbContext<AppDb>(o => o.UseNpgsql(fixture.Container.GetConnectionString())).AddScoped<Analytics>().AddScoped<Importer>().AddScoped<SyncCoordinator>().BuildServiceProvider();
-        using var worker = new SyncWorker(services.GetRequiredService<IServiceScopeFactory>(), Config, TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>(), telemetry);
+        await using var services = Services(new FakeClient(), telemetry);
+        using var worker = Worker(services, telemetry);
         await worker.Tick(TestContext.Current.CancellationToken);
         await using var check = fixture.Db();
         Assert.Equal("unavailable", (await check.Runs.SingleAsync(TestContext.Current.CancellationToken)).DetailStatus);
@@ -115,7 +127,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         }
         await using (var db = fixture.Db())
         {
-            var importer = new Importer(db, new FakeClient(), TimeProvider.System);
+            var importer = NewImporter(db, new FakeClient());
             Assert.True(await importer.RefreshDetails(TestContext.Current.CancellationToken));
             Assert.False(await importer.RefreshDetails(TestContext.Current.CancellationToken));
         }
@@ -137,7 +149,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Metrics.Add(new() { Date = new(2026, 10, 25), Metric = "restingHr", Value = 53.21 });
         db.Jobs.Add(new() { RequestedAt = DateTimeOffset.UtcNow.AddMinutes(-2), CompletedAt = DateTimeOffset.UtcNow, Status = "completed" });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var status = await SystemEndpoints.Read(db, new SystemTelemetry(TimeProvider.System), Config, TimeProvider.System, TestContext.Current.CancellationToken);
+        var status = await SystemEndpoints.Read(db, new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
         Assert.Equal("connected", status.Database);
         Assert.Equal(1, status.PendingFiles);
         Assert.Equal(4, status.Checkpoints.Count);
@@ -157,7 +169,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     {
         await fixture.Clear();
         await using var db = fixture.Db();
-        var importer = new Importer(db, new FakeClient(), TimeProvider.System);
+        var importer = NewImporter(db, new FakeClient());
         var d = new DateOnly(2026, 10, 25);
         for (var i = 0; i < 2; i++)
         {
@@ -172,6 +184,31 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         Assert.Equal(80.2, (await db.Metrics.SingleAsync(x => x.Metric == "weight", TestContext.Current.CancellationToken)).Value);
         Assert.Equal(11.5, (await db.Metrics.SingleAsync(x => x.Metric == "bedtime", TestContext.Current.CancellationToken)).Value);
     }
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+    [Fact]
+    public async Task TodayFollowsTheConfiguredZone()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        // 02:00 UTC is still the previous evening in New York.
+        var clock = new FixedClock(new(2026, 10, 27, 2, 0, 0, TimeSpan.Zero));
+        Assert.Equal(new DateOnly(2026, 10, 27), (await new Analytics(db, Calendar(clock)).Overview(TestContext.Current.CancellationToken)).Today);
+        Assert.Equal(new DateOnly(2026, 10, 26), (await new Analytics(db, Calendar(clock, "America/New_York")).Overview(TestContext.Current.CancellationToken)).Today);
+    }
+    [Fact]
+    public async Task SleepTimesFollowTheConfiguredZone()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var d = new DateOnly(2026, 10, 25);
+        // The fixture night runs 21:30–05:30 UTC: 17:30–01:30 in New York (UTC-4 in October).
+        await NewImporter(db, new FakeClient(), "America/New_York").Wellness(d, d, TestContext.Current.CancellationToken);
+        Assert.Equal(5.5, (await db.Metrics.SingleAsync(x => x.Metric == "bedtime", TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(1.5, (await db.Metrics.SingleAsync(x => x.Metric == "wakeTime", TestContext.Current.CancellationToken)).Value);
+    }
     [Fact]
     public async Task PartialFailureCanResumeWithoutDuplicates()
     {
@@ -180,14 +217,14 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         var d = new DateOnly(2026, 10, 25);
         await using (var db = fixture.Db())
         {
-            var importer = new Importer(db, client, TimeProvider.System);
+            var importer = NewImporter(db, client);
             await Assert.ThrowsAsync<GarminException>(() => importer.Wellness(d, d, TestContext.Current.CancellationToken));
             Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
         }
         client.FailHrv = false;
         await using (var db = fixture.Db())
         {
-            await new Importer(db, client, TimeProvider.System).Wellness(d, d, TestContext.Current.CancellationToken);
+            await NewImporter(db, client).Wellness(d, d, TestContext.Current.CancellationToken);
             Assert.Equal(1, await db.Metrics.CountAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
             Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "hrv", TestContext.Current.CancellationToken));
         }
@@ -197,7 +234,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     {
         await fixture.Clear();
         await using var db = fixture.Db();
-        await new Importer(db, new FakeClient { DenyWeight = true }, TimeProvider.System).Wellness(new(2026, 10, 25), new(2026, 10, 25), TestContext.Current.CancellationToken);
+        await NewImporter(db, new FakeClient { DenyWeight = true }).Wellness(new(2026, 10, 25), new(2026, 10, 25), TestContext.Current.CancellationToken);
         Assert.Equal("unavailable", (await db.Capabilities.FindAsync(["weight"], TestContext.Current.CancellationToken))!.Status);
         Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
     }
@@ -205,7 +242,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     public async Task ConcurrentRequestsCoalesceAndFreshPageLoadsDoNotSync()
     {
         await fixture.Clear();
-        var requested = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => { await using var db = fixture.Db(); return await new SyncCoordinator(db, TimeProvider.System, Config).Request(false, TestContext.Current.CancellationToken); }));
+        var requested = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => { await using var db = fixture.Db(); return await new SyncCoordinator(db, TimeProvider.System, Garmin).Request(false, TestContext.Current.CancellationToken); }));
         Assert.Single(requested, x => x);
         await using var check = fixture.Db();
         var job = await check.Jobs.SingleAsync(TestContext.Current.CancellationToken);
@@ -213,7 +250,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         job.CompletedAt = DateTimeOffset.UtcNow;
         (await check.SyncStates.SingleAsync(TestContext.Current.CancellationToken)).LastSuccess = DateTimeOffset.UtcNow;
         await check.SaveChangesAsync(TestContext.Current.CancellationToken);
-        Assert.False(await new SyncCoordinator(check, TimeProvider.System, Config).Request(true, TestContext.Current.CancellationToken));
+        Assert.False(await new SyncCoordinator(check, TimeProvider.System, Garmin).Request(true, TestContext.Current.CancellationToken));
     }
     [Fact]
     public async Task InterruptedJobIsRecoveredAndBackfillCheckpointPersists()
@@ -225,9 +262,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             db.Jobs.Add(new() { Status = "running", RequestedAt = DateTimeOffset.UtcNow, NotBefore = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
-        var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System).AddSingleton(Config).AddSingleton<IGarminClient>(new FakeClient())
-            .AddDbContext<AppDb>(o => o.UseNpgsql(fixture.Container.GetConnectionString())).AddScoped<Analytics>().AddScoped<Importer>().AddScoped<SyncCoordinator>().BuildServiceProvider();
-        using var worker = new SyncWorker(services.GetRequiredService<IServiceScopeFactory>(), Config, TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>());
+        var services = Services(new FakeClient());
+        using var worker = Worker(services);
         await worker.Tick(TestContext.Current.CancellationToken);
         await worker.Tick(TestContext.Current.CancellationToken);
         await using var check = fixture.Db();

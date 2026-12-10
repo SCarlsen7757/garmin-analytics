@@ -6,7 +6,7 @@ public static class AnalyticsEndpoints
     {
         var api = app.MapGroup("/api").WithTags("Analytics");
         api.MapGet("/metrics", () => Metrics.All).WithName("GetMetrics");
-        api.MapGet("/config", () => new AppConfig(Analytics.ZoneId)).WithName("GetConfig");
+        api.MapGet("/config", (LocalCalendar calendar) => new AppConfig(calendar.IanaId)).WithName("GetConfig");
         api.MapGet("/overview", async (Analytics a, CancellationToken ct) => await a.Overview(ct)).WithName("GetOverview");
         api.MapGet("/series", async (string metrics, DateOnly from, DateOnly to, Analytics a, CancellationToken ct, string bucket = "week", string comparison = "none") =>
             await a.Series(metrics, from, to, bucket, comparison, ct)).WithName("GetSeries");

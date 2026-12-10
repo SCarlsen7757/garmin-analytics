@@ -62,14 +62,25 @@ public class AnalyticsTests
     [InlineData("2026-03-29T01:30:00Z", 3)]
     [InlineData("2026-10-25T00:30:00Z", 2)]
     [InlineData("2026-10-25T01:30:00Z", 2)]
-    public void CopenhagenHandlesDst(string utc, int hour) => Assert.Equal(hour, TimeZoneInfo.ConvertTime(DateTimeOffset.Parse(utc), Analytics.ResolveZone("Europe/Copenhagen")).Hour);
+    public void CopenhagenHandlesDst(string utc, int hour) => Assert.Equal(hour, TimeZoneInfo.ConvertTime(DateTimeOffset.Parse(utc), LocalCalendar.Resolve("Europe/Copenhagen")).Hour);
     [Theory]
     [InlineData(null, "Europe/Copenhagen")]
     [InlineData("", "Europe/Copenhagen")]
     [InlineData("America/New_York", "America/New_York")]
     [InlineData(":Asia/Tokyo", "Asia/Tokyo")]
     [InlineData("UTC", "UTC")]
-    public void ZoneFollowsTz(string? tz, string expected) => Assert.Equal(expected, Analytics.IanaId(Analytics.ResolveZone(tz)));
+    public void ZoneFollowsTz(string? tz, string expected) => Assert.Equal(expected, new LocalCalendar(LocalCalendar.Resolve(tz), TimeProvider.System).IanaId);
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("America/New_York", true)]
+    [InlineData("Not/AZone", false)]
+    public void StartupValidationNamesAnUnknownTz(string? tz, bool valid)
+    {
+        var result = new AppOptionsValidator().Validate(null, new AppOptions { TimeZone = tz });
+        Assert.Equal(valid, result.Succeeded);
+        if (!valid)
+            Assert.Contains("Not/AZone", result.FailureMessage);
+    }
     [Fact]
-    public void UnknownTzIsRejected() => Assert.Contains("Not/AZone", Assert.Throws<InvalidOperationException>(() => Analytics.ResolveZone("Not/AZone")).Message);
+    public void UnknownTzIsRejected() => Assert.Contains("Not/AZone", Assert.Throws<InvalidOperationException>(() => LocalCalendar.Resolve("Not/AZone")).Message);
 }

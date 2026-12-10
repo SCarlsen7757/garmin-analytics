@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
-public sealed class SyncCoordinator(AppDb db, TimeProvider time, IConfiguration config)
+public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<GarminOptions> garmin)
 {
     public async Task<SyncState> State(CancellationToken ct)
     {
@@ -29,7 +30,7 @@ public sealed class SyncCoordinator(AppDb db, TimeProvider time, IConfiguration 
     public async Task<SyncStatus> Status(CancellationToken ct)
     {
         var s = await State(ct);
-        return new(!string.IsNullOrWhiteSpace(config["GARMIN_API_KEY"]), s.LastSuccess, s.Phase, s.Error,
+        return new(garmin.Value.Configured, s.LastSuccess, s.Phase, s.Error,
             await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct), s.HistoryComplete, s.HistoryCursor,
             await db.Capabilities.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct));
     }
