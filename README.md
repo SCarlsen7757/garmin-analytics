@@ -85,6 +85,7 @@ Each kind of data (running activities, all-day health, sleep, HRV, weight, and a
 - The weekly streak counts consecutive weeks with at least one run, across the whole imported history. The current week only extends the streak; it does not break it until the week is over.
 - Daily insights use only days with the readings they compare: a pair needs both readings, sleep composition needs every stage, and the calorie split needs total, resting and sleep readings. Sleep is estimated as the resting burn for the hours slept, and activities are recorded runs.
 - A 7-day average is the mean of the readings in the last seven days and needs at least three of them, so a lone reading after a gap is not shown as a trend. Distributions bin both periods with the same edges.
+- A 7-day total, drawn behind the Overview card for running in the last 7 days, adds the runs in the seven days up to each day, so its last point equals the card's number. Both rolling series count the days before the selected range. A seven-day window without runs is a gap, not zero.
 - Garmin returns weight in grams despite the units in its schema. The backend treats weight values above 1,000 as grams and converts them to kilograms.
 
 ## Development

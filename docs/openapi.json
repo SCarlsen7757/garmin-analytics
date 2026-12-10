@@ -169,6 +169,17 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "rollingKind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "mean",
+                "sum"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {

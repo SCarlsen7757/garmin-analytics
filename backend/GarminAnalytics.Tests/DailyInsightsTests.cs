@@ -33,6 +33,8 @@ public class DailyInsightsTests
     {
         var rolling = Metrics.RollingMean(Days("2026-03-01", 50, null, 60, 70, null), 7);
         Assert.Equal([null, null, null, 60, 60], rolling.Select(p => p.Value));
+        // A trailing total adds the readings in its window and leaves a window without any as a gap, not zero.
+        Assert.Equal([5, 8, 10, 7, null], Metrics.RollingSum(Days("2026-03-01", 5, 3, 7, null, null), 2).Select(p => p.Value));
         Assert.Equal([new NextDayPair(new(2026, 2, 28), new(2026, 3, 1), 30, 80)],
             DailyInsights.PairNextDay([P("2026-02-28", 30), P("2026-03-02", 40)], [P("2026-03-01", 80), P("2026-03-03", null)]));
         var weekdays = DailyInsights.WeekdayAverage([P("2026-03-02", 8000), P("2026-03-09", 10000), P("2026-03-03", null)]);

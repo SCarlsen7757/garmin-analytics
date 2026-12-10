@@ -3,42 +3,59 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api";
 import { shift } from "@/lib/dates";
 
-/** Decorative curve connects observed readings without adding measurements at missing dates. */
+/**
+ * Decorative curve connects observed readings without adding measurements at missing dates.
+ * The 28 days span the card edge to edge: day 0 sits on the left edge and today on the right.
+ * With `rollingTotal`, each day is the backend's trailing total over that many days instead, so
+ * a card that shows such a total ends its curve on the card's own number.
+ */
 export default function StatTrend({
   metric,
   end = "",
   tone,
+  rollingTotal,
 }: {
   metric: string;
   end?: string;
   tone: string;
+  rollingTotal?: number;
 }) {
   const gradientId = useId();
   const from = end ? shift(end, -27) : "";
   const result = useQuery({
-    queryKey: ["stat-trend", metric, from, end],
+    queryKey: ["stat-trend", metric, from, end, rollingTotal],
     enabled: !!end,
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/api/series", {
           signal,
-          params: { query: { metrics: metric, from, to: end, bucket: "day", comparison: "none" } },
+          params: {
+            query: {
+              metrics: metric,
+              from,
+              to: end,
+              bucket: "day",
+              comparison: "none",
+              ...(rollingTotal ? { rolling: rollingTotal, rollingKind: "sum" as const } : {}),
+            },
+          },
         }),
       ),
   });
   if (!end) return null;
-  const points = result.data?.series[0]?.points ?? [];
+  const series = result.data?.series[0];
+  const points = (rollingTotal ? series?.rolling : series?.points) ?? [];
   const values = new Map(points.map((p) => [p.date, p.value]));
   const days = Array.from({ length: 28 }, (_, i) => values.get(shift(from, i)) ?? null);
   const observed = days.filter((v): v is number => v !== null && Number.isFinite(v));
   if (!observed.length) return null;
   const min = Math.min(...observed);
   const span = Math.max(...observed) - min || 1;
-  const y = (v: number) => 72 - ((v - min) / span) * 46;
+  const y = (v: number) => 80 - ((v - min) / span) * 62;
   const segments: { x: number; y: number }[][] = [[]];
   days.forEach((v, i) => {
     if (v === null || !Number.isFinite(v)) return;
-    segments[segments.length - 1].push({ x: 8 + i * 10, y: y(v) });
+    segments[segments.length - 1].push({ x: i * 10, y: y(v) });
   });
   const curves = segments.map((segment) => {
     const line = segment
@@ -57,7 +74,7 @@ export default function StatTrend({
   return (
     <svg
       className={`stat-trend ${tone}`}
-      viewBox="0 0 286 100"
+      viewBox="0 0 270 100"
       preserveAspectRatio="none"
       aria-hidden="true"
       focusable="false"

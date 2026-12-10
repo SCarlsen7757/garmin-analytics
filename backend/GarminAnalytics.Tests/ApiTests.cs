@@ -52,6 +52,9 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [InlineData("/api/insights/explorer?metrics=sleep,hrv,steps&from=2026-10-01&to=2026-10-10", "Select one or two metrics.")]
     [InlineData("/api/series?metrics=hrv&from=2026-10-01&to=2026-10-10&bucket=week&rolling=7", "A rolling average needs day buckets")]
     [InlineData("/api/series?metrics=hrv&from=2026-10-01&to=2026-10-10&bucket=day&rolling=90", "A rolling average needs day buckets")]
+    [InlineData("/api/series?metrics=hrv&from=2026-10-01&to=2026-10-10&bucket=day&rolling=7&rollingKind=sum", "A rolling total needs metrics that are summed.")]
+    [InlineData("/api/series?metrics=distance&from=2026-10-01&to=2026-10-10&bucket=day&rollingKind=sum", "A rolling kind needs a number of rolling days.")]
+    [InlineData("/api/series?metrics=distance&from=2026-10-01&to=2026-10-10&bucket=day&rolling=7&rollingKind=median", "RollingKind must be")]
     public async Task InvalidRequestsReturnProblemDetails(string url, string detail)
     {
         await using var factory = Factory();
@@ -186,6 +189,31 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         var series = (await client.GetFromJsonAsync<SeriesResponse>("/api/series?metrics=hrv&from=2026-10-05&to=2026-10-11&bucket=day&rolling=7", Json, TestContext.Current.CancellationToken))!;
         // Two readings never reach the three a rolling average needs.
         Assert.All(Assert.Single(series.Series).Rolling, p => Assert.Null(p.Value));
+    }
+
+    [Fact]
+    public async Task RollingTotalsReadTheDaysBeforeTheRangeAndLeaveEmptyWindowsAsGaps()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            Activity Run(long id, DateOnly date, double km) =>
+                new() { Id = id, Name = "Run", Date = date, StartedAt = new DateTimeOffset(date.ToDateTime(new(7, 0)), TimeSpan.Zero), DistanceKm = km, DurationSeconds = 1500 };
+            // One run before the range, one at its start, and none in the last week.
+            db.Activities.AddRange(Run(1, new(2026, 9, 28), 4), Run(2, new(2026, 10, 2), 6));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using var factory = Factory();
+        var series = (await factory.CreateClient().GetFromJsonAsync<SeriesResponse>("/api/series?metrics=distance&from=2026-10-01&to=2026-10-10&bucket=day&rolling=7&rollingKind=sum", Json, TestContext.Current.CancellationToken))!;
+        var rolling = Assert.Single(series.Series).Rolling;
+        Assert.Equal(10, rolling.Count);
+        Assert.Equal(new DateOnly(2026, 10, 1), rolling[0].Date);
+        // 1 Oct already counts the run on 28 Sep, which is before the range.
+        Assert.Equal(4, rolling[0].Value);
+        Assert.Equal(10, rolling[1].Value);
+        Assert.Equal(6, rolling[4].Value);
+        // From 9 Oct the window holds no runs, so it is a gap rather than zero.
+        Assert.Equal([6, null, null], rolling[^3..].Select(p => p.Value));
     }
 
     [Fact]

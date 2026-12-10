@@ -32,6 +32,13 @@ public enum Comparison
     Year,
 }
 
+// How a rolling series reduces its trailing window: the mean of the readings, or their total for summed metrics.
+public enum RollingKind
+{
+    Mean,
+    Sum,
+}
+
 // How the frontend shows a value: Hours as a duration (7h 30m), Pace as minutes and seconds per km, ClockTime as a
 // time of day, and ClockTimeFromNoon as a time of day stored as hours after noon, so evening and early-morning
 // times average together.
@@ -127,6 +134,14 @@ public static class Metrics
         {
             var values = points.Skip(Math.Max(0, index - window + 1)).Take(Math.Min(window, index + 1)).Select(p => p.Value).OfType<double>().Where(double.IsFinite).ToList();
             return new Point(point.Date, values.Count >= minimum ? values.Average() : null, values.Count);
+        })];
+    // Trailing total over the last window buckets, for summed metrics. A window without any reading stays a null gap
+    // rather than a zero, as an empty running week does.
+    public static List<Point> RollingSum(IReadOnlyList<Point> points, int window) =>
+        [.. points.Select((point, index) =>
+        {
+            var values = points.Skip(Math.Max(0, index - window + 1)).Take(Math.Min(window, index + 1)).Select(p => p.Value).OfType<double>().Where(double.IsFinite).ToList();
+            return new Point(point.Date, values.Count > 0 ? values.Sum() : null, values.Count);
         })];
     public static ActivitySummary Summary(Activity r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
     public static (DateOnly From, DateOnly To)? ComparisonRange(DateOnly from, DateOnly to, Comparison comparison) => comparison switch
