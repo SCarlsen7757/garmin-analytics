@@ -34,7 +34,8 @@ async function sampleAnalytics(page: Page) {
   await page.route("**/api/series?**", (route) => {
     const query = new URL(route.request().url()).searchParams;
     const ids = query.get("metrics")!.split(",");
-    expect(ids.length).toBeLessThanOrEqual(2);
+    // One request carries every metric of a chart, up to the API's limit of 12.
+    expect(ids.length).toBeLessThanOrEqual(12);
     const definitions: Record<string, [string, string, (number | null)[]]> = {
       distance: ["Distance", "km", [14, 26, null, 18, 32]],
       runs: ["Runs", "", [2, 4, null, 3, 5]],
