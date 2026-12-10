@@ -16,7 +16,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209194807_SourceCheckpoints";
+    public override string LastMigrationId => "20261209200037_PerRowPayloads";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -198,12 +198,37 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("jsonb");
 
+                b.Property<int>("MapperVersion")
+                    .HasColumnType("integer");
+
                 b.Property<DateTimeOffset>("RetrievedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasColumnType("text");
+
                 b.HasKey("Key");
 
+                b.HasIndex("Source", "MapperVersion");
+
                 b.ToTable("Payloads");
+            });
+
+        modelBuilder.Entity("GarminAnalytics.SleepWindow", b =>
+            {
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset?>("EndUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("StartUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Date");
+
+                b.ToTable("SleepWindows");
             });
 
         modelBuilder.Entity("GarminAnalytics.SourceCheckpoint", b =>

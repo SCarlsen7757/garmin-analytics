@@ -23,7 +23,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public async Task Clear()
     {
         await using var db = Db();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE \"Metrics\", \"Activities\", \"ActivityLaps\", \"ActivitySamples\", \"Payloads\", \"Jobs\", \"SyncStates\", \"SourceCheckpoints\", \"Capabilities\" CASCADE");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE \"Metrics\", \"Activities\", \"ActivityLaps\", \"ActivitySamples\", \"Payloads\", \"Jobs\", \"SyncStates\", \"SourceCheckpoints\", \"SleepWindows\", \"Capabilities\" CASCADE");
     }
 }
 public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
@@ -34,7 +34,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await fixture.Clear();
         await using var db = fixture.Db();
         var client = new FakeClient { ActivityList = """[{"activityId":321,"activityName":"Ridge loop","activityType":{"typeKey":"trail_running"},"startTimeGMT":"2026-10-25T08:00:00Z","startTimeLocal":"2026-10-25T09:00:00","distance":12000,"duration":5400}]""" };
-        await NewImporter(db, client).Activities(ActivitySports.Running, 0, null, TestContext.Current.CancellationToken);
+        await NewImport(db, client).Running.Page(0, null, TestContext.Current.CancellationToken);
         Assert.Contains("activityType=running", client.ActivityPath);
         var activity = await db.Activities.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(ActivitySports.Running, activity.Sport);
@@ -51,7 +51,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Payloads.Add(new() { Key = "fit/654", Json = "{}", File = [1, 2, 3], RetrievedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var client = new FakeClient();
-        await NewImporter(db, client).Details(activity, TestContext.Current.CancellationToken);
+        await NewImport(db, client).Details.Details(activity, TestContext.Current.CancellationToken);
         Assert.Equal(0, client.Downloads);
         // The saved bytes are not a FIT file, which proves they were the ones read.
         Assert.Equal(DetailStatus.UnsupportedFormat, activity.DetailStatus);
@@ -110,12 +110,41 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
 
     private static readonly IOptions<GarminOptions> Garmin = Options.Create(new GarminOptions { ApiKey = "fixture" });
     private static LocalCalendar Calendar(TimeProvider? time = null, string zone = LocalCalendar.DefaultZone) => new(LocalCalendar.Resolve(zone), time ?? TimeProvider.System);
-    private static Importer NewImporter(AppDb db, IGarminClient client, string zone = LocalCalendar.DefaultZone) => new(db, client, TimeProvider.System, Calendar(zone: zone));
+    private static Import NewImport(AppDb db, IGarminClient client) => new(db, client);
+    // The import sources over one database context, as the worker's scope would build them.
+    private sealed class Import
+    {
+        public readonly ActivityListSource Running;
+        public readonly DailySummarySource Health;
+        public readonly SleepSource Sleep;
+        public readonly HrvSource Hrv;
+        public readonly WeightSource Weight;
+        public readonly DetailImporter Details;
+        public readonly PayloadReprocessor Reprocessor;
+        public Import(AppDb db, IGarminClient client)
+        {
+            var store = new ImportStore(db, TimeProvider.System);
+            var garmin = new GarminFetcher(db, client, TimeProvider.System, store);
+            Running = new(ActivitySports.Running, garmin, store, db, Calendar());
+            Health = new(garmin, store);
+            Sleep = new(garmin, store);
+            Hrv = new(garmin, store);
+            Weight = new(garmin, store);
+            Details = new(db, garmin, store);
+            Reprocessor = new(db, [Running, Health, Sleep, Hrv, Weight], store);
+        }
+        public async Task Wellness(DateOnly from, DateOnly to, CancellationToken ct)
+        {
+            await Sleep.RefreshAsync(from, to, ct);
+            await Hrv.RefreshAsync(from, to, ct);
+            await Weight.RefreshAsync(from, to, ct);
+        }
+    }
     private ServiceProvider Services(IGarminClient client, SystemTelemetry? telemetry = null, Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System).AddSingleton(Garmin).AddSingleton(Calendar())
             .AddSingleton(client).AddDbContext<AppDb>(o => o.UseNpgsql(fixture.Container.GetConnectionString()))
-            .AddScoped<Analytics>().AddScoped<Importer>().AddScoped<SyncCoordinator>().AddImportSources();
+            .AddScoped<Analytics>().AddScoped<SyncCoordinator>().AddImportSources();
         if (telemetry is not null)
             services.AddSingleton(telemetry);
         configure?.Invoke(services);
@@ -126,6 +155,13 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     {
         foreach (var source in new[] { "activities:running", "daily-summary", "sleep", "hrv", "weight" }.Except(except))
             db.SourceCheckpoints.Add(new() { Source = source, Complete = true, LastSuccess = DateTimeOffset.UtcNow });
+    }
+    // A mapper that cannot read its records; the import carries on without them.
+    private sealed class BrokenMapper : IPayloadMapper
+    {
+        public string Name => "broken";
+        public int MapperVersion => 1;
+        public Task MapAsync(JsonElement row, CancellationToken ct) => throw new InvalidOperationException("Unreadable");
     }
     // Stands in for a newly added kind of Garmin data: three steps of history.
     private sealed class FakeSource : IImportSource
@@ -144,8 +180,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         }
         public string Describe(SourceCheckpoint checkpoint) => $"{checkpoint.Offset} steps";
     }
-    private static SyncWorker Worker(ServiceProvider services, SystemTelemetry? telemetry = null) =>
-        new(services.GetRequiredService<IServiceScopeFactory>(), Garmin, Calendar(), TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>(), telemetry);
+    private static SyncWorker Worker(ServiceProvider services, SystemTelemetry? telemetry = null, IOptions<GarminOptions>? garmin = null) =>
+        new(services.GetRequiredService<IServiceScopeFactory>(), garmin ?? Garmin, Calendar(), TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>(), telemetry);
     private sealed class FakeClient : IGarminClient
     {
         public bool FailHrv;
@@ -219,7 +255,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         }
         await using (var db = fixture.Db())
         {
-            var importer = NewImporter(db, new FakeClient());
+            var importer = NewImport(db, new FakeClient()).Details;
             Assert.True(await importer.RefreshDetails(TestContext.Current.CancellationToken));
             Assert.False(await importer.RefreshDetails(TestContext.Current.CancellationToken));
         }
@@ -267,20 +303,29 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     {
         await fixture.Clear();
         await using var db = fixture.Db();
-        var importer = NewImporter(db, new FakeClient());
+        var importer = NewImport(db, new FakeClient());
         var d = new DateOnly(2026, 10, 25);
         for (var i = 0; i < 2; i++)
         {
-            await importer.Health(d, d, TestContext.Current.CancellationToken);
+            await importer.Health.RefreshAsync(d, d, TestContext.Current.CancellationToken);
             await importer.Wellness(d, d, TestContext.Current.CancellationToken);
-            await importer.Activities(ActivitySports.Running, 0, null, TestContext.Current.CancellationToken);
+            await importer.Running.Page(0, null, TestContext.Current.CancellationToken);
         }
         Assert.Equal(1, await db.Activities.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(7, (await db.Metrics.SingleAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken)).Value);
         Assert.All(await db.Metrics.ToListAsync(TestContext.Current.CancellationToken), x => Assert.Equal(d, x.Date));
         Assert.False(await db.Metrics.AnyAsync(x => x.Metric == "stress", TestContext.Current.CancellationToken));
         Assert.Equal(80.2, (await db.Metrics.SingleAsync(x => x.Metric == "weight", TestContext.Current.CancellationToken)).Value);
-        Assert.Equal(11.5, (await db.Metrics.SingleAsync(x => x.Metric == "bedtime", TestContext.Current.CancellationToken)).Value);
+        // Bedtime is not stored: the night's instants are, under Garmin's date.
+        Assert.False(await db.Metrics.AnyAsync(x => x.Metric == "bedtime", TestContext.Current.CancellationToken));
+        var window = await db.SleepWindows.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(d, window.Date);
+        Assert.Equal(new DateTimeOffset(2026, 10, 24, 21, 30, 0, TimeSpan.Zero), window.StartUtc);
+        // Each record is stored on its own, keyed by what it describes, with the mapper version that read it.
+        var payloads = await db.Payloads.OrderBy(x => x.Key).Select(x => new { x.Key, x.Source, x.MapperVersion }).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["activity/123", "daily-summary/2026-10-25", "hrv/2026-10-25", "sleep/2026-10-25", "weight/2026-10-25"], payloads.Select(x => x.Key));
+        Assert.Equal("activities:running", payloads[0].Source);
+        Assert.All(payloads, x => Assert.Equal(1, x.MapperVersion));
     }
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
@@ -302,10 +347,66 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await fixture.Clear();
         await using var db = fixture.Db();
         var d = new DateOnly(2026, 10, 25);
-        // The fixture night runs 21:30–05:30 UTC: 17:30–01:30 in New York (UTC-4 in October).
-        await NewImporter(db, new FakeClient(), "America/New_York").Wellness(d, d, TestContext.Current.CancellationToken);
-        Assert.Equal(5.5, (await db.Metrics.SingleAsync(x => x.Metric == "bedtime", TestContext.Current.CancellationToken)).Value);
-        Assert.Equal(1.5, (await db.Metrics.SingleAsync(x => x.Metric == "wakeTime", TestContext.Current.CancellationToken)).Value);
+        await NewImport(db, new FakeClient()).Sleep.RefreshAsync(d, d, TestContext.Current.CancellationToken);
+        var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+        // One import, read under two zones: the times follow TZ without re-importing.
+        // The fixture night runs 21:30–05:30 UTC: 23:30–06:30 in Copenhagen (summer time ends that night)
+        // and 17:30–01:30 in New York (UTC-4 in October).
+        foreach (var (zone, bedtime, wake) in new[] { (LocalCalendar.DefaultZone, 11.5, 6.5), ("America/New_York", 5.5, 1.5) })
+        {
+            var series = await new Analytics(db, Calendar(clock, zone)).Series("bedtime,wakeTime", d, d, Bucket.Day, Comparison.None, TestContext.Current.CancellationToken);
+            Assert.Equal(bedtime, series.Series[0].Points.Single().Value);
+            Assert.Equal(wake, series.Series[1].Points.Single().Value);
+            var overview = await new Analytics(db, Calendar(new FixedClock(new(2026, 10, 26, 12, 0, 0, TimeSpan.Zero)), zone)).Overview(TestContext.Current.CancellationToken);
+            Assert.Equal(bedtime, overview.Latest["bedtime"]?.Value);
+        }
+    }
+
+    [Fact]
+    public async Task StoredPayloadsAreMappedAgainAfterTheMapperChanges()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            // Stored by an older mapper, and a value that mapper got wrong.
+            db.Payloads.Add(new()
+            {
+                Key = "sleep/2026-10-25",
+                Source = "sleep",
+                MapperVersion = 0,
+                RetrievedAt = DateTimeOffset.UtcNow,
+                Json = """{"calendarDate":"2026-10-25","sleepTimeSeconds":25200,"sleepStartTimestampGMT":"2026-10-24T21:30:00Z","sleepEndTimestampGMT":"2026-10-25T05:30:00Z"}"""
+            });
+            db.Payloads.Add(new()
+            {
+                Key = "weight/2026-10-25",
+                Source = "weight",
+                MapperVersion = 0,
+                RetrievedAt = DateTimeOffset.UtcNow,
+                Json = """{"summaryDate":"2026-10-25","latestWeight":{"weight":80200}}"""
+            });
+            db.Metrics.Add(new() { Date = new(2026, 10, 25), Metric = "weight", Value = 80200 });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using (var db = fixture.Db())
+        {
+            db.Payloads.Add(new() { Key = "broken/1", Source = "broken", MapperVersion = 0, RetrievedAt = DateTimeOffset.UtcNow, Json = "{}" });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        // No API key: re-mapping needs no Garmin access, so the worker still does it.
+        var client = new FakeClient();
+        await using var services = Services(client, configure: s => s.AddScoped<IPayloadMapper, BrokenMapper>());
+        using var worker = Worker(services, garmin: Options.Create(new GarminOptions()));
+        // One batch per tick: sleep, weight, then the record a mapper cannot read.
+        for (var i = 0; i < 3; i++)
+            await worker.Tick(TestContext.Current.CancellationToken);
+        await using var check = fixture.Db();
+        Assert.Equal(7, (await check.Metrics.SingleAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(80.2, (await check.Metrics.SingleAsync(x => x.Metric == "weight", TestContext.Current.CancellationToken)).Value);
+        Assert.NotNull((await check.SleepWindows.SingleAsync(TestContext.Current.CancellationToken)).EndUtc);
+        Assert.All(await check.Payloads.ToListAsync(TestContext.Current.CancellationToken), x => Assert.Equal(1, x.MapperVersion));
+        Assert.Null(client.ActivityPath);
+        Assert.False(await NewImport(check, client).Reprocessor.RunAsync(TestContext.Current.CancellationToken));
     }
     [Fact]
     public async Task SeriesReturnsSeveralMetricsInOneRequest()
@@ -341,14 +442,14 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         var d = new DateOnly(2026, 10, 25);
         await using (var db = fixture.Db())
         {
-            var importer = NewImporter(db, client);
+            var importer = NewImport(db, client);
             await Assert.ThrowsAsync<GarminException>(() => importer.Wellness(d, d, TestContext.Current.CancellationToken));
             Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
         }
         client.FailHrv = false;
         await using (var db = fixture.Db())
         {
-            await NewImporter(db, client).Wellness(d, d, TestContext.Current.CancellationToken);
+            await NewImport(db, client).Wellness(d, d, TestContext.Current.CancellationToken);
             Assert.Equal(1, await db.Metrics.CountAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
             Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "hrv", TestContext.Current.CancellationToken));
         }
@@ -358,7 +459,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     {
         await fixture.Clear();
         await using var db = fixture.Db();
-        await NewImporter(db, new FakeClient { DenyWeight = true }).Wellness(new(2026, 10, 25), new(2026, 10, 25), TestContext.Current.CancellationToken);
+        await NewImport(db, new FakeClient { DenyWeight = true }).Wellness(new(2026, 10, 25), new(2026, 10, 25), TestContext.Current.CancellationToken);
         Assert.Equal(CapabilityStatus.Unavailable, (await db.Capabilities.FindAsync(["weight"], TestContext.Current.CancellationToken))!.Status);
         Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
     }

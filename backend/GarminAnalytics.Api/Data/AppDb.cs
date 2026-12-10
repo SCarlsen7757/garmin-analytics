@@ -11,6 +11,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RawPayload> Payloads => Set<RawPayload>();
     public DbSet<SyncState> SyncStates => Set<SyncState>();
     public DbSet<SourceCheckpoint> SourceCheckpoints => Set<SourceCheckpoint>();
+    public DbSet<SleepWindow> SleepWindows => Set<SleepWindow>();
     public DbSet<SyncJob> Jobs => Set<SyncJob>();
     public DbSet<Capability> Capabilities => Set<Capability>();
     protected override void OnModelCreating(ModelBuilder b) => b.ApplyConfigurationsFromAssembly(typeof(AppDb).Assembly);

@@ -31,16 +31,33 @@ public static class ImportSourceRegistration
 {
     public static IServiceCollection AddImportSources(this IServiceCollection services)
     {
+        services.AddScoped<ImportStore>();
+        services.AddScoped<GarminFetcher>();
+        services.AddScoped<DetailImporter>();
+        services.AddScoped<PayloadReprocessor>();
+        // Sleep is mapped again first after an upgrade, so bedtime and wake time return soonest.
+        Mapped<SleepSource>(services);
         foreach (var sport in ActivitySports.Imported)
-            services.AddScoped<IImportSource>(sp => new ActivityListSource(sport, sp.GetRequiredService<Importer>()));
-        services.AddScoped<IImportSource, DailySummarySource>();
-        services.AddScoped<IImportSource, SleepSource>();
-        services.AddScoped<IImportSource, HrvSource>();
-        services.AddScoped<IImportSource, WeightSource>();
+        {
+            services.AddKeyedScoped(sport, (sp, _) => ActivatorUtilities.CreateInstance<ActivityListSource>(sp, sport));
+            services.AddScoped<IImportSource>(sp => sp.GetRequiredKeyedService<ActivityListSource>(sport));
+            services.AddScoped<IPayloadMapper>(sp => sp.GetRequiredKeyedService<ActivityListSource>(sport));
+        }
+        Mapped<DailySummarySource>(services);
+        Mapped<HrvSource>(services);
+        Mapped<WeightSource>(services);
         services.AddScoped<ActivityFileSource>();
         services.AddScoped<IImportSource>(sp => sp.GetRequiredService<ActivityFileSource>());
         services.AddScoped<ImportProgress>();
         return services;
+    }
+
+    // A source that stores its records and maps them, so they can be mapped again later.
+    private static void Mapped<T>(IServiceCollection services) where T : class, IImportSource, IPayloadMapper
+    {
+        services.AddScoped<T>();
+        services.AddScoped<IImportSource>(sp => sp.GetRequiredService<T>());
+        services.AddScoped<IPayloadMapper>(sp => sp.GetRequiredService<T>());
     }
 }
 
