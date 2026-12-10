@@ -2,7 +2,7 @@
 import { useDashboard } from "@/features/shell/dashboard-context";
 import { Activity, Footprints, Heart, Moon } from "lucide-react";
 import { type DisplayKind, type Schema } from "@/lib/api";
-import { dateLabel, range } from "@/lib/dates";
+import { range } from "@/lib/dates";
 import { displayLabel, showsUnit } from "@/lib/format";
 import WeeklyStreak from "@/components/weekly-streak";
 import TerrainSummary from "@/components/terrain";
@@ -28,29 +28,28 @@ export function Stat({
   note?: string;
   icon?: typeof Activity;
   tone?: string;
-  trend?: { metric: string; end?: string };
+  trend?: { metric: string; end?: string; rollingTotal?: number };
 }) {
   return (
     <div className="stat-card">
       {trend && <StatTrend {...trend} tone={tone} />}
-      <div className="stat-label">
-        <span>{label}</span>
-        <span className={`stat-icon ${tone}`}>
-          <Icon size={17} />
-        </span>
+      <span className={`stat-icon ${tone}`} aria-hidden="true">
+        <Icon size={20} />
+      </span>
+      {/* The value shows above its label, while the DOM keeps the label first. */}
+      <div className="stat-body">
+        <div className="stat-label">{label}</div>
+        <div className="stat-value">
+          {displayLabel(value, display, unit)}
+          {showsUnit(display) && <small>{unit}</small>}
+        </div>
+        {note && <div className="stat-note">{note}</div>}
       </div>
-      <div className="stat-value">
-        {displayLabel(value, display, unit)}
-        {showsUnit(display) && <small>{unit}</small>}
-      </div>
-      <div className="stat-note">{note ?? "No recent reading"}</div>
     </div>
   );
 }
 export function Home({ overview, period }: { overview?: Schema<"Overview">; period: string }) {
   const latest = overview?.latest;
-  const pointNote = (id: string) =>
-    latest?.[id]?.date ? `Recorded ${dateLabel(latest[id].date)}` : "Waiting for Garmin data";
   const end = overview?.today;
   const dates = end ? range(period, end) : emptyDates;
   return (
@@ -74,7 +73,6 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
           value={latest?.sleep?.value}
           unit="h"
           display="hours"
-          note={pointNote("sleep")}
           icon={Moon}
           tone="purple"
         />
@@ -83,7 +81,6 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
           trend={{ metric: "restingHr", end }}
           value={latest?.restingHr?.value}
           unit="bpm"
-          note={pointNote("restingHr")}
           icon={Heart}
           tone="rose"
         />
@@ -92,15 +89,13 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
           trend={{ metric: "hrv", end }}
           value={latest?.hrv?.value}
           unit="ms"
-          note={pointNote("hrv")}
           icon={Activity}
         />
         <Stat
           label="Running last 7 days"
-          trend={{ metric: "distance", end }}
+          trend={{ metric: "distance", end, rollingTotal: 7 }}
           value={overview?.last7DaysDistanceKm}
           unit="km"
-          note={`${overview?.last7DaysRuns ?? 0} runs · ${displayLabel((overview?.last7DaysDurationSeconds ?? 0) / 3600, "hours")} on your feet`}
           icon={Footprints}
           tone="ochre"
         />

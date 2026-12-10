@@ -345,12 +345,17 @@ h1 {
   padding: 20px;
   background: var(--surface);
 }
+/* Room under the text for the trend in the Overview cards. */
+.overview-tiles .stat-card {
+  min-height: 184px;
+}
+/* The trend runs edge to edge along the bottom and fades in from the left, under the text. */
 .stat-trend {
   position: absolute;
   z-index: -1;
-  inset: 40% 0 0;
+  inset: auto 0 0;
   width: 100%;
-  height: 60%;
+  height: 82%;
   pointer-events: none;
   color: #83bda0;
   fill: currentColor;
@@ -366,13 +371,20 @@ h1 {
 .stat-trend.ochre {
   color: #c7a66e;
 }
-.stat-label {
+/* The label leads in the DOM, and shows under the value. */
+.stat-body {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.6875rem;
+  flex-direction: column;
+  padding-inline-end: 26px;
+}
+.stat-label {
+  order: 1;
+  margin-top: 4px;
+  font-size: 0.75rem;
   color: var(--muted);
-  gap: 6px;
+}
+.stat-note {
+  order: 2;
 }
 .stat-icon {
   height: 30px;
@@ -396,19 +408,18 @@ h1 {
   color: var(--muted);
 }
 .stat-value {
-  font-size: 1.75rem;
-  letter-spacing: -0.7px;
-  font-weight: 400;
-  line-height: 1.4;
-  margin: 8px 0 10px;
+  font-size: 2.125rem;
+  letter-spacing: -0.8px;
+  font-weight: 700;
+  line-height: 1.1;
   white-space: nowrap;
 }
 .stat-value small {
-  font-size: 0.6875rem;
-  font-weight: 400;
+  font-size: 0.8125rem;
+  font-weight: 500;
   letter-spacing: 0;
   color: var(--muted);
-  margin-left: 7px;
+  margin-left: 5px;
 }
 .stat-note {
   color: var(--muted);
@@ -773,7 +784,7 @@ tr:hover td {
     padding: 24px;
   }
   .stat-value {
-    font-size: 2.0625rem;
+    font-size: 2.5rem;
   }
 }
 @media (max-width: 71.875em) {
@@ -795,7 +806,7 @@ tr:hover td {
     padding: 16px;
   }
   .stat-value {
-    font-size: 1.5rem;
+    font-size: 1.75rem;
   }
   .stat-icon {
     width: 24px;
@@ -880,11 +891,14 @@ tr:hover td {
   .stat-card {
     padding: 14px;
   }
+  .overview-tiles .stat-card {
+    min-height: 152px;
+  }
   .stat-label {
     font-size: 0.75rem;
   }
   .stat-value {
-    font-size: 1.4375rem;
+    font-size: 1.5rem;
   }
   .stat-note {
     font-size: 0.6875rem;
@@ -1013,6 +1027,15 @@ tr:hover td {
 .stat-icon.ochre {
   background: color-mix(in oklab, var(--primary) 7.8431%, transparent);
   color: var(--running);
+}
+/* In the summary cards the icon stands alone in the corner, without a tile. */
+.stat-card > .stat-icon:is(*, .purple, .rose, .ochre) {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: auto;
+  height: auto;
+  background: none;
 }
 .status-dot.online {
   background: var(--primary);

@@ -726,6 +726,7 @@ export interface operations {
                 bucket?: "day" | "week" | "month";
                 comparison?: "none" | "previous" | "year";
                 rolling?: number;
+                rollingKind?: "mean" | "sum";
             };
             header?: never;
             path?: never;

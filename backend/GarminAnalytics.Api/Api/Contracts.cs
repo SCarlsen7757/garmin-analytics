@@ -2,7 +2,8 @@ namespace GarminAnalytics;
 
 public record Point(DateOnly Date, double? Value, int Observations);
 
-// Rolling is the trailing average of Points when the request asks for one, and empty otherwise.
+// Rolling is the trailing average (or, with rollingKind=sum, the trailing total) of Points when the request asks for
+// one, and empty otherwise. Each window includes the days before the range.
 public record MetricSeries(MetricDefinition Metric, List<Point> Points, List<Point> Comparison, List<Point> Rolling);
 
 public record SeriesResponse(DateOnly From, DateOnly To, Bucket Bucket, DateOnly? ComparisonFrom, DateOnly? ComparisonTo, List<MetricSeries> Series);

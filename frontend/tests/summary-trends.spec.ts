@@ -7,16 +7,24 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    const rollingRequests: Record<string, string> = {};
     await page.route("**/api/series?**", async (route) => {
       const url = new URL(route.request().url());
       const metric = url.searchParams.get("metrics")!;
       if (url.searchParams.get("bucket") !== "day" || metric.includes(",")) return route.continue();
       const from = url.searchParams.get("from")!;
+      const rolling = url.searchParams.get("rolling");
+      if (rolling) rollingRequests[metric] = `${rolling} ${url.searchParams.get("rollingKind")}`;
       const date = (day: number) => {
         const d = new Date(`${from}T12:00:00Z`);
         d.setUTCDate(d.getUTCDate() + day);
         return d.toISOString().slice(0, 10);
       };
+      // The same sparse days serve as readings and, when asked for, as the rolling series.
+      const points = [22, 23, 26, 27].map((day, i) => ({
+        date: date(day),
+        value: [6, 8, 7, 9][i],
+      }));
       await route.fulfill({
         json: {
           from,
@@ -25,11 +33,9 @@ for (const width of [1440, 390]) {
           series: [
             {
               metric: { id: metric, label: metric, unit: "", group: "health", aggregation: "mean" },
-              points: [22, 23, 26, 27].map((day, i) => ({
-                date: date(day),
-                value: [6, 8, 7, 9][i],
-              })),
+              points,
               comparison: [],
+              rolling: rolling ? points : [],
             },
           ],
         },
@@ -39,6 +45,8 @@ for (const width of [1440, 390]) {
     const cards = page.locator(".stat-grid .stat-card");
     await expect(cards).toHaveCount(4);
     await expect(cards.locator("svg.stat-trend")).toHaveCount(4);
+    // The running card draws the trailing 7-day total its number shows; the others draw readings.
+    expect(rollingRequests).toEqual({ distance: "7 sum" });
     for (const metric of ["sleep", "restingHr", "hrv", "distance"]) {
       const chart = cards.locator(`svg[data-metric="${metric}"]`);
       await expect(chart).toHaveAttribute("aria-hidden", "true");
@@ -46,14 +54,34 @@ for (const width of [1440, 390]) {
       const d = await chart.locator(".stat-trend-line").getAttribute("d");
       expect(d?.match(/M/g)).toHaveLength(1);
       expect(d?.match(/C/g)).toHaveLength(3);
-      // Actual dates remain spaced correctly; missing dates do not become new points.
-      expect(d).toContain("M228,");
-      expect(d).toContain(" 278,");
+      // Actual dates remain spaced correctly; missing dates do not become new points. The
+      // last day sits on the right edge of the 270-wide view box.
+      expect(d).toContain("M220,");
+      expect(d).toContain(" 270,");
     }
     await expect(cards.locator("rect, circle")).toHaveCount(0);
     for (const card of await cards.all()) {
       await expect(card.locator(".stat-value")).toBeVisible();
-      await expect(card.locator(".stat-note")).toBeVisible();
+      // A quick summary: no note line under the label.
+      await expect(card.locator(".stat-note")).toHaveCount(0);
+      const layout = await card.evaluate((element) => {
+        const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+        const card = element.getBoundingClientRect();
+        const icon = element.querySelector(".stat-icon")!;
+        return {
+          valueAboveLabel: box(".stat-value").bottom <= box(".stat-label").top + 1,
+          weight: Number(getComputedStyle(element.querySelector(".stat-value")!).fontWeight),
+          trendLeft: box(".stat-trend").left - card.left,
+          trendRight: card.right - box(".stat-trend").right,
+          iconBackground: getComputedStyle(icon).backgroundColor,
+        };
+      });
+      expect(layout.valueAboveLabel).toBeTruthy();
+      expect(layout.weight).toBeGreaterThanOrEqual(700);
+      // The trend spans the card edge to edge.
+      expect(Math.abs(layout.trendLeft)).toBeLessThan(1);
+      expect(Math.abs(layout.trendRight)).toBeLessThan(1);
+      expect(layout.iconBackground).toBe("rgba(0, 0, 0, 0)");
     }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
