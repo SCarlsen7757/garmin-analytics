@@ -1218,6 +1218,54 @@ function calorieRadar(data: Daily) {
   };
 }
 
+// Module level so the React Compiler does not mistake the `current` period for a ref.
+function stressSleepChart(data: Daily) {
+  const theme = chartTheme();
+  const stress = data.stress?.current ?? [];
+  const awake = data.awake?.current ?? [];
+  const pairs = stressBeforeSleep(stress, awake);
+  const chart = scatter(
+    { current: pairs, previous: [] },
+    "Daytime stress",
+    "Awake (minutes)",
+    theme.warn,
+    {
+      headers: ["Daytime stress (score)", "Awake the following night (minutes)"],
+      readings: {
+        current: readingPairs(stress, awake, true).map(({ y, ...point }) => ({
+          ...point,
+          y: y == null ? y : y * 60,
+        })),
+        previous: [],
+      },
+    },
+  );
+  const { option } = chart;
+  option.tooltip = {
+    confine: true,
+    formatter: (params: unknown) => {
+      const { value } = params as { value: [number, number, string] };
+      const pair = pairs.find((p) => p.date === value[2]);
+      return pair
+        ? `Stress day: ${dateLabel(pair.date)}\nAverage stress: ${number(pair.x)}\nGarmin sleep date: ${dateLabel(pair.sleepDate)}\nAwake: ${number(pair.y)} minutes`
+        : "";
+    },
+  };
+  // The shared scatter helper supplies series tooltips, so override them for the two-date pairing.
+  (option.series as { tooltip?: unknown }[]).forEach((series) => {
+    series.tooltip = option.tooltip;
+  });
+  return {
+    ...chart,
+    subtitle: `${pairs.length} paired nights`,
+  };
+}
+
+// Module level so the React Compiler does not mistake the `current` period for a ref.
+function currentReadings(data: Daily | undefined, id: string) {
+  return data?.[id]?.current ?? [];
+}
+
 function DailyInsights({ page, selection }: { page: "sleep" | "health"; selection: Selection }) {
   const result = useQuery({
     queryKey: [
@@ -1381,48 +1429,8 @@ function DailyInsights({ page, selection }: { page: "sleep" | "health"; selectio
   }, [result.data]);
   const radar = useMemo(() => dailyRadar(result.data ?? {}, page), [page, result.data]);
   const calories = useMemo(() => calorieRadar(result.data ?? {}), [result.data]);
-  const spread = useMemo(() => sleepSpread(result.data?.sleep?.current ?? []), [result.data]);
-  const stressSleep = useMemo(() => {
-    const theme = chartTheme();
-    const stress = result.data?.stress?.current ?? [];
-    const awake = result.data?.awake?.current ?? [];
-    const pairs = stressBeforeSleep(stress, awake);
-    const chart = scatter(
-      { current: pairs, previous: [] },
-      "Daytime stress",
-      "Awake (minutes)",
-      theme.warn,
-      {
-        headers: ["Daytime stress (score)", "Awake the following night (minutes)"],
-        readings: {
-          current: readingPairs(stress, awake, true).map(({ y, ...point }) => ({
-            ...point,
-            y: y == null ? y : y * 60,
-          })),
-          previous: [],
-        },
-      },
-    );
-    const { option } = chart;
-    option.tooltip = {
-      confine: true,
-      formatter: (params: unknown) => {
-        const { value } = params as { value: [number, number, string] };
-        const pair = pairs.find((p) => p.date === value[2]);
-        return pair
-          ? `Stress day: ${dateLabel(pair.date)}\nAverage stress: ${number(pair.x)}\nGarmin sleep date: ${dateLabel(pair.sleepDate)}\nAwake: ${number(pair.y)} minutes`
-          : "";
-      },
-    };
-    // The shared scatter helper supplies series tooltips, so override them for the two-date pairing.
-    (option.series as { tooltip?: unknown }[]).forEach((series) => {
-      series.tooltip = option.tooltip;
-    });
-    return {
-      ...chart,
-      subtitle: `${pairs.length} paired nights`,
-    };
-  }, [result.data]);
+  const spread = useMemo(() => sleepSpread(currentReadings(result.data, "sleep")), [result.data]);
+  const stressSleep = useMemo(() => stressSleepChart(result.data ?? {}), [result.data]);
   if (page === "sleep")
     return (
       <>

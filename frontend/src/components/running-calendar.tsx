@@ -113,8 +113,10 @@ export default function RunningCalendar({
     const days = scroll.querySelectorAll(".calendar-day");
     const lastDate = days[days.length - 1];
     if (lastDate)
-      scroll.scrollLeft +=
-        lastDate.getBoundingClientRect().right - scroll.getBoundingClientRect().right;
+      scroll.scrollBy({
+        left: lastDate.getBoundingClientRect().right - scroll.getBoundingClientRect().right,
+        behavior: "instant",
+      });
   }, [scroll, year]);
   const points = result.data?.series[0]?.points ?? [];
   const readings = new Map(points.map((p) => [p.date, p.value]));

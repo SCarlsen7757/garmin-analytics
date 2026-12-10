@@ -221,7 +221,8 @@ function Shell({ page, activityId, range: initialRange, sidebar: initialSidebar 
   const sources = status.data?.capabilities ?? [];
   const limitedSources = sources.filter((c) => c.status === "unavailable");
   const lastSuccess = status.data?.lastSuccess ? new Date(status.data.lastSuccess) : null;
-  const staleMs = lastSuccess ? Date.now() - lastSuccess.getTime() : 0;
+  // Measured at the last status poll (every 10 seconds), so rendering stays pure.
+  const staleMs = lastSuccess ? status.dataUpdatedAt - lastSuccess.getTime() : 0;
   const refreshedAt = lastSuccess
     ? lastSuccess.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone })
     : null;
@@ -1255,8 +1256,11 @@ const runListPageSize = 50;
 function RunList({ selection, backHref }: { selection: Selection; backHref: string }) {
   const timeZone = useTimeZone();
   const captionId = useId();
-  const [offset, setOffset] = useState(0);
-  useEffect(() => setOffset(0), [selection.from, selection.to]);
+  // Return to the first page when the period changes, without a reset effect.
+  const range = `${selection.from}/${selection.to}`;
+  const [paging, setPaging] = useState({ range, offset: 0 });
+  const offset = paging.range === range ? paging.offset : 0;
+  const setOffset = (next: number) => setPaging({ range, offset: next });
   const runs = useRuns(selection, offset, runListPageSize);
   const total = runs.data?.total ?? 0;
   const previousDisabled = offset === 0;
