@@ -28,7 +28,6 @@ export function RunningInsights({
     queryFn: ({ signal }) =>
       unwrap(api.GET("/api/insights/running", { signal, params: { query: selection } })),
     placeholderData: keepPreviousData,
-    refetchInterval: 60000,
   });
   const charts = useMemo(() => {
     const theme = chartTheme();

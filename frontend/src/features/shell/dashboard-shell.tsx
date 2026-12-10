@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { startTransition, useId, useOptimistic, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, unwrap, type Bucket } from "@/lib/api";
 import { dateLabel, range, today } from "@/lib/dates";
 import { timeOfDay } from "@/lib/format";
+import { filterQuery, readFilters, type Filters as FilterState } from "@/lib/filters";
 import { emptyDates, type Selection } from "@/lib/selection";
 import { useTimeZoneConfig } from "@/lib/time-zone";
 import { getViewTitle, parseView, runListId } from "@/lib/views";
@@ -21,14 +22,13 @@ function isCalendarDate(value: string) {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
-/** Carries the running date range between the Running page and the run list. */
-function rangeQuery(preset: string, dates: { from: string; to: string }) {
-  const query = new URLSearchParams({ range: preset });
-  if (preset === "custom") {
-    query.set("from", dates.from);
-    query.set("to", dates.to);
-  }
-  return `?${query}`;
+// Sleep, Health and Explorer share their filters; Running and the run list share theirs.
+function filterGroup(page: string) {
+  return page === "running"
+    ? "running"
+    : ["sleep", "health", "explorer"].includes(page)
+      ? "daily"
+      : undefined;
 }
 
 /** The sidebar, header and filters around every page. It lives in the layout, so its state survives navigation. */
@@ -59,8 +59,12 @@ function Shell({
   sidebar?: SidebarState;
   children: React.ReactNode;
 }) {
-  const { page, activityId } = parseView(usePathname());
-  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const { page, activityId } = parseView(pathname);
+  // The URL updates in a transition; show new filters at once so typed dates are not reset.
+  const [searchParams, setOptimisticParams] = useOptimistic<{ get(name: string): string | null }>(
+    useSearchParams(),
+  );
   const viewTitle = getViewTitle(page, activityId);
   const isRunList = page === "running" && activityId === runListId;
   const runId = page === "running" && activityId && !isRunList ? activityId : undefined;
@@ -74,29 +78,34 @@ function Shell({
   const overview = useQuery({
     queryKey: ["overview"],
     queryFn: () => unwrap(api.GET("/api/overview")),
-    refetchInterval: 30000,
     enabled: page !== "system",
   });
   const current = nav.find((n) => n.id === page);
-  // Links to the Running page and the run list carry the running range.
-  const [generalPreset, setGeneralPreset] = useState("quarter");
-  const [runningPreset, setRunningPreset] = useState(() => searchParams.get("range") ?? "quarter");
-  const preset = page === "running" ? runningPreset : generalPreset;
-  const setPreset = page === "running" ? setRunningPreset : setGeneralPreset;
-  const [custom, setCustom] = useState(() => ({
-    from: (searchParams.get("range") && searchParams.get("from")) || "",
-    to: (searchParams.get("range") && searchParams.get("to")) || "",
-  }));
-  const [runningBucket, setRunningBucket] = useState<Bucket>("week");
-  const [dailyBucket, setDailyBucket] = useState<Bucket>("day");
-  const bucket = page === "running" ? runningBucket : dailyBucket;
-  const setBucket = page === "running" ? setRunningBucket : setDailyBucket;
+  // The URL holds the filters, so links, reloads and the back button keep them.
+  const defaultBucket: Bucket = page === "running" ? "week" : "day";
+  const filters = readFilters(searchParams, defaultBucket);
+  const { preset, bucket } = filters;
+  const query = filterQuery(filters, defaultBucket);
+  const showsFilters =
+    page !== "overview" && page !== "system" && !!current && (!activityId || isRunList);
+  // Sidebar links return to each group's last filters.
+  const group = filterGroup(page);
+  const [remembered, setRemembered] = useState<Partial<Record<"running" | "daily", string>>>({});
+  if (group && showsFilters && remembered[group] !== query)
+    setRemembered({ ...remembered, [group]: query });
+  function setFilters(next: Partial<FilterState>) {
+    const text = filterQuery({ ...filters, ...next }, defaultBucket);
+    startTransition(() => {
+      setOptimisticParams(new URLSearchParams(text));
+      window.history.replaceState(null, "", `${pathname}${text}`);
+    });
+  }
   const overviewToday = overview.data?.today;
   const rangeEnd =
     overviewToday ?? (overview.isError && !config.isPending ? today(timeZone) : undefined);
   const dates =
     preset === "custom"
-      ? custom
+      ? { from: filters.from, to: filters.to }
       : rangeEnd
         ? range(preset, rangeEnd, overview.data?.earliestDate)
         : emptyDates;
@@ -124,6 +133,12 @@ function Shell({
       </a>
       <Sidebar
         page={page}
+        queries={{
+          running: remembered.running ?? "",
+          sleep: remembered.daily ?? "",
+          health: remembered.daily ?? "",
+          explorer: remembered.daily ?? "",
+        }}
         sidebarRef={sidebarRef}
         sidebarCollapsed={sidebarCollapsed}
         onToggle={toggleSidebar}
@@ -133,7 +148,12 @@ function Shell({
           <div className="topbar-left">
             {runId ? (
               <>
-                <Link className="header-back" href="/running" aria-label="Running" title="Running">
+                <Link
+                  className="header-back"
+                  href={`/running${remembered.running ?? ""}`}
+                  aria-label="Running"
+                  title="Running"
+                >
                   <ChevronLeft size={18} />
                 </Link>
                 <div className="header-title-group">
@@ -180,22 +200,24 @@ function Shell({
             </div>
           )}
           {page !== "system" && current && <SyncHealth sync={sync} id={syncHealthId} />}
-          {page !== "overview" && page !== "system" && current && (!activityId || isRunList) && (
+          {showsFilters && (
             <Filters
               controlId={controlId}
               page={page}
               isRunList={isRunList}
               preset={preset}
-              onPreset={setPreset}
+              onPreset={(next) =>
+                // A custom range starts from the dates on screen.
+                setFilters(next === "custom" ? { preset: next, ...dates } : { preset: next })
+              }
               dates={dates}
-              custom={custom}
-              onCustom={setCustom}
+              onDates={setFilters}
               rangeEnd={rangeEnd}
               invalidStart={invalidStart}
               invalidEnd={invalidEnd}
               dateErrorId={dateErrorId}
               bucket={bucket}
-              onBucket={setBucket}
+              onBucket={(next) => setFilters({ bucket: next })}
             />
           )}
         </header>
@@ -229,8 +251,8 @@ function Shell({
                 earliest: overview.data?.earliestDate,
                 overview: overview.data,
                 overviewPeriod,
-                runsHref: `/running/${runListId}${rangeQuery(preset, dates)}`,
-                runListBackHref: `/running${rangeQuery(preset, dates)}`,
+                runsHref: `/running/${runListId}${query}`,
+                runListBackHref: `/running${query}`,
               }}
             >
               {children}

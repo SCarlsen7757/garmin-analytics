@@ -50,7 +50,6 @@ export function DailyInsights({
       return { insights, data: daily(insights.readings) };
     },
     placeholderData: keepPreviousData,
-    refetchInterval: 60000,
   });
   const charts = useMemo(() => {
     const theme = chartTheme();

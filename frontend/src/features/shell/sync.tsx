@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,8 +24,16 @@ export function useSync(page: string, timeZone: string | undefined) {
   useEffect(() => {
     if (page !== "system") sync.mutate(true); /* System is read-only on opening. */
   }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A finished sync brings new data, so refresh every data query. The first reading only records the time.
+  const lastSuccessSeen = useRef(status.data?.lastSuccess);
   useEffect(() => {
-    if (status.data?.lastSuccess) client.invalidateQueries({ queryKey: ["series"] });
+    const value = status.data?.lastSuccess;
+    if (!value) return;
+    if (lastSuccessSeen.current && lastSuccessSeen.current !== value)
+      client.invalidateQueries({
+        predicate: (query) => !["sync", "config", "metrics"].includes(String(query.queryKey[0])),
+      });
+    lastSuccessSeen.current = value;
   }, [status.data?.lastSuccess, client]);
   const busy = sync.isPending || status.data?.busy;
   const sources = status.data?.capabilities ?? [];

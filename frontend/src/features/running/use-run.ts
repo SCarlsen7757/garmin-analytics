@@ -7,7 +7,9 @@ export function useRun(id: string | undefined) {
     queryKey: ["run", id],
     queryFn: () =>
       unwrap(api.GET("/api/activities/{id}", { params: { path: { id: Number(id) } } })),
-    refetchInterval: 30000,
+    // Laps and samples arrive with the background import, so check again while they are pending.
+    refetchInterval: (query) =>
+      query.state.data?.activity.detailStatus === "pending" ? 30000 : false,
     enabled: id != null,
   });
 }

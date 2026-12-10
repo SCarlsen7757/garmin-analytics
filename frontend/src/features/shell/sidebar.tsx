@@ -67,11 +67,14 @@ export function useSidebar(initialSidebar?: SidebarState) {
 
 export function Sidebar({
   page,
+  queries,
   sidebarRef,
   sidebarCollapsed,
   onToggle,
 }: {
   page: string;
+  /** Filters each link carries, by view. */
+  queries: Record<string, string>;
   sidebarRef: RefObject<HTMLDivElement | null>;
   sidebarCollapsed?: boolean;
   onToggle: () => void;
@@ -88,7 +91,7 @@ export function Sidebar({
           <Link
             key={n.id}
             className={`nav-item ${page === n.id ? "active" : ""}`}
-            href={n.id === "overview" ? "/" : `/${n.id}`}
+            href={n.id === "overview" ? "/" : `/${n.id}${queries[n.id] ?? ""}`}
             aria-current={page === n.id ? "page" : undefined}
             title={n.name}
           >

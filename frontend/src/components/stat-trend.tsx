@@ -25,7 +25,6 @@ export default function StatTrend({
           params: { query: { metrics: metric, from, to: end, bucket: "day", comparison: "none" } },
         }),
       ),
-    refetchInterval: 60000,
   });
   if (!end) return null;
   const points = result.data?.series[0]?.points ?? [];

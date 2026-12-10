@@ -210,7 +210,6 @@ export default function TerrainSummary({ from, to }: { from: string; to: string 
       return { series: results.flatMap((response) => response.series) };
     },
     placeholderData: keepPreviousData,
-    refetchInterval: 60000,
   });
   const distance = result.data?.series.find((s) => s.metric.id === "distance")?.points ?? [];
   return (

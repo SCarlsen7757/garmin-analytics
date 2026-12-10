@@ -58,7 +58,6 @@ export function SeriesPanel({
       ),
     // Keep the current chart on screen while a new period loads so it can animate across.
     placeholderData: keepPreviousData,
-    refetchInterval: 60000,
   });
   const series = useMemo<ChartSeries[]>(
     () =>
