@@ -22,17 +22,19 @@ public static class ActivityEndpoints
             throw new RequestValidationException("Invalid pagination or date range.");
         var q = db.Runs.AsNoTracking().Where(x => (from == null || x.Date >= from) && (to == null || x.Date <= to));
         var page = await q.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Skip(offset).Take(limit).ToListAsync(ct);
-        return new ActivityPage(page.Select(Metrics.Dto).ToList(), await q.CountAsync(ct), offset, limit);
+        return new ActivityPage(page.Select(Metrics.Summary).ToList(), await q.CountAsync(ct), offset, limit);
     }
 
-    private static async Task<Results<Ok<RunDetail>, NotFound>> Get(long id, AppDb db, CancellationToken ct)
+    private static async Task<Results<Ok<ActivityDetail>, NotFound>> Get(long id, AppDb db, CancellationToken ct)
     {
         var run = await db.Runs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (run is null)
             return TypedResults.NotFound();
-        var laps = await db.Laps.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index).ToListAsync(ct);
-        var samples = await db.Samples.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index).ToListAsync(ct);
+        var laps = await db.Laps.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index)
+            .Select(x => new LapDto(x.Index, x.DistanceKm, x.DurationSeconds, x.AverageHr, x.AverageCadence, x.AscentM, x.DescentM)).ToListAsync(ct);
+        var samples = await db.Samples.AsNoTracking().Where(x => x.RunId == id).OrderBy(x => x.Index)
+            .Select(x => new SampleDto(x.Timestamp, x.DistanceKm, x.HeartRate, x.Pace, x.ElevationM, x.Cadence)).ToListAsync(ct);
         var step = Math.Max(1, (int)Math.Ceiling(samples.Count / (double)MaxSamples));
-        return TypedResults.Ok(new RunDetail(Metrics.Dto(run), laps, samples.Where((_, i) => i % step == 0 || i == samples.Count - 1).ToList()));
+        return TypedResults.Ok(new ActivityDetail(Metrics.Summary(run), laps, samples.Where((_, i) => i % step == 0 || i == samples.Count - 1).ToList()));
     }
 }

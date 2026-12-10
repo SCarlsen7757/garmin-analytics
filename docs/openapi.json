@@ -276,7 +276,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunDetail"
+                  "$ref": "#/components/schemas/ActivityDetail"
                 }
               }
             }
@@ -338,6 +338,31 @@
   },
   "components": {
     "schemas": {
+      "ActivityDetail": {
+        "required": [
+          "activity",
+          "laps",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivitySummary"
+          },
+          "laps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LapDto"
+            }
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleDto"
+            }
+          }
+        }
+      },
       "ActivityPage": {
         "required": [
           "items",
@@ -350,7 +375,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RunDto"
+              "$ref": "#/components/schemas/ActivitySummary"
             }
           },
           "total": {
@@ -364,6 +389,70 @@
           "limit": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ActivitySummary": {
+        "required": [
+          "id",
+          "name",
+          "date",
+          "startedAt",
+          "distanceKm",
+          "durationSeconds",
+          "elevationM",
+          "averageHr",
+          "pace",
+          "detailStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "distanceKm": {
+            "type": "number",
+            "format": "double"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "elevationM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageHr": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "detailStatus": {
+            "$ref": "#/components/schemas/DetailStatus"
           }
         }
       },
@@ -393,7 +482,12 @@
           "month"
         ]
       },
-      "Capability": {
+      "CapabilityDto": {
+        "required": [
+          "name",
+          "status",
+          "checkedAt"
+        ],
         "type": "object",
         "properties": {
           "name": {
@@ -487,6 +581,66 @@
           "running",
           "completed"
         ]
+      },
+      "LapDto": {
+        "required": [
+          "index",
+          "distanceKm",
+          "durationSeconds",
+          "averageHr",
+          "averageCadence",
+          "ascentM",
+          "descentM"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distanceKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "durationSeconds": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageHr": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageCadence": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ascentM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "descentM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
       },
       "MetricDefinition": {
         "required": [
@@ -703,202 +857,6 @@
           }
         }
       },
-      "RunDetail": {
-        "required": [
-          "activity",
-          "laps",
-          "samples"
-        ],
-        "type": "object",
-        "properties": {
-          "activity": {
-            "$ref": "#/components/schemas/RunDto"
-          },
-          "laps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RunLap"
-            }
-          },
-          "samples": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RunSample"
-            }
-          }
-        }
-      },
-      "RunDto": {
-        "required": [
-          "id",
-          "name",
-          "date",
-          "startedAt",
-          "distanceKm",
-          "durationSeconds",
-          "elevationM",
-          "averageHr",
-          "pace",
-          "detailStatus"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string"
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "distanceKm": {
-            "type": "number",
-            "format": "double"
-          },
-          "durationSeconds": {
-            "type": "number",
-            "format": "double"
-          },
-          "elevationM": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "averageHr": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "pace": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "detailStatus": {
-            "$ref": "#/components/schemas/DetailStatus"
-          }
-        }
-      },
-      "RunLap": {
-        "type": "object",
-        "properties": {
-          "runId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "index": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "distanceKm": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "durationSeconds": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "averageHr": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "averageCadence": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "ascentM": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "descentM": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "RunSample": {
-        "type": "object",
-        "properties": {
-          "runId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "index": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "distanceKm": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "heartRate": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "pace": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "elevationM": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "cadence": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          }
-        }
-      },
       "RuntimeMetrics": {
         "required": [
           "startedAt",
@@ -952,6 +910,58 @@
           },
           "rowsPerMinute": {
             "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SampleDto": {
+        "required": [
+          "timestamp",
+          "distanceKm",
+          "heartRate",
+          "pace",
+          "elevationM",
+          "cadence"
+        ],
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "distanceKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "heartRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "elevationM": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cadence": {
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           }
         }
@@ -1068,7 +1078,7 @@
           "capabilities": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Capability"
+              "$ref": "#/components/schemas/CapabilityDto"
             }
           }
         }

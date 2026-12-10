@@ -6,17 +6,24 @@ public record MetricSeries(MetricDefinition Metric, List<Point> Points, List<Poi
 
 public record SeriesResponse(DateOnly From, DateOnly To, Bucket Bucket, DateOnly? ComparisonFrom, DateOnly? ComparisonTo, List<MetricSeries> Series);
 
-public record RunDto(long Id, string Name, DateOnly Date, DateTimeOffset StartedAt, double DistanceKm, double DurationSeconds, double? ElevationM, double? AverageHr, double? Pace, DetailStatus DetailStatus);
+// Responses use these records rather than EF entities, so storage can change without changing the API.
+public record ActivitySummary(long Id, string Name, DateOnly Date, DateTimeOffset StartedAt, double DistanceKm, double DurationSeconds, double? ElevationM, double? AverageHr, double? Pace, DetailStatus DetailStatus);
 
-public record ActivityPage(List<RunDto> Items, int Total, int Offset, int Limit);
+public record ActivityPage(List<ActivitySummary> Items, int Total, int Offset, int Limit);
 
-public record RunDetail(RunDto Activity, List<RunLap> Laps, List<RunSample> Samples);
+public record LapDto(int Index, double? DistanceKm, double? DurationSeconds, double? AverageHr, double? AverageCadence, double? AscentM, double? DescentM);
+
+public record SampleDto(DateTimeOffset Timestamp, double? DistanceKm, double? HeartRate, double? Pace, double? ElevationM, double? Cadence);
+
+public record ActivityDetail(ActivitySummary Activity, List<LapDto> Laps, List<SampleDto> Samples);
+
+public record CapabilityDto(string Name, CapabilityStatus Status, DateTimeOffset CheckedAt);
 
 public record Overview(DateOnly Today, DateOnly Last7DaysStart, Dictionary<string, Point?> Latest, double Last7DaysDistanceKm, double Last7DaysDurationSeconds, int Last7DaysRuns, double? Last7DaysElevationM, DateOnly? EarliestDate);
 
 public record AppConfig(string TimeZone);
 
-public record SyncStatus(bool Configured, DateTimeOffset? LastSuccess, string Phase, string? Error, bool Busy, bool HistoryComplete, DateOnly? HistoryCursor, List<Capability> Capabilities);
+public record SyncStatus(bool Configured, DateTimeOffset? LastSuccess, string Phase, string? Error, bool Busy, bool HistoryComplete, DateOnly? HistoryCursor, List<CapabilityDto> Capabilities);
 
 public record SyncRequest(bool IfStale = false);
 
