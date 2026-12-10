@@ -157,10 +157,19 @@ test("import progress shows in the header between syncs and per source on System
         ...fixture,
         historyStart: "2015-01-01",
         importProgress: 0.75,
+        phase: "Sleep · Checkpoint: 2020-06-30",
+        nextRetry: "2026-12-10T12:05:00Z",
+        runtime: { ...fixture.runtime, garmin: { requests: 412, failures: 2, rateLimits: 1 } },
         checkpoints: [
-          { name: "Sleep", status: "in progress", detail: "Checkpoint: 2020-06-30", progress: 0.5 },
-          { name: "HRV", status: "complete", detail: "Imported back to 2015-01-01", progress: 1 },
-          { name: "Weight", status: "retrying", detail: "Checkpoint: 2021-01-01", progress: 0.4 },
+          { name: "Sleep", status: "in progress", progress: 0.5, note: null },
+          { name: "HRV", status: "complete", progress: 1, note: null },
+          { name: "Weight", status: "retrying", progress: 0.4, note: null },
+          {
+            name: "Activity files",
+            status: "in progress",
+            progress: 0.9,
+            note: "3 without a readable file",
+          },
         ],
       },
     }),
@@ -179,11 +188,17 @@ test("import progress shows in the header between syncs and per source on System
   await expect(table.getByRole("row", { name: /HRV/ })).toHaveText(/HRV\s*Complete/);
   await expect(page.getByRole("progressbar", { name: "HRV imported" })).toHaveCount(0);
   await expect(table.getByRole("row", { name: /Weight/ })).toContainText("Retrying");
-  await expect(table).not.toContainText("Checkpoint");
+  await expect(table.getByRole("row", { name: /Activity files/ })).toContainText(
+    "3 without a readable file",
+  );
+  await expect(page.getByRole("list", { name: "Service health" })).toContainText("Next retry");
+  await expect(
+    page.getByText("412 requests · 2 failed · 1 rate limited since startup"),
+  ).toBeVisible();
   const availability = page.getByRole("table", { name: "Garmin data availability by source" });
   await expect(availability.getByRole("row")).toHaveText([
-    /HRV\s*Connected/,
     /Sleep\s*No records returned/,
+    /HRV\s*Available/,
     /Weight\s*Unavailable from Garmin/,
   ]);
 });

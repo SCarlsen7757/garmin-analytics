@@ -356,24 +356,10 @@ export interface components {
         ImportCheckpoint: {
             name: string;
             status: string;
-            detail: string;
             /** Format: double */
             progress: null | number;
+            note: null | string;
         };
-        ImportOperation: {
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: date-time */
-            completedAt: null | string;
-            phase: string;
-            status: string;
-            /** Format: double */
-            durationSeconds: number;
-            /** Format: int64 */
-            rowsWritten: number;
-        };
-        /** @enum {unknown} */
-        JobStatus: "queued" | "running" | "completed";
         LapDto: {
             /** Format: int32 */
             index: number;
@@ -462,12 +448,6 @@ export interface components {
             failures: number;
             /** Format: int64 */
             rateLimits: number;
-            /** Format: int64 */
-            retries: number;
-            /** Format: double */
-            averageMs: null | number;
-            /** Format: int64 */
-            bytes: number;
         };
         RunningInsightsResponse: {
             /** Format: date */
@@ -521,13 +501,7 @@ export interface components {
             uptimeSeconds: number;
             /** Format: date-time */
             lastHeartbeat: null | string;
-            current: null | components["schemas"]["ImportOperation"];
-            recentOperations: components["schemas"]["ImportOperation"][];
             garmin: components["schemas"]["RequestMetrics"];
-            /** Format: int64 */
-            rowsWritten: number;
-            /** Format: double */
-            rowsPerMinute: number;
         };
         SampleDto: {
             /** Format: date-time */
@@ -618,26 +592,9 @@ export interface components {
             backfill: components["schemas"]["BackfillProgress"][];
             capabilities: components["schemas"]["CapabilityDto"][];
         };
-        SystemJob: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            requestedAt: string;
-            /** Format: date-time */
-            completedAt: null | string;
-            status: components["schemas"]["JobStatus"];
-            /** Format: int32 */
-            attempts: number;
-            /** Format: date-time */
-            notBefore: string;
-            /** Format: double */
-            turnaroundSeconds: null | number;
-        };
         SystemStatus: {
             api: string;
             database: string;
-            /** Format: double */
-            databaseLatencyMs: number;
             worker: string;
             configured: boolean;
             /** Format: date-time */
@@ -647,22 +604,13 @@ export interface components {
             error: null | string;
             /** Format: date-time */
             lastSuccess: null | string;
-            /** Format: int32 */
-            queuedJobs: number;
-            /** Format: int32 */
-            runningJobs: number;
-            /** Format: int32 */
-            pendingFiles: number;
-            /** Format: int32 */
-            completedFiles: number;
-            /** Format: int32 */
-            unavailableFiles: number;
-            checkpoints: components["schemas"]["ImportCheckpoint"][];
-            jobs: components["schemas"]["SystemJob"][];
+            /** Format: date-time */
+            nextRetry: null | string;
             /** Format: date */
             historyStart: string;
             /** Format: double */
             importProgress: null | number;
+            checkpoints: components["schemas"]["ImportCheckpoint"][];
         };
         WeekdayAverage: {
             name: string;

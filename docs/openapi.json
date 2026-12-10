@@ -1039,8 +1039,8 @@
         "required": [
           "name",
           "status",
-          "detail",
-          "progress"
+          "progress",
+          "note"
         ],
         "type": "object",
         "properties": {
@@ -1050,62 +1050,20 @@
           "status": {
             "type": "string"
           },
-          "detail": {
-            "type": "string"
-          },
           "progress": {
             "type": [
               "null",
               "number"
             ],
             "format": "double"
-          }
-        }
-      },
-      "ImportOperation": {
-        "required": [
-          "startedAt",
-          "completedAt",
-          "phase",
-          "status",
-          "durationSeconds",
-          "rowsWritten"
-        ],
-        "type": "object",
-        "properties": {
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
           },
-          "completedAt": {
+          "note": {
             "type": [
               "null",
               "string"
-            ],
-            "format": "date-time"
-          },
-          "phase": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "durationSeconds": {
-            "type": "number",
-            "format": "double"
-          },
-          "rowsWritten": {
-            "type": "integer",
-            "format": "int64"
+            ]
           }
         }
-      },
-      "JobStatus": {
-        "enum": [
-          "queued",
-          "running",
-          "completed"
-        ]
       },
       "LapDto": {
         "required": [
@@ -1405,10 +1363,7 @@
         "required": [
           "requests",
           "failures",
-          "rateLimits",
-          "retries",
-          "averageMs",
-          "bytes"
+          "rateLimits"
         ],
         "type": "object",
         "properties": {
@@ -1421,21 +1376,6 @@
             "format": "int64"
           },
           "rateLimits": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "retries": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "averageMs": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "bytes": {
             "type": "integer",
             "format": "int64"
           }
@@ -1619,11 +1559,7 @@
           "startedAt",
           "uptimeSeconds",
           "lastHeartbeat",
-          "current",
-          "recentOperations",
-          "garmin",
-          "rowsWritten",
-          "rowsPerMinute"
+          "garmin"
         ],
         "type": "object",
         "properties": {
@@ -1642,32 +1578,8 @@
             ],
             "format": "date-time"
           },
-          "current": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ImportOperation"
-              }
-            ]
-          },
-          "recentOperations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportOperation"
-            }
-          },
           "garmin": {
             "$ref": "#/components/schemas/RequestMetrics"
-          },
-          "rowsWritten": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "rowsPerMinute": {
-            "type": "number",
-            "format": "double"
           }
         }
       },
@@ -2006,58 +1918,10 @@
           }
         }
       },
-      "SystemJob": {
-        "required": [
-          "id",
-          "requestedAt",
-          "completedAt",
-          "status",
-          "attempts",
-          "notBefore",
-          "turnaroundSeconds"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "requestedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "completedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "status": {
-            "$ref": "#/components/schemas/JobStatus"
-          },
-          "attempts": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "notBefore": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "turnaroundSeconds": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          }
-        }
-      },
       "SystemStatus": {
         "required": [
           "api",
           "database",
-          "databaseLatencyMs",
           "worker",
           "configured",
           "observedAt",
@@ -2065,15 +1929,10 @@
           "phase",
           "error",
           "lastSuccess",
-          "queuedJobs",
-          "runningJobs",
-          "pendingFiles",
-          "completedFiles",
-          "unavailableFiles",
-          "checkpoints",
-          "jobs",
+          "nextRetry",
           "historyStart",
-          "importProgress"
+          "importProgress",
+          "checkpoints"
         ],
         "type": "object",
         "properties": {
@@ -2082,10 +1941,6 @@
           },
           "database": {
             "type": "string"
-          },
-          "databaseLatencyMs": {
-            "type": "number",
-            "format": "double"
           },
           "worker": {
             "type": "string"
@@ -2116,37 +1971,12 @@
             ],
             "format": "date-time"
           },
-          "queuedJobs": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "runningJobs": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pendingFiles": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "completedFiles": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "unavailableFiles": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "checkpoints": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportCheckpoint"
-            }
-          },
-          "jobs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SystemJob"
-            }
+          "nextRetry": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "historyStart": {
             "type": "string",
@@ -2158,6 +1988,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportCheckpoint"
+            }
           }
         }
       },

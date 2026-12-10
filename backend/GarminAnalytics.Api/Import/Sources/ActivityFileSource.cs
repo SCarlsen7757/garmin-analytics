@@ -38,6 +38,11 @@ public sealed class ActivityFileSource(AppDb db, DetailImporter importer) : IImp
         return total == 0 ? null : (double)await db.Activities.CountAsync(x => x.DetailStatus != DetailStatus.Pending, ct) / total;
     }
 
+    // Activities whose file Garmin could not supply, or supplied in a format the importer cannot read.
+    public async Task<string?> NoteAsync(CancellationToken ct) =>
+        await db.Activities.CountAsync(x => x.DetailStatus == DetailStatus.Unavailable || x.DetailStatus == DetailStatus.UnsupportedFormat, ct) is var count and > 0
+            ? $"{count:N0} without a readable file" : null;
+
     public string Describe(SourceCheckpoint checkpoint) => "Laps and samples, newest first";
 
     private Task<List<Activity>> Pending(int count, CancellationToken ct) =>

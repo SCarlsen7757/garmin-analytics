@@ -3,13 +3,9 @@ using System.Text.Json;
 namespace GarminAnalytics;
 
 // Writes imported data: raw payloads, daily metrics and sleep windows.
-public sealed class ImportStore(AppDb db, TimeProvider time, SystemTelemetry? telemetry = null)
+public sealed class ImportStore(AppDb db, TimeProvider time)
 {
-    public async Task Save(CancellationToken ct)
-    {
-        var count = await db.SaveChangesAsync(ct);
-        telemetry?.Rows(count);
-    }
+    public Task Save(CancellationToken ct) => db.SaveChangesAsync(ct);
 
     public async Task Payload(string source, string key, string json, byte[]? file, int mapperVersion, CancellationToken ct)
     {

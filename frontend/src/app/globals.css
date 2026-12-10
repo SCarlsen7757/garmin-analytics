@@ -1056,7 +1056,6 @@ option {
 }
 td,
 .pagination,
-.system-facts dd,
 .stat-value,
 .period-stats dd {
   font-variant-numeric: tabular-nums;
@@ -1371,25 +1370,22 @@ td,
 .system-service span:last-child {
   color: var(--muted);
 }
-.system-facts {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 14px;
-  font-size: 0.8125rem;
-  margin: 0;
-}
-.system-facts dt {
-  color: var(--muted);
-}
-.system-facts dd {
-  margin: 0;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
 .system-phase {
-  font-size: 1.125rem;
-  line-height: 1.5;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.status-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.system-requests {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .import-progress {
   display: inline-flex;
@@ -1400,15 +1396,8 @@ td,
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.queue-progress {
-  width: 100%;
-  margin-top: 24px;
-}
 .import-progress progress {
   width: 120px;
-}
-.import-progress progress,
-.queue-progress {
   height: 6px;
   appearance: none;
   border: 0;
@@ -1416,17 +1405,14 @@ td,
   background: var(--border);
   overflow: hidden;
 }
-.import-progress progress::-webkit-progress-bar,
-.queue-progress::-webkit-progress-bar {
+.import-progress progress::-webkit-progress-bar {
   background: var(--border);
 }
-.import-progress progress::-webkit-progress-value,
-.queue-progress::-webkit-progress-value {
+.import-progress progress::-webkit-progress-value {
   background: var(--primary);
   border-radius: 3px;
 }
-.import-progress progress::-moz-progress-bar,
-.queue-progress::-moz-progress-bar {
+.import-progress progress::-moz-progress-bar {
   background: var(--primary);
   border-radius: 3px;
 }
@@ -1523,14 +1509,6 @@ td,
   .system-services {
     gap: 15px;
     padding: 16px;
-  }
-  .system-facts {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .system-facts dd {
-    text-align: left;
-    margin-bottom: 10px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

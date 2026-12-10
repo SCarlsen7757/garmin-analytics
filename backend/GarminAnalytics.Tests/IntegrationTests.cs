@@ -235,16 +235,14 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             db.Activities.Add(new() { Id = 992, Name = "Pending file", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
-        var telemetry = new SystemTelemetry(TimeProvider.System);
-        await using var services = Services(new FakeClient(), telemetry);
-        using var worker = Worker(services, telemetry);
+        await using var services = Services(new FakeClient());
+        using var worker = Worker(services);
         await worker.Tick(TestContext.Current.CancellationToken);
         await using var check = fixture.Db();
         Assert.Equal(DetailStatus.Unavailable, (await check.Activities.SingleAsync(TestContext.Current.CancellationToken)).DetailStatus);
-        Assert.Equal("completed", Assert.Single(telemetry.Snapshot().RecentOperations).Status);
-        Assert.True(telemetry.Snapshot().RowsWritten > 0);
-        await worker.Tick(TestContext.Current.CancellationToken);
-        Assert.Single(telemetry.Snapshot().RecentOperations); // Idle polling is not import work.
+        // The System page notes the activity Garmin had no file for.
+        await using var scope = services.CreateAsyncScope();
+        Assert.Equal("1 without a readable file", await scope.ServiceProvider.GetRequiredService<ActivityFileSource>().NoteAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -288,9 +286,9 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await using var scope = services.CreateAsyncScope();
         var status = await SystemEndpoints.Read(db, scope.ServiceProvider.GetRequiredService<ImportProgress>(), new ImportHistory(ImportHistory.Earliest), new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
         Assert.Equal("connected", status.Database);
-        Assert.Equal(1, status.PendingFiles);
         Assert.Equal(6, status.Checkpoints.Count);
-        Assert.Equal("Checkpoint: 2026-09-01", status.Checkpoints.Single(x => x.Name == "Sleep").Detail);
+        Assert.Equal("in progress", status.Checkpoints.Single(x => x.Name == "Sleep").Status);
+        Assert.Null(status.Checkpoints.Single(x => x.Name == "Activity files").Note);
         Assert.Equal("pending", status.Checkpoints.Single(x => x.Name == "Activity files").Status);
         // One activity, its file still pending; sleep has reached September of this year out of history back to 2000.
         Assert.Equal(0, status.Checkpoints.Single(x => x.Name == "Activity files").Progress);
@@ -298,9 +296,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         Assert.Equal(1, status.Checkpoints.Single(x => x.Name == "HRV").Progress);
         Assert.InRange(status.ImportProgress!.Value, 0.5, 0.99);
         Assert.Equal(ImportHistory.Earliest, status.HistoryStart);
-        Assert.Single(status.Jobs);
-        Assert.True(status.Jobs[0].TurnaroundSeconds >= 120);
-        Assert.Equal(0, status.QueuedJobs);
+        Assert.Null(status.NextRetry);
         Assert.Equal(1, await db.Jobs.CountAsync(TestContext.Current.CancellationToken));
         var json = JsonSerializer.Serialize(status);
         Assert.DoesNotContain("Private route name", json);
@@ -564,6 +560,11 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         var job = await check.Jobs.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(JobStatus.Queued, job.Status);
         Assert.True(job.NotBefore > DateTimeOffset.UtcNow.AddSeconds(30));
+        // System shows the failed source as retrying and when the next attempt is due.
+        await using var scope = services.CreateAsyncScope();
+        var status = await SystemEndpoints.Read(check, scope.ServiceProvider.GetRequiredService<ImportProgress>(), new ImportHistory(ImportHistory.Earliest), new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
+        Assert.Equal("retrying", status.Checkpoints.Single(x => x.Name == "HRV").Status);
+        Assert.Equal(job.NotBefore, status.NextRetry);
     }
 
     [Fact]

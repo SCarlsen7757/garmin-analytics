@@ -6,7 +6,7 @@ Garmin Analytics is a self-hosted dashboard for one person's running, sleep, and
 - **Running** shows your run history, weekly and monthly trends, and lap details. It also charts pace, heart rate, and elevation using data from FIT files.
 - **Sleep and health** shows sleep duration, score, stages, and timing alongside resting heart rate, heart rate variability (HRV), stress, Body Battery, steps, and weight.
 - **Explorer** lets you view trends, compare readings from the same day, and see how values are distributed.
-- **System** shows service health, import progress, and which kinds of Garmin data are available.
+- **System** shows service health, the last refresh and any scheduled retry, import progress, which kinds of Garmin data are available, and how many Garmin requests failed or were rate limited since the backend started.
 
 The dashboard refreshes its data every hour. It also refreshes when you open a page with stale data or start a manual sync. Open pages reload their charts when a sync finishes, and at most once a minute while an import adds history, so they do not poll for new data.
 

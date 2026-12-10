@@ -12,49 +12,28 @@ public class SystemTelemetryTests
     }
 
     [Fact]
-    public void OperationsReportElapsedTimeRowsAndBoundedHistory()
+    public void UptimeAndHeartbeatFollowTheClock()
     {
         var clock = new Clock();
         var telemetry = new SystemTelemetry(clock);
-        telemetry.Begin("Discovery");
-        telemetry.Rows(12);
+        Assert.Null(telemetry.Snapshot().LastHeartbeat);
         telemetry.Heartbeat();
         clock.Now = clock.Now.AddSeconds(30);
-        var active = telemetry.Snapshot();
-        Assert.Equal(30, active.Current!.DurationSeconds);
-        Assert.Equal(12, active.Current.RowsWritten);
-        Assert.Equal(24, active.RowsPerMinute);
-        telemetry.Phase("File processing");
-        telemetry.End("failed");
-        var operation = Assert.Single(telemetry.Snapshot().RecentOperations);
-        Assert.Equal("failed", operation.Status);
-        Assert.Equal("File processing", operation.Phase);
-        Assert.Null(telemetry.Snapshot().Current);
-        for (var i = 0; i < 35; i++)
-        {
-            telemetry.Begin("Batch");
-            telemetry.Rows(1);
-            telemetry.End("completed");
-        }
-        Assert.Equal(30, telemetry.Snapshot().RecentOperations.Count);
-        Assert.All(telemetry.Snapshot().RecentOperations, x => Assert.Equal(1, x.RowsWritten));
+        var snapshot = telemetry.Snapshot();
+        Assert.Equal(30, snapshot.UptimeSeconds);
+        Assert.Equal(new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero), snapshot.LastHeartbeat);
     }
 
     [Fact]
-    public void RequestCountersDistinguishFailuresRateLimitsAndRetries()
+    public void RequestCountersDistinguishFailuresAndRateLimits()
     {
         var telemetry = new SystemTelemetry(new Clock());
-        Assert.Null(telemetry.Snapshot().Garmin.AverageMs);
-        telemetry.Request(100, 200, 1000);
-        telemetry.Request(200, 429, 0);
-        telemetry.Request(300, 0, 0);
-        telemetry.Retry();
+        telemetry.Request(200);
+        telemetry.Request(429);
+        telemetry.Request(0);
         var metrics = telemetry.Snapshot().Garmin;
         Assert.Equal(3, metrics.Requests);
         Assert.Equal(2, metrics.Failures);
         Assert.Equal(1, metrics.RateLimits);
-        Assert.Equal(1, metrics.Retries);
-        Assert.Equal(200, metrics.AverageMs);
-        Assert.Equal(1000, metrics.Bytes);
     }
 }

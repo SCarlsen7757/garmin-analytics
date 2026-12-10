@@ -24,6 +24,8 @@ public interface IImportSource
     // The share of this source's history imported so far, from 0 to 1, or null when it cannot be told.
     // It changes only when a step imports something, never with the clock alone, so polling clients can compare it.
     Task<double?> ProgressAsync(SourceCheckpoint checkpoint, bool hasWork, DateOnly today, CancellationToken ct) => Task.FromResult<double?>(hasWork ? null : 1);
+    // A short remark shown beside the source on the System page, or null.
+    Task<string?> NoteAsync(CancellationToken ct) => Task.FromResult<string?>(null);
 }
 
 // How far back history is imported: GARMIN_HISTORY_START, or the earliest day the import reaches.

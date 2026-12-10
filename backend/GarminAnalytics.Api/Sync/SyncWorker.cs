@@ -53,12 +53,10 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
             var next = sources.Where(x => x.HasWork).OrderBy(x => x.Source.Priority).ThenBy(x => x.Checkpoint.LastSuccess ?? DateTimeOffset.MinValue).FirstOrDefault();
             if (job is null && next is null)
                 return;
-            telemetry?.Begin(state.Phase);
             SourceProgress? active = null;
             async Task Phase(string phase)
             {
                 state.Phase = phase;
-                telemetry?.Phase(phase);
                 await db.SaveChangesAsync(ct);
             }
             try
@@ -101,17 +99,13 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                 if (idle)
                     state.Phase = "Up to date";
                 await db.SaveChangesAsync(ct);
-                telemetry?.End("completed");
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                telemetry?.End("interrupted");
                 throw;
             }
             catch (Exception e)
             {
-                telemetry?.Retry();
-                telemetry?.End("failed");
                 state.Error = e is GarminException ge ? ge.Message : "Import paused. A network or data error occurred, and it will retry automatically.";
                 state.Phase = "Waiting to retry";
                 // The failed source keeps its checkpoint where it was, so the step is retried rather than skipped.
