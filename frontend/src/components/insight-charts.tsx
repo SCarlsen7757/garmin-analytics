@@ -25,15 +25,11 @@ import type { DisplayKind } from "@/lib/api";
 import { dateLabel, shift } from "@/lib/dates";
 import { displayLabel, formatNumber, shortWeekdays, weekdays } from "@/lib/format";
 import {
-  comparisonDates,
   distribution,
   pairReadings,
   pairNextDay,
   calorieSplit,
   weekdayAverage,
-  runPacePairs,
-  weeklyRhythm,
-  runStartWindows,
   sleepWindows,
   sleepComposition,
   stressBeforeSleep,
@@ -43,7 +39,6 @@ import {
   type Pair,
 } from "@/lib/insight-data";
 import { chartTheme } from "@/lib/chart-theme";
-import { useTimeZoneConfig } from "@/lib/time-zone";
 import { ChartFigure, type ChartTable } from "./chart";
 import { ChartError, fitBars, prefersReducedMotion, useECharts } from "./echart";
 
@@ -100,23 +95,6 @@ function readingPairs(first: Reading[], second: Reading[], nextDay = false) {
     x: left.get(date),
     y: right.get(nextDay ? shift(date, 1) : date),
   }));
-}
-
-async function loadRuns(selection: { from: string; to: string }, signal: AbortSignal) {
-  const items = new Map<number, Schema<"ActivitySummary">>();
-  let offset = 0;
-  while (true) {
-    const page = await unwrap(
-      api.GET("/api/activities", {
-        signal,
-        params: { query: { ...selection, sport: "running", offset, limit: 100 } },
-      }),
-    );
-    page.items.forEach((item) => items.set(item.id, item));
-    offset += page.items.length;
-    if (!page.items.length || offset >= page.total) break;
-  }
-  return [...items.values()];
 }
 
 async function loadDaily(ids: string[], selection: Selection, signal: AbortSignal): Promise<Daily> {
@@ -548,10 +526,11 @@ function sleepTimeline(data: Daily) {
   };
 }
 
-function lengthSpread(data: Groups<Schema<"ActivitySummary">>) {
+type RunPoint = Schema<"RunPoint">;
+function lengthSpread(data: Groups<RunPoint>) {
   const theme = chartTheme();
   const groups = [data.current, data.previous].map((runs) =>
-    runs.filter((r) => Number.isFinite(r.distanceKm) && r.distanceKm > 0),
+    runs.filter((r): r is RunPoint & { distanceKm: number } => r.distanceKm != null),
   );
   const compare = data.previous.length > 0;
   const count = compare ? 2 : 1;
@@ -623,15 +602,14 @@ function lengthSpread(data: Groups<Schema<"ActivitySummary">>) {
     tables: periodTables(data, [{ label: "Distance (km)" }], (run) => ({
       date: run.date,
       label: `${dateLabel(run.date)} · ${run.name}`,
-      values: [run.distanceKm > 0 ? run.distanceKm : null],
+      values: [run.distanceKm],
     })),
     summary: `Distance of ${groups[0].length} current runs${compare ? ` and ${groups[1].length} comparison runs` : ""}.`,
   };
 }
 
-function rhythmChart(runs: Schema<"ActivitySummary">[]) {
+function rhythmChart(recorded: Schema<"WeekdayShare">[]) {
   const theme = chartTheme();
-  const recorded = weeklyRhythm(runs);
   const totalRuns = recorded.reduce((sum, day) => sum + day.runs, 0);
   if (!totalRuns) return { option: {}, hasData: false, subtitle: "0 runs" };
   const frequency = (count: number) => (count / totalRuns) * 100;
@@ -721,9 +699,8 @@ function rhythmChart(runs: Schema<"ActivitySummary">[]) {
   };
 }
 
-function startTimeChart(runs: Schema<"ActivitySummary">[], timeZone: string) {
+function startTimeChart(windows: Schema<"StartWindow">[], timeZone: string) {
   const theme = chartTheme();
-  const windows = runStartWindows(runs, timeZone);
   const count = windows.reduce((sum, window) => sum + window.count, 0);
   if (!count) return { option: {}, hasData: false, subtitle: "0 runs" };
   const outer = Math.max(
@@ -804,49 +781,27 @@ function RunningInsights({
   selection: Selection;
   view?: RunningView;
 }) {
-  const config = useTimeZoneConfig();
-  const timeZone = config.data?.timeZone;
+  // The backend pairs each run's readings and groups start times in the configured zone.
   const result = useQuery({
     queryKey: ["series", "running-insights", selection.from, selection.to, selection.comparison],
-    queryFn: async ({ signal }) => {
-      const previous = comparisonDates(selection.from, selection.to, selection.comparison);
-      const [current, comparison] = await Promise.all([
-        loadRuns({ from: selection.from, to: selection.to }, signal),
-        previous ? loadRuns(previous, signal) : Promise.resolve([]),
-      ]);
-      return { current, previous: comparison };
-    },
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/insights/running", { signal, params: { query: selection } })),
     placeholderData: keepPreviousData,
     refetchInterval: 60000,
   });
   const charts = useMemo(() => {
     const theme = chartTheme();
-    const data = result.data ?? { current: [], previous: [] };
-    const pairs = (runs: Schema<"ActivitySummary">[]) =>
-      runs.flatMap((r) =>
-        r.pace != null &&
-        Number.isFinite(r.pace) &&
-        r.pace > 0 &&
-        r.averageHr != null &&
-        Number.isFinite(r.averageHr) &&
-        r.averageHr > 0
-          ? [{ date: r.date, name: r.name, x: r.pace, y: r.averageHr }]
-          : [],
-      );
-    const groups = { current: pairs(data.current), previous: pairs(data.previous) };
-    const observations = (
-      map: (run: Schema<"ActivitySummary">) => { x?: number | null; y?: number | null },
-    ) => ({
+    const insights = result.data;
+    const empty = { runs: [], heartRate: [], distance: [], climbing: [] };
+    const [current, previous] = [insights?.current ?? empty, insights?.comparison ?? empty];
+    const data = { current: current.runs, previous: previous.runs };
+    const groups = { current: current.heartRate, previous: previous.heartRate };
+    const observations = (map: (run: RunPoint) => { x?: number | null; y?: number | null }) => ({
       current: data.current.map((run) => ({ date: run.date, name: run.name, ...map(run) })),
       previous: data.previous.map((run) => ({ date: run.date, name: run.name, ...map(run) })),
     });
-    const positive = (value: number | null | undefined) =>
-      value != null && value > 0 ? value : null;
     const paceRelationship = (measure: "distance" | "climbing", unit: string, color: string) => {
-      const paired = {
-        current: runPacePairs(data.current, measure),
-        previous: runPacePairs(data.previous, measure),
-      };
+      const paired = { current: current[measure], previous: previous[measure] };
       return {
         ...scatter(paired, unit, "min/km", color, {
           yFormat: (v) => displayLabel(v, "pace"),
@@ -856,37 +811,29 @@ function RunningInsights({
             "Pace (min/km)",
           ],
           readings: observations((run) => ({
-            x:
-              measure === "distance"
-                ? positive(run.distanceKm)
-                : run.distanceKm > 0 && run.elevationM != null && run.elevationM >= 0
-                  ? run.elevationM / run.distanceKm
-                  : null,
-            y: positive(run.pace),
+            x: measure === "distance" ? run.distanceKm : run.climbPerKm,
+            y: run.pace,
           })),
         }),
         subtitle: `${paired.current.length} runs`,
       };
     };
-    const lengths = data.current
-      .map((r) => r.distanceKm)
-      .filter((v) => Number.isFinite(v) && v > 0)
-      .sort((a, b) => a - b);
+    const lengths = data.current.filter((r) => r.distanceKm != null);
     return {
       paceSubtitle: `${groups.current.length} runs`,
       lengthSubtitle: `${lengths.length} runs`,
       scatter: scatter(groups, "min/km", "bpm", theme.primary, {
         xFormat: (v) => displayLabel(v, "pace"),
         headers: ["Pace (min/km)", "Heart rate (bpm)"],
-        readings: observations((run) => ({ x: positive(run.pace), y: positive(run.averageHr) })),
+        readings: observations((run) => ({ x: run.pace, y: run.averageHr })),
       }),
       distance: lengthSpread(data),
       distancePace: paceRelationship("distance", "km", theme.blue),
       climbingPace: paceRelationship("climbing", "m ascent/km", theme.warn),
-      rhythm: rhythmChart(data.current),
-      startTime: timeZone ? startTimeChart(data.current, timeZone) : null,
+      rhythm: rhythmChart(insights?.rhythm ?? []),
+      startTime: startTimeChart(insights?.startWindows ?? [], insights?.timeZone ?? ""),
     };
-  }, [result.data, timeZone]);
+  }, [result.data]);
   return (
     <>
       {view !== "run-lengths" && view !== "patterns" && (
@@ -914,19 +861,7 @@ function RunningInsights({
       {(view === "all" || view === "patterns") && (
         <>
           <Panel title="Weekly running rhythm" result={result} {...charts.rhythm} />
-          <Panel
-            title="When you start running"
-            result={{
-              isLoading: result.isLoading || config.isPending,
-              isError: result.isError || config.isError,
-              isPlaceholderData: result.isPlaceholderData,
-              refetch: () => {
-                if (config.isError) config.refetch();
-                if (result.isError) result.refetch();
-              },
-            }}
-            {...(charts.startTime ?? { option: {}, hasData: false })}
-          />
+          <Panel title="When you start running" result={result} {...charts.startTime} />
         </>
       )}
     </>

@@ -624,7 +624,7 @@ function Home({ overview, period }: { overview?: Schema<"Overview">; period: str
           Loading running summary…
         </div>
       )}
-      {end && <WeeklyStreak end={end} earliest={overview?.earliestDate} />}
+      {end && <WeeklyStreak end={end} />}
       <div className="stat-grid">
         <Stat
           label="Latest sleep"

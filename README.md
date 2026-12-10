@@ -78,6 +78,8 @@ Each kind of data (running activities, all-day health, sleep, HRV, weight, and a
 - Pace is total timer duration divided by total distance. Average running heart rate weights each run by its duration and includes only runs with heart rate data.
 - Bedtime and wake time are calculated from when each night of sleep started and ended, in the configured time zone, so changing `TZ` applies to all history without a new import. The dashboard averages bedtime as hours since noon, so bedtimes on either side of midnight are averaged together correctly.
 - Weekly and monthly summaries include partial weeks and months at the start and end of the selected period.
+- Running insights group runs by the weekday of their activity date and by four-hour windows of their start time in the configured time zone. Scatter plots leave out runs that are missing either reading, and climbing per kilometre is shown only for runs with recorded ascent.
+- The weekly streak counts consecutive weeks with at least one run, across the whole imported history. The current week only extends the streak; it does not break it until the week is over.
 - Garmin returns weight in grams despite the units in its schema. The backend treats weight values above 1,000 as grams and converts them to kilograms.
 
 ## Development

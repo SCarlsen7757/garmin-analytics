@@ -2,40 +2,33 @@
 import { Fragment, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api";
-import { dateLabel, shift } from "@/lib/dates";
+import { dateLabel, shift, weekStart } from "@/lib/dates";
 import { moveInGrid } from "@/lib/grid-navigation";
-import { runningStreak, weekStart } from "@/lib/running-streak";
 import { useFitColumns } from "@/lib/use-fit-columns";
 import { Button } from "@/components/ui/button";
 
-export default function WeeklyStreak({ end, earliest }: { end: string; earliest?: string | null }) {
+export default function WeeklyStreak({ end }: { end: string }) {
   // The panel always renders, so the column count is known before the data arrives.
   const [measure, , fit] = useFitColumns<HTMLElement>(4);
   const [selected, setSelected] = useState("");
   // The one week in the tab order. Arrow keys move it, and it follows focus.
   const [active, setActive] = useState("");
-  const current = weekStart(end);
   // As many recent weeks as fit the panel, and narrow screens show fewer instead
-  // of scrolling. The streak count still uses the full history fetched below.
+  // of scrolling. The backend counts the streak over the whole history.
   const columns = Math.max(1, fit || 52);
-  const visibleStart = shift(current, -(columns - 1) * 7);
-  const from = earliest && earliest < visibleStart ? earliest : visibleStart;
   const result = useQuery({
-    queryKey: ["series", "weekly-streak", from, end],
+    queryKey: ["series", "weekly-streak", columns, end],
     queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/api/series", {
-          signal,
-          params: { query: { metrics: "runs", from, to: end, bucket: "week", comparison: "none" } },
-        }),
-      ),
+      unwrap(api.GET("/api/insights/streak", { signal, params: { query: { weeks: columns } } })),
     // Wait for the measured column count, so the range is not fetched twice.
     enabled: fit > 0,
     placeholderData: keepPreviousData,
     refetchInterval: 60000,
   });
-  const points = result.data?.series[0]?.points ?? [];
-  const readings = new Map(points.map((p) => [p.date, p.value]));
+  // The server's current week anchors the strip, so its weeks and the count always line up.
+  const current = result.data?.currentWeek ?? weekStart(end);
+  const visibleStart = shift(current, -(columns - 1) * 7);
+  const readings = new Map(result.data?.weeks.map((w) => [w.date, w.runs]));
   const label = (date: string) => {
     const count = readings.get(date);
     return `Week of ${dateLabel(date)}: ${count == null ? "No recorded runs" : `${count} ${count === 1 ? "run" : "runs"}`}`;
@@ -68,9 +61,7 @@ export default function WeeklyStreak({ end, earliest }: { end: string; earliest?
     <section ref={measure} className="panel weekly-streak">
       <div className="calendar-heading">
         <h2>Weekly streak</h2>
-        {result.isSuccess && (
-          <strong className="streak-count">{runningStreak(points, end)} weeks</strong>
-        )}
+        {result.isSuccess && <strong className="streak-count">{result.data.streak} weeks</strong>}
         <span role="status">{selected ? label(selected) : ""}</span>
       </div>
       {result.isError ? (

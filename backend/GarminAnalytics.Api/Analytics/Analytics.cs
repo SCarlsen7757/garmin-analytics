@@ -7,10 +7,14 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
     // One request can chart a whole page group, such as every sleep stage and its timing.
     public const int MaxMetrics = 12;
     public DateOnly Today => calendar.Today;
+    public static void ValidateRange(DateOnly from, DateOnly to, DateOnly today)
+    {
+        if (from > to || from < new DateOnly(2000, 1, 1) || to > today.AddDays(1))
+            throw new RequestValidationException("Invalid date range (2000 onwards, through today).");
+    }
     public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, Bucket bucket, Comparison comparison, CancellationToken ct)
     {
-        if (from > to || from < new DateOnly(2000, 1, 1) || to > Today.AddDays(1))
-            throw new RequestValidationException("Invalid date range (2000 onwards, through today).");
+        ValidateRange(from, to, Today);
         var definitions = ids.Split(',').Distinct().Select(Metrics.Get).ToList();
         if (definitions.Count is < 1 or > MaxMetrics)
             throw new RequestValidationException($"Select between 1 and {MaxMetrics} metrics.");

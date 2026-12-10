@@ -12,6 +12,7 @@ async function sampleAnalytics(page: Page) {
         busy: false,
         historyComplete: true,
         capabilities: [],
+        backfill: [],
       },
     }),
   );
@@ -106,6 +107,21 @@ test("Overview streak and narrow grouped bars stay compact and readable", async 
           points: weekly.map((p) => ({ ...p, value: id === "distance" ? p.value * 5 : p.value })),
           comparison: [],
         })),
+      },
+    });
+  });
+  // Fourteen consecutive weeks with runs, ending in the current week of 26 October.
+  await page.route("**/api/insights/streak?**", (route) => {
+    const weeks = Number(new URL(route.request().url()).searchParams.get("weeks"));
+    return route.fulfill({
+      json: {
+        currentWeek: "2026-10-26",
+        streak: 14,
+        weeks: Array.from({ length: weeks }, (_, i) => {
+          const date = shift("2026-10-26", -7 * (weeks - 1 - i));
+          const index = (Date.parse(date) - Date.parse("2026-07-27")) / (7 * 86400000);
+          return { date, runs: index >= 0 ? (index % 4) + 1 : null };
+        }),
       },
     });
   });
@@ -231,10 +247,10 @@ test("running calendar and nightly sleep stacks support daily data and mobile la
   await expect(light.getByRole("columnheader", { name: "Light sleep (h)" })).toBeVisible();
   await expect(light.getByRole("row", { name: "2026-10-13 No reading" })).toBeVisible();
   await disclosure.click();
+  // All three stages come from one daily request.
   expect(
-    queries.some((q) => q.get("metrics") === "light,deep" && q.get("bucket") === "day"),
+    queries.some((q) => q.get("metrics") === "light,deep,rem" && q.get("bucket") === "day"),
   ).toBeTruthy();
-  expect(queries.some((q) => q.get("metrics") === "rem" && q.get("bucket") === "day")).toBeTruthy();
   await stages.screenshot({ path: "test-results/sleep-stages-mobile.png" });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

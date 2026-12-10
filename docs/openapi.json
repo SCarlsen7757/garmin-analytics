@@ -187,6 +187,109 @@
         }
       }
     },
+    "/api/insights/running": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "operationId": "GetRunningInsights",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "comparison",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "none",
+                "previous",
+                "year"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningInsightsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insights/streak": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "operationId": "GetRunningStreak",
+        "parameters": [
+          {
+            "name": "weeks",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreakResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/activities": {
       "get": {
         "tags": [
@@ -904,6 +1007,179 @@
           }
         }
       },
+      "RunningInsightsResponse": {
+        "required": [
+          "from",
+          "to",
+          "comparisonFrom",
+          "comparisonTo",
+          "timeZone",
+          "current",
+          "comparison",
+          "rhythm",
+          "startWindows"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "comparisonFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "comparisonTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/RunningPeriod"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/RunningPeriod"
+          },
+          "rhythm": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekdayShare"
+            }
+          },
+          "startWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartWindow"
+            }
+          }
+        }
+      },
+      "RunningPeriod": {
+        "required": [
+          "runs",
+          "heartRate",
+          "distance",
+          "climbing"
+        ],
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunPoint"
+            }
+          },
+          "heartRate": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunPair"
+            }
+          },
+          "distance": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunPair"
+            }
+          },
+          "climbing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunPair"
+            }
+          }
+        }
+      },
+      "RunPair": {
+        "required": [
+          "date",
+          "name",
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "name": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RunPoint": {
+        "required": [
+          "id",
+          "name",
+          "date",
+          "distanceKm",
+          "pace",
+          "averageHr",
+          "climbPerKm"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "distanceKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pace": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageHr": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "climbPerKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "RuntimeMetrics": {
         "required": [
           "startedAt",
@@ -1054,6 +1330,71 @@
             "items": {
               "$ref": "#/components/schemas/MetricSeries"
             }
+          }
+        }
+      },
+      "StartWindow": {
+        "required": [
+          "name",
+          "count",
+          "share"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "share": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "StreakResponse": {
+        "required": [
+          "currentWeek",
+          "streak",
+          "weeks"
+        ],
+        "type": "object",
+        "properties": {
+          "currentWeek": {
+            "type": "string",
+            "format": "date"
+          },
+          "streak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StreakWeek"
+            }
+          }
+        }
+      },
+      "StreakWeek": {
+        "required": [
+          "date",
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "runs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -1270,6 +1611,32 @@
             }
           }
         }
+      },
+      "WeekdayShare": {
+        "required": [
+          "name",
+          "seconds",
+          "runs",
+          "share"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "share": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       }
     }
   },
@@ -1279,6 +1646,9 @@
     },
     {
       "name": "Analytics"
+    },
+    {
+      "name": "Insights"
     },
     {
       "name": "Sync"
