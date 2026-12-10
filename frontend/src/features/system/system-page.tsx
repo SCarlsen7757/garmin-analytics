@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api";
 import { useTimeZone, zoneLabel } from "@/lib/time-zone";
 import { elapsedLabel, timestampLabel } from "@/lib/format";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 
 function Facts({ items }: { items: [string, React.ReactNode][] }) {
   return (
