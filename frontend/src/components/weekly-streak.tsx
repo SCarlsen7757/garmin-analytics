@@ -13,11 +13,9 @@ export default function WeeklyStreak({ end }: { end: string }) {
   const [selected, setSelected] = useState("");
   // The one week in the tab order. Arrow keys move it, and it follows focus.
   const [active, setActive] = useState("");
-  const current = weekStart(end);
   // As many recent weeks as fit the panel, and narrow screens show fewer instead
   // of scrolling. The backend counts the streak over the whole history.
   const columns = Math.max(1, fit || 52);
-  const visibleStart = shift(current, -(columns - 1) * 7);
   const result = useQuery({
     queryKey: ["series", "weekly-streak", columns, end],
     queryFn: ({ signal }) =>
@@ -27,6 +25,9 @@ export default function WeeklyStreak({ end }: { end: string }) {
     placeholderData: keepPreviousData,
     refetchInterval: 60000,
   });
+  // The server's current week anchors the strip, so its weeks and the count always line up.
+  const current = result.data?.currentWeek ?? weekStart(end);
+  const visibleStart = shift(current, -(columns - 1) * 7);
   const readings = new Map(result.data?.weeks.map((w) => [w.date, w.runs]));
   const label = (date: string) => {
     const count = readings.get(date);

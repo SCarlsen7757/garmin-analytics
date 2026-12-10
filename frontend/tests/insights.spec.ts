@@ -81,7 +81,9 @@ async function fixtures(page: Page) {
         json: {
           configured: true,
           busy: false,
+          historyComplete: true,
           capabilities: [],
+          backfill: [],
           error: null,
           lastSuccess: "2026-10-27T08:00:00Z",
         },
@@ -191,9 +193,7 @@ async function fixtures(page: Page) {
   return requests;
 }
 
-test("insights render across pages with pagination, comparisons, and mobile layouts", async ({
-  page,
-}) => {
+test("insights render across pages with comparisons and mobile layouts", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -241,10 +241,11 @@ test("insights render across pages with pagination, comparisons, and mobile layo
       await expect(starts.getByRole("row", { name: "08–12 101 100" })).toBeVisible();
       await starts.getByText("Show data as table").click();
     }
-    if (route === "running")
-      expect(
-        requests.some((q) => q.get("limit") === "100" && q.get("offset") === "100"),
-      ).toBeTruthy();
+    // The backend answers for the whole period, so the browser no longer pages through activities.
+    if (route === "running") {
+      expect(requests.some((q) => q.get("limit") === "100")).toBeFalsy();
+      expect(requests.some((q) => q.has("comparison") && !q.has("metrics"))).toBeTruthy();
+    }
     await expect(page.getByLabel("Comparison", { exact: true })).toHaveCount(0);
     await expect(page.locator(".insight-panel canvas")).toHaveCount(count);
     await expect(page.locator(".insight-panel .chart-loading")).toHaveCount(0);
@@ -265,11 +266,16 @@ test("insights render across pages with pagination, comparisons, and mobile layo
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBeTruthy();
   }
+  // Each insight page loads its daily readings in one request.
   expect(
-    requests.some((q) => q.get("metrics") === "bedtime,wakeTime" && q.get("bucket") === "day"),
+    requests.some(
+      (q) => q.get("metrics")?.startsWith("bedtime,wakeTime,") && q.get("bucket") === "day",
+    ),
   ).toBeTruthy();
   expect(
-    requests.some((q) => q.get("metrics") === "hrv,restingHr" && q.get("bucket") === "day"),
+    requests.some(
+      (q) => q.get("metrics")?.startsWith("hrv,restingHr,") && q.get("bucket") === "day",
+    ),
   ).toBeTruthy();
   expect(errors).toEqual([]);
 });

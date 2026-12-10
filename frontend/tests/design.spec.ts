@@ -12,6 +12,7 @@ async function sampleAnalytics(page: Page) {
         busy: false,
         historyComplete: true,
         capabilities: [],
+        backfill: [],
       },
     }),
   );
@@ -246,10 +247,10 @@ test("running calendar and nightly sleep stacks support daily data and mobile la
   await expect(light.getByRole("columnheader", { name: "Light sleep (h)" })).toBeVisible();
   await expect(light.getByRole("row", { name: "2026-10-13 No reading" })).toBeVisible();
   await disclosure.click();
+  // All three stages come from one daily request.
   expect(
-    queries.some((q) => q.get("metrics") === "light,deep" && q.get("bucket") === "day"),
+    queries.some((q) => q.get("metrics") === "light,deep,rem" && q.get("bucket") === "day"),
   ).toBeTruthy();
-  expect(queries.some((q) => q.get("metrics") === "rem" && q.get("bucket") === "day")).toBeTruthy();
   await stages.screenshot({ path: "test-results/sleep-stages-mobile.png" });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
