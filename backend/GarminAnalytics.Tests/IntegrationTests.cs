@@ -185,6 +185,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     private sealed class FakeClient : IGarminClient
     {
         public bool FailHrv;
+        public bool EmptyHrv;
         public bool DenyWeight;
         public int ActivityCalls;
         public int Downloads;
@@ -199,6 +200,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         public Task<JsonElement?> Json(string path, CancellationToken ct)
         {
             Paths.Add(path);
+            if (path.Contains("hrv") && EmptyHrv)
+                return Task.FromResult<JsonElement?>(null);
             if (path.Contains("hrv") && FailHrv)
                 throw new GarminException(429, "Limited", TimeSpan.FromSeconds(60));
             if (path.Contains("weight") && DenyWeight)
@@ -561,6 +564,22 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         var job = await check.Jobs.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(JobStatus.Queued, job.Status);
         Assert.True(job.NotBefore > DateTimeOffset.UtcNow.AddSeconds(30));
+    }
+
+    [Fact]
+    public async Task AnEmptyHistoryWindowDoesNotHideACapabilityThatReturnedData()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        var client = new FakeClient { EmptyHrv = true };
+        var hrv = NewImport(db, client).Hrv;
+        await hrv.RefreshAsync(new(2007, 1, 1), new(2007, 1, 31), TestContext.Current.CancellationToken);
+        Assert.Equal(CapabilityStatus.AvailableNoData, (await db.Capabilities.SingleAsync(TestContext.Current.CancellationToken)).Status);
+        client.EmptyHrv = false;
+        await hrv.RefreshAsync(new(2026, 10, 25), new(2026, 10, 25), TestContext.Current.CancellationToken);
+        client.EmptyHrv = true;
+        await hrv.RefreshAsync(new(2007, 1, 1), new(2007, 1, 31), TestContext.Current.CancellationToken);
+        Assert.Equal(CapabilityStatus.Available, (await db.Capabilities.SingleAsync(TestContext.Current.CancellationToken)).Status);
     }
 
     [Fact]
