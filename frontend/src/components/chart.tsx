@@ -14,7 +14,7 @@ import { barSpacing, gapSegments, metricColor } from "@/lib/chart-data";
 import { chartTheme } from "@/lib/chart-theme";
 import type { DisplayKind } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
-import { displayLabel, formatNumber } from "@/lib/format";
+import { dateAxisLabeler, displayLabel, formatNumber, timeAxisLabelTemplate } from "@/lib/format";
 import { fitBars, prefersReducedMotion, useECharts } from "./echart";
 echarts.use([
   LineChart,
@@ -268,7 +268,7 @@ export default function Chart({
             axisLabel: {
               color: theme.muted,
               fontSize: theme.fontSize(10),
-              formatter: "{MM}-{dd}",
+              formatter: timeAxisLabelTemplate(labels),
               hideOverlap: true,
             },
             // The axis tooltip header comes from this label, so keep it a plain date like the category axis.
@@ -289,7 +289,7 @@ export default function Chart({
             axisLabel: {
               color: theme.muted,
               fontSize: theme.fontSize(10),
-              formatter: (s: string) => (s.length >= 10 && s.includes("-") ? s.slice(5, 10) : s),
+              formatter: dateAxisLabeler(labels),
               hideOverlap: true,
             },
           },

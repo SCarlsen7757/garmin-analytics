@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  dateAxisLabeler,
   displayLabel,
   durationLabel,
   elapsedLabel,
   shortWeekdays,
+  spansYears,
+  timeAxisLabelTemplate,
   timeOfDay,
   valueLabel,
   weekdays,
@@ -41,5 +44,42 @@ describe("durations and times", () => {
   it("starts weeks on Monday", () => {
     expect(weekdays[0]).toBe("Monday");
     expect(shortWeekdays).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+  });
+});
+
+describe("date axis labels", () => {
+  const year = ["2025-01-01", "2026-01-01"];
+  const longer = ["2025-01-01", "2026-01-03"];
+  it("treats a year or less as one span and anything longer as several years", () => {
+    expect(spansYears(["2025-03-01", "2025-03-28"])).toBe(false);
+    expect(spansYears(year)).toBe(false);
+    expect(spansYears(longer)).toBe(true);
+    expect(spansYears(["2016-06-06", "2021-01-04", "2026-12-07"])).toBe(true);
+    expect(spansYears(["2016-06-06", "1 km", "2026-12-07"])).toBe(false);
+    expect(spansYears([])).toBe(false);
+  });
+  it("keeps month-day labels on time axes up to a year and names years beyond", () => {
+    expect(timeAxisLabelTemplate(["2025-03-01", "2025-03-28"])).toBe("{MM}-{dd}");
+    expect(timeAxisLabelTemplate(year)).toBe("{MM}-{dd}");
+    expect(timeAxisLabelTemplate(["2016-06-06", "2026-12-07"])).toEqual({
+      year: "{yyyy}",
+      month: "{MMM}",
+      day: "{MM}-{dd}",
+    });
+  });
+  it("keeps month-day labels on short category axes", () => {
+    const label = dateAxisLabeler(["2025-03-03", "2025-03-10", "2025-03-17"]);
+    expect(label("2025-03-10")).toBe("03-10");
+  });
+  it("adds the year to every label on long category axes", () => {
+    const weekly = dateAxisLabeler(["2016-06-06", "2016-06-13", "2026-12-07"]);
+    expect(weekly("2016-06-13")).toBe("13 Jun 2016");
+    const monthly = dateAxisLabeler(["2016-06-01", "2016-07-01", "2026-12-01"]);
+    expect(monthly("2016-07-01")).toBe("Jul 2016");
+  });
+  it("passes labels that are not dates through", () => {
+    const label = dateAxisLabeler(["1 km", "2 km"]);
+    expect(label("1 km")).toBe("1 km");
+    expect(label("Lap 10-2")).toBe("Lap 10-2");
   });
 });

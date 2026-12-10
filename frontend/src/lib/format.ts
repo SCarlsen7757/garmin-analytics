@@ -1,4 +1,5 @@
 import type { DisplayKind } from "./api";
+import { dateLabel } from "./dates";
 
 // Every user-facing number, duration and time of day is formatted here, in British English.
 
@@ -86,4 +87,47 @@ export function timestampLabel(value: string | null | undefined, timeZone?: stri
         second: "2-digit",
       })
     : "—";
+}
+
+const isoDate = /^\d{4}-\d{2}-\d{2}/;
+const dayMs = 24 * 60 * 60 * 1000;
+
+// Whether dated labels run for more than a year (the one-year period stays within it), so month
+// and day alone would repeat across years.
+export function spansYears(dates: string[]) {
+  let first: string | undefined;
+  let last: string | undefined;
+  for (const date of dates) {
+    if (!isoDate.test(date)) return false;
+    const day = date.slice(0, 10);
+    if (!first || day < first) first = day;
+    if (!last || day > last) last = day;
+  }
+  if (!first || !last) return false;
+  return Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`) > 366 * dayMs;
+}
+
+// Labels for a category axis of dates. Up to a year they read "03-14", as before. Longer axes
+// carry the year on every label, since ECharts picks which labels stay visible: "Mar 2024" when
+// every date starts a month (monthly buckets), otherwise the full date. Other labels pass through.
+export function dateAxisLabeler(labels: string[]) {
+  const long = spansYears(labels);
+  const monthly = long && labels.every((label) => label.slice(8, 10) === "01");
+  return (label: string) => {
+    if (!isoDate.test(label)) return label;
+    if (!long) return label.slice(5, 10);
+    return monthly
+      ? new Date(`${label.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", {
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        })
+      : dateLabel(label);
+  };
+}
+
+// The ECharts label template for a time axis of dates. Up to a year it reads "03-14", as before.
+// Longer axes name the year on 1 January and the month on the 1st, so ticks stop all reading "01-01".
+export function timeAxisLabelTemplate(dates: string[]) {
+  return spansYears(dates) ? { year: "{yyyy}", month: "{MMM}", day: "{MM}-{dd}" } : "{MM}-{dd}";
 }
