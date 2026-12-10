@@ -1421,35 +1421,59 @@ td,
   background: var(--primary);
   border-radius: 3px;
 }
-.system-checkpoint > div {
-  flex: 1;
-  min-width: 0;
+.import-table {
+  font-size: 0.8125rem;
+  white-space: normal;
 }
-.system-checkpoint .import-progress {
+.import-table th[scope="row"],
+.import-table td {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.import-table th[scope="row"] {
+  padding-right: 16px;
+  white-space: nowrap;
+}
+.import-table td {
+  width: 62%;
+  text-align: right;
+  color: var(--muted);
+}
+.import-table tfoot th[scope="row"],
+.import-table tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+.import-cell {
   display: flex;
-  max-width: 320px;
-  margin: 10px 0 0;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
 }
-.system-import-overall .import-progress {
+.import-table .import-progress {
+  display: flex;
   flex: 1;
   justify-content: flex-end;
+  margin: 0;
 }
-.system-checkpoint .import-progress progress,
-.system-import-overall .import-progress progress {
+.import-table .import-progress progress {
   flex: 1;
   width: auto;
   min-width: 0;
-  max-width: 260px;
+  max-width: 220px;
 }
-.system-import-overall {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 18px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.8125rem;
-  font-weight: 600;
+.import-table .import-progress > span {
+  min-width: 3ch;
+}
+.import-done {
+  color: var(--primary);
+}
+.import-retrying {
+  color: var(--warn);
 }
 .system-checkpoints {
   display: grid;

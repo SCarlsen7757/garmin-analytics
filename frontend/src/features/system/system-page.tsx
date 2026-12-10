@@ -135,28 +135,39 @@ export default function SystemPage() {
         </section>
         <section className="panel">
           <div className="panel-heading">
-            <h2>Import checkpoints</h2>
+            <h2>Import progress</h2>
             <span>{s.historyStart ? `From ${dateLabel(s.historyStart)}` : "Persisted"}</span>
           </div>
-          {s.checkpoints.length > 0 && s.importProgress != null && (
-            <p className="system-import-overall">
-              All sources
-              <ImportProgress value={s.importProgress} label="All Garmin history imported" />
-            </p>
-          )}
           {s.checkpoints.length ? (
-            <ul className="system-checkpoints" role="list">
-              {s.checkpoints.map((c) => (
-                <li className="system-checkpoint" key={c.name}>
-                  <div>
-                    {c.name}
-                    <small>{c.detail}</small>
-                    <ImportProgress value={c.progress} label={`${c.name} imported`} />
-                  </div>
-                  <span>{c.status}</span>
-                </li>
-              ))}
-            </ul>
+            <table className="import-table">
+              <caption className="visually-hidden">Import progress by source</caption>
+              <tbody>
+                {s.checkpoints.map((c) => (
+                  <tr key={c.name}>
+                    <th scope="row">{c.name}</th>
+                    <td>
+                      <SourceProgress
+                        status={c.status}
+                        progress={c.progress}
+                        label={`${c.name} imported`}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">All sources</th>
+                  <td>
+                    <SourceProgress
+                      status={s.checkpoints.every((c) => c.status === "complete") ? "complete" : ""}
+                      progress={s.importProgress}
+                      label="All Garmin history imported"
+                    />
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           ) : (
             <p className="muted-hint">
               {s.database === "connected"
@@ -326,5 +337,24 @@ export default function SystemPage() {
         every 5 seconds
       </p>
     </>
+  );
+}
+
+/** A source's import state: a bar while it imports, and a word once it is complete or has not started. */
+function SourceProgress({
+  status,
+  progress,
+  label,
+}: {
+  status: string;
+  progress: number | null | undefined;
+  label: string;
+}) {
+  if (status === "complete") return <span className="import-done">Complete</span>;
+  return (
+    <span className="import-cell">
+      {status === "retrying" && <span className="import-retrying">Retrying</span>}
+      {progress == null ? "Pending" : <ImportProgress value={progress} label={label} />}
+    </span>
   );
 }

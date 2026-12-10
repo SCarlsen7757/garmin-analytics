@@ -156,6 +156,7 @@ test("import progress shows in the header between syncs and per source on System
         checkpoints: [
           { name: "Sleep", status: "in progress", detail: "Checkpoint: 2020-06-30", progress: 0.5 },
           { name: "HRV", status: "complete", detail: "Imported back to 2015-01-01", progress: 1 },
+          { name: "Weight", status: "retrying", detail: "Checkpoint: 2021-01-01", progress: 0.4 },
         ],
       },
     }),
@@ -169,10 +170,12 @@ test("import progress shows in the header between syncs and per source on System
     "value",
     "0.5",
   );
-  await expect(page.getByRole("progressbar", { name: "HRV imported" })).toHaveAttribute(
-    "value",
-    "1",
-  );
+  // A complete source shows a word, not a full bar; checkpoint details are not shown.
+  const table = page.getByRole("table", { name: "Import progress by source" });
+  await expect(table.getByRole("row", { name: /HRV/ })).toHaveText(/HRV\s*Complete/);
+  await expect(page.getByRole("progressbar", { name: "HRV imported" })).toHaveCount(0);
+  await expect(table.getByRole("row", { name: /Weight/ })).toContainText("Retrying");
+  await expect(table).not.toContainText("Checkpoint");
 });
 
 test("explorer supports separate trends, relationships and distributions", async ({ page }) => {

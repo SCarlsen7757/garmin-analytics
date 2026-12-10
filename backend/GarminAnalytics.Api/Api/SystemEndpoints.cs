@@ -45,7 +45,7 @@ public static class SystemEndpoints
         var jobs = await db.Jobs.AsNoTracking().OrderByDescending(x => x.Id).Take(30).ToListAsync(ct);
         var sources = await progress.Read(track: false, ct);
         var checkpoints = sources.Select(x => new ImportCheckpoint(x.Source.Label,
-            !x.HasWork ? "complete" : x.Checkpoint.LastSuccess is null ? "pending" : "in progress",
+            !x.HasWork ? "complete" : x.Checkpoint.Error is not null ? "retrying" : x.Checkpoint.LastSuccess is null ? "pending" : "in progress",
             x.Checkpoint.Error is null ? x.Source.Describe(x.Checkpoint) : $"{x.Source.Describe(x.Checkpoint)} · retrying", x.Progress)).ToList();
         return new("online", "connected", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, state?.Phase ?? "Waiting for first sync", state?.Error, state?.LastSuccess,
             await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Queued, ct), await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Running, ct),
