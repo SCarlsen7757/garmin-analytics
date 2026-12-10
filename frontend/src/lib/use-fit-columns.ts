@@ -20,11 +20,12 @@ function useCellSize() {
 }
 
 // Number of square columns (minimum cell size, GAP px apart) that fit the
-// observed element's width after reserving `reserved` px for labels.
-export function useFitColumns<T extends HTMLElement = HTMLDivElement>(reserved = 0) {
+// observed element's width after reserving `reserved` px for labels. `minCell`
+// raises the minimum cell size for grids that want larger squares.
+export function useFitColumns<T extends HTMLElement = HTMLDivElement>(reserved = 0, minCell = 0) {
   const [element, setElement] = useState<T | null>(null);
   const [fit, setFit] = useState(0);
-  const cell = useCellSize();
+  const cell = Math.max(useCellSize(), minCell);
   useEffect(() => {
     if (!element) return;
     const observer = new ResizeObserver(([entry]) =>
