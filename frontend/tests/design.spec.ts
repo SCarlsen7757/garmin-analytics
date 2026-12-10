@@ -128,7 +128,23 @@ test("Overview streak and narrow grouped bars stay compact and readable", async 
   await page.goto("/");
   const streak = page.locator(".weekly-streak");
   await expect(streak.locator(".streak-count")).toHaveText("14 weeks");
-  expect(await streak.locator(".calendar-day").count()).toBeGreaterThanOrEqual(52);
+  await expect(streak.getByRole("heading", { name: "Current running streak" })).toBeVisible();
+  // The count is the headline, so it is larger than the caption heading above it in the DOM.
+  const [countSize, titleSize] = await Promise.all(
+    [".streak-count", ".streak-title"].map((selector) =>
+      streak.locator(selector).evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
+    ),
+  );
+  expect(countSize).toBeGreaterThan(titleSize * 2);
+  // Wide panels show half a year in large squares, without a legend.
+  await expect(streak.locator(".calendar-day")).toHaveCount(26);
+  expect(
+    await streak
+      .locator(".calendar-day")
+      .first()
+      .evaluate((e) => e.getBoundingClientRect().width),
+  ).toBeGreaterThanOrEqual(24);
+  await expect(streak.locator(".calendar-legend")).toHaveCount(0);
   await streak.getByRole("button", { name: "Week of 26 Oct 2026: 2 runs", exact: true }).click();
   await expect(streak.getByRole("status")).toHaveText("Week of 26 Oct 2026: 2 runs");
   await streak.screenshot({ path: "test-results/weekly-streak-desktop.png" });
@@ -142,7 +158,7 @@ test("Overview streak and narrow grouped bars stay compact and readable", async 
   await expect
     .poll(() => streak.locator(".streak-strip").evaluate((e) => e.scrollWidth - e.clientWidth))
     .toBeLessThanOrEqual(0);
-  expect(await streak.locator(".calendar-day").count()).toBeLessThan(52);
+  expect(await streak.locator(".calendar-day").count()).toBeLessThan(26);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();

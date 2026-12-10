@@ -41,6 +41,7 @@
   --heat-sleep-4: #bcb6e2;
   --streak-on: #81b8aa;
   --streak-off: #26363d;
+  --streak-accent: #d8aa6c;
   --page-top: #142127;
   --page-mid: #111a21;
   --page-bottom: #0d151c;
@@ -1713,8 +1714,7 @@ td,
   box-shadow: inset 0 0 0 3px var(--background);
 }
 @media (pointer: coarse) {
-  .calendar-grid,
-  .streak-track {
+  .calendar-grid {
     --heat-cell: 24px;
   }
 }
@@ -1731,10 +1731,53 @@ td,
 .weekly-streak {
   padding: 18px 23px;
 }
+/* The streak count is the panel's headline; the strip below shows the weeks behind it. */
+.streak-heading {
+  align-items: flex-end;
+}
+.streak-heading > [role="status"] {
+  margin-inline-start: auto;
+}
+.streak-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.streak-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--streak-accent) 8%, var(--raised));
+  color: var(--streak-accent);
+}
+.streak-summary-text {
+  display: flex;
+  flex-direction: column;
+}
+.weekly-streak .streak-title {
+  order: 1;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
 .streak-count {
-  color: var(--primary);
-  font-size: 0.8125rem;
+  color: var(--streak-accent);
+  font-size: 2rem;
   font-weight: 500;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+/* No current streak: the count stays, but without the accent. */
+.streak-none :is(.streak-icon, .streak-count) {
+  color: var(--muted);
+}
+.streak-none .streak-icon {
+  background: var(--raised);
 }
 .streak-strip {
   overflow: hidden;
@@ -1742,6 +1785,10 @@ td,
 .streak-track {
   grid-template-rows: 18px auto;
   padding: 2px;
+}
+/* The streak's squares are larger than the calendar's, so they take a softer corner. */
+.streak-track :is(.calendar-day, .calendar-pad) {
+  border-radius: 3px;
 }
 .streak-current {
   outline: 1px solid var(--muted);
@@ -1755,5 +1802,8 @@ td,
   .running-calendar,
   .weekly-streak {
     padding: 16px;
+  }
+  .streak-count {
+    font-size: 1.625rem;
   }
 }
