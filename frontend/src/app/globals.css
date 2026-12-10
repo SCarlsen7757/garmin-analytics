@@ -1392,6 +1392,65 @@ td,
   line-height: 1.5;
   margin-bottom: 20px;
 }
+.import-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  vertical-align: middle;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.import-progress progress {
+  width: 120px;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.import-progress progress::-webkit-progress-bar {
+  background: var(--border);
+}
+.import-progress progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 3px;
+}
+.import-progress progress::-moz-progress-bar {
+  background: var(--primary);
+  border-radius: 3px;
+}
+.system-checkpoint > div {
+  flex: 1;
+  min-width: 0;
+}
+.system-checkpoint .import-progress {
+  display: flex;
+  max-width: 320px;
+  margin: 10px 0 0;
+}
+.system-import-overall .import-progress {
+  flex: 1;
+  justify-content: flex-end;
+}
+.system-checkpoint .import-progress progress,
+.system-import-overall .import-progress progress {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: 260px;
+}
+.system-import-overall {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
 .system-checkpoints {
   display: grid;
   gap: 0;

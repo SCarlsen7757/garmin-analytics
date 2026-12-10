@@ -2,9 +2,9 @@ using System.Text.Json;
 
 namespace GarminAnalytics;
 
-// A daily source backfilled in 31-day windows from a week ago back to 2000. The cursor is the inclusive upper bound
+// A daily source backfilled in 31-day windows from a week ago back to the history start. The cursor is the inclusive upper bound
 // of the next window; the recent week is covered by the refresh. Each day is stored as {Name}/{date}.
-public abstract class WindowSource(GarminFetcher garmin, ImportStore store) : IImportSource, IPayloadMapper
+public abstract class WindowSource(GarminFetcher garmin, ImportStore store, ImportHistory history) : IImportSource, IPayloadMapper
 {
     public const int WindowDays = 30;
     public abstract string Name { get; }
@@ -29,19 +29,28 @@ public abstract class WindowSource(GarminFetcher garmin, ImportStore store) : II
     {
         var upper = checkpoint.Cursor ?? today.AddDays(-7);
         var from = upper.AddDays(-WindowDays);
-        if (from < ImportHistory.Start)
-            from = ImportHistory.Start;
-        if (upper >= ImportHistory.Start)
+        if (from < history.Start)
+            from = history.Start;
+        if (upper >= history.Start)
             await RefreshAsync(from, upper, ct);
         checkpoint.Cursor = from.AddDays(-1);
-        checkpoint.Complete = checkpoint.Cursor < ImportHistory.Start;
+        checkpoint.Complete = checkpoint.Cursor < history.Start;
     }
 
+    // The cursor, not the stored flag, says whether work is left, so moving the history start earlier reopens the source.
+    public Task<bool> HasWorkAsync(SourceCheckpoint checkpoint, CancellationToken ct) =>
+        Task.FromResult(checkpoint.Cursor is { } cursor ? cursor >= history.Start : !checkpoint.Complete);
+
+    // The days after the cursor are imported.
+    public Task<double?> ProgressAsync(SourceCheckpoint checkpoint, bool hasWork, DateOnly today, CancellationToken ct) =>
+        Task.FromResult<double?>(!hasWork ? 1 : history.Covered(checkpoint.Cursor?.AddDays(1), today));
+
     public string Describe(SourceCheckpoint checkpoint) =>
-        checkpoint.Complete ? "Imported back to 2000" : checkpoint.Cursor is { } cursor ? $"Checkpoint: {cursor:yyyy-MM-dd}" : "Starting from a week ago";
+        checkpoint.Cursor is { } done && done < history.Start ? $"Imported back to {history.Start:yyyy-MM-dd}"
+        : checkpoint.Cursor is { } cursor ? $"Checkpoint: {cursor:yyyy-MM-dd}" : "Starting from a week ago";
 }
 
-public sealed class SleepSource(GarminFetcher garmin, ImportStore store) : WindowSource(garmin, store)
+public sealed class SleepSource(GarminFetcher garmin, ImportStore store, ImportHistory history) : WindowSource(garmin, store, history)
 {
     public override string Name => "sleep";
     public override string Label => "Sleep";
@@ -61,7 +70,7 @@ public sealed class SleepSource(GarminFetcher garmin, ImportStore store) : Windo
     }
 }
 
-public sealed class HrvSource(GarminFetcher garmin, ImportStore store) : WindowSource(garmin, store)
+public sealed class HrvSource(GarminFetcher garmin, ImportStore store, ImportHistory history) : WindowSource(garmin, store, history)
 {
     public override string Name => "hrv";
     public override string Label => "HRV";
@@ -77,7 +86,7 @@ public sealed class HrvSource(GarminFetcher garmin, ImportStore store) : WindowS
     }
 }
 
-public sealed class WeightSource(GarminFetcher garmin, ImportStore store) : WindowSource(garmin, store)
+public sealed class WeightSource(GarminFetcher garmin, ImportStore store, ImportHistory history) : WindowSource(garmin, store, history)
 {
     public override string Name => "weight";
     public override string Label => "Weight";

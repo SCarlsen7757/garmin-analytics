@@ -28,7 +28,13 @@ builder.Services.AddOptions<AppOptions>()
 builder.Services.AddSingleton<IValidateOptions<AppOptions>, AppOptionsValidator>();
 builder.Services.AddOptions<GarminOptions>()
     .Bind(builder.Configuration.GetSection(GarminOptions.Section))
-    .Configure<IConfiguration>((o, c) => o.ApiKey = c[GarminOptions.ApiKeyVariable] ?? o.ApiKey);
+    .Configure<IConfiguration>((o, c) =>
+    {
+        o.ApiKey = c[GarminOptions.ApiKeyVariable] ?? o.ApiKey;
+        o.HistoryStart = c[GarminOptions.HistoryStartVariable] ?? o.HistoryStart;
+    })
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<GarminOptions>, GarminOptionsValidator>();
 builder.Services.AddSingleton<LocalCalendar>();
 builder.Services.AddSingleton<SystemTelemetry>();
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(builder.Configuration["DATABASE_URL"] ?? "Host=localhost;Database=garmin;Username=garmin;Password=local-development-change-me"));

@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api";
 import { useTimeZone, zoneLabel } from "@/lib/time-zone";
 import { elapsedLabel, timestampLabel } from "@/lib/format";
+import { ImportProgress } from "@/components/import-progress";
 import { Button } from "@/components/ui/button";
+import { dateLabel } from "@/lib/dates";
 
 function Facts({ items }: { items: [string, React.ReactNode][] }) {
   return (
@@ -103,8 +105,8 @@ export default function SystemPage() {
             ]}
           />
           <p className="muted-hint">
-            Historical backfill runs between refresh jobs. Discovery has no known record total, so
-            no estimated percentage is shown.
+            Historical backfill runs between refresh jobs. Garmin does not say how much data it
+            holds, so progress measures how far back in time each source has read.
           </p>
         </section>
         <section className="panel">
@@ -134,8 +136,14 @@ export default function SystemPage() {
         <section className="panel">
           <div className="panel-heading">
             <h2>Import checkpoints</h2>
-            <span>Persisted</span>
+            <span>{s.historyStart ? `From ${dateLabel(s.historyStart)}` : "Persisted"}</span>
           </div>
+          {s.checkpoints.length > 0 && s.importProgress != null && (
+            <p className="system-import-overall">
+              All sources
+              <ImportProgress value={s.importProgress} label="All Garmin history imported" />
+            </p>
+          )}
           {s.checkpoints.length ? (
             <ul className="system-checkpoints" role="list">
               {s.checkpoints.map((c) => (
@@ -143,6 +151,7 @@ export default function SystemPage() {
                   <div>
                     {c.name}
                     <small>{c.detail}</small>
+                    <ImportProgress value={c.progress} label={`${c.name} imported`} />
                   </div>
                   <span>{c.status}</span>
                 </li>

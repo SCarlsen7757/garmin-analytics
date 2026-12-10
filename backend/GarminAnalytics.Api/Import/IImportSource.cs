@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
@@ -19,18 +21,33 @@ public interface IImportSource
     Task BackfillStepAsync(SourceCheckpoint checkpoint, DateOnly today, CancellationToken ct);
     string Describe(SourceCheckpoint checkpoint);
     Task<bool> HasWorkAsync(SourceCheckpoint checkpoint, CancellationToken ct) => Task.FromResult(!checkpoint.Complete);
+    // The share of this source's history imported so far, from 0 to 1, or null when it cannot be told.
+    // It changes only when a step imports something, never with the clock alone, so polling clients can compare it.
+    Task<double?> ProgressAsync(SourceCheckpoint checkpoint, bool hasWork, DateOnly today, CancellationToken ct) => Task.FromResult<double?>(hasWork ? null : 1);
 }
 
-public static class ImportHistory
+// How far back history is imported: GARMIN_HISTORY_START, or the earliest day the import reaches.
+public sealed record ImportHistory(DateOnly Start)
 {
-    // History is imported back to this date.
-    public static readonly DateOnly Start = new(2000, 1, 1);
+    public static readonly DateOnly Earliest = new(2000, 1, 1);
+
+    // The share of the days from Start to today that are imported, given the oldest day imported so far.
+    public double Covered(DateOnly? importedFrom, DateOnly today)
+    {
+        if (importedFrom is not { } from)
+            return 0;
+        var total = today.DayNumber - Start.DayNumber;
+        if (total <= 0 || from <= Start)
+            return 1;
+        return Math.Clamp((double)(today.DayNumber - from.DayNumber) / total, 0, 1);
+    }
 }
 
 public static class ImportSourceRegistration
 {
     public static IServiceCollection AddImportSources(this IServiceCollection services)
     {
+        services.TryAddSingleton(sp => new ImportHistory(sp.GetRequiredService<IOptions<GarminOptions>>().Value.HistoryStartDate));
         services.AddScoped<ImportStore>();
         services.AddScoped<GarminFetcher>();
         services.AddScoped<DetailImporter>();
@@ -61,10 +78,10 @@ public static class ImportSourceRegistration
     }
 }
 
-public sealed record SourceProgress(IImportSource Source, SourceCheckpoint Checkpoint, bool HasWork);
+public sealed record SourceProgress(IImportSource Source, SourceCheckpoint Checkpoint, bool HasWork, double? Progress);
 
-// Reads each registered source's checkpoint and whether it still has work.
-public sealed class ImportProgress(AppDb db, IEnumerable<IImportSource> sources)
+// Reads each registered source's checkpoint, whether it still has work, and how much of its history is imported.
+public sealed class ImportProgress(AppDb db, IEnumerable<IImportSource> sources, LocalCalendar calendar)
 {
     public IReadOnlyList<IImportSource> Sources { get; } = sources.OrderBy(x => x.Priority).ToList();
 
@@ -83,8 +100,13 @@ public sealed class ImportProgress(AppDb db, IEnumerable<IImportSource> sources)
                 if (track)
                     db.SourceCheckpoints.Add(checkpoint);
             }
-            result.Add(new(source, checkpoint, await source.HasWorkAsync(checkpoint, ct)));
+            var hasWork = await source.HasWorkAsync(checkpoint, ct);
+            result.Add(new(source, checkpoint, hasWork, await source.ProgressAsync(checkpoint, hasWork, calendar.Today, ct)));
         }
         return result;
     }
+
+    // The whole import's progress: the mean of the sources that can tell theirs, so each kind of data counts equally.
+    public static double? Overall(IReadOnlyList<SourceProgress> sources) =>
+        sources.Where(x => x.Progress is not null).Select(x => x.Progress!.Value).ToList() is { Count: > 0 } known ? known.Average() : null;
 }

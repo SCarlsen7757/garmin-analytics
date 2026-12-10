@@ -278,6 +278,8 @@ export interface components {
             /** Format: date */
             cursor: null | string;
             complete: boolean;
+            /** Format: double */
+            progress: null | number;
         };
         /** @enum {unknown} */
         Bucket: "day" | "week" | "month";
@@ -355,6 +357,8 @@ export interface components {
             name: string;
             status: string;
             detail: string;
+            /** Format: double */
+            progress: null | number;
         };
         ImportOperation: {
             /** Format: date-time */
@@ -607,6 +611,10 @@ export interface components {
             error: null | string;
             busy: boolean;
             historyComplete: boolean;
+            /** Format: date */
+            historyStart: string;
+            /** Format: double */
+            progress: null | number;
             backfill: components["schemas"]["BackfillProgress"][];
             capabilities: components["schemas"]["CapabilityDto"][];
         };
@@ -651,6 +659,10 @@ export interface components {
             unavailableFiles: number;
             checkpoints: components["schemas"]["ImportCheckpoint"][];
             jobs: components["schemas"]["SystemJob"][];
+            /** Format: date */
+            historyStart: string;
+            /** Format: double */
+            importProgress: null | number;
         };
         WeekdayAverage: {
             name: string;

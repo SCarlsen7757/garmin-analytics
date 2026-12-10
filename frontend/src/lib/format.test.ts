@@ -4,6 +4,7 @@ import {
   displayLabel,
   durationLabel,
   elapsedLabel,
+  percentLabel,
   shortWeekdays,
   spansYears,
   timeAxisLabelTemplate,
@@ -81,5 +82,15 @@ describe("date axis labels", () => {
     const label = dateAxisLabeler(["1 km", "2 km"]);
     expect(label("1 km")).toBe("1 km");
     expect(label("Lap 10-2")).toBe("Lap 10-2");
+  });
+});
+
+describe("percentLabel", () => {
+  it("rounds down so unfinished work never reads 100%", () => {
+    expect(percentLabel(0)).toBe("0%");
+    expect(percentLabel(0.426)).toBe("42%");
+    expect(percentLabel(0.999)).toBe("99%");
+    expect(percentLabel(1)).toBe("100%");
+    expect(percentLabel(1.2)).toBe("100%");
   });
 });

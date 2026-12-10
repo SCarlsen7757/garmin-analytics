@@ -2,11 +2,19 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
+import { ImportProgress } from "@/components/import-progress";
 import { Button } from "@/components/ui/button";
 import { api, unwrap } from "@/lib/api";
+import { dateLabel } from "@/lib/dates";
 import { timeOfDay } from "@/lib/format";
 
-type Health = { tone: "busy" | "warn" | "error"; title: string; detail: string } | null;
+type Health = {
+  tone: "busy" | "warn" | "error";
+  title: string;
+  detail: string;
+  /** The share of history imported, shown as a bar while an import runs. */
+  progress?: number | null;
+} | null;
 
 /** The Garmin sync status and its header summary, which stays empty while everything is healthy. */
 export function useSync(page: string, timeZone: string | undefined) {
@@ -88,20 +96,17 @@ export function useSync(page: string, timeZone: string | undefined) {
       title: "Garmin is not connected",
       detail: "Add your Garmin credentials to start importing data.",
     };
-  } else if (busy && (!lastSuccess || !status.data?.historyComplete)) {
-    // The furthest-back date still being imported, across sources that page through dates.
-    const backfillDate = status.data?.backfill
-      .filter((b) => !b.complete && b.cursor)
-      .map((b) => b.cursor!)
-      .sort()[0];
+  } else if (status.data && (!status.data.historyComplete || (busy && !lastSuccess))) {
+    // History imports between syncs, so this shows whether or not a sync job is running. The text stays the same
+    // while the import runs, so the live region is not announced on every poll; the bar carries the progress.
+    const start = status.data.historyStart ? ` back to ${dateLabel(status.data.historyStart)}` : "";
     health = {
       tone: "busy",
-      title: "Syncing with Garmin",
+      title: "Importing your Garmin history",
       detail: !lastSuccess
-        ? "First import in progress. This can take a while."
-        : backfillDate
-          ? `Importing history back to ${backfillDate}.`
-          : "Importing your history.",
+        ? `First import in progress${start}. You can use the dashboard meanwhile.`
+        : `Importing history${start}.`,
+      progress: status.data.historyComplete ? null : status.data.progress,
     };
   } else if (staleMs > 12 * 3600_000) {
     health = {
@@ -163,6 +168,7 @@ export function SyncHealth({ sync, id }: { sync: ReturnType<typeof useSync>; id:
           <strong>{health.title}.</strong> {health.detail}
           {limitedSources.length > 0 &&
             ` Unavailable from Garmin: ${limitedSources.map((source) => source.name).join(", ")}.`}
+          <ImportProgress value={health.progress} label="Garmin history imported" />
         </>
       )}
     </div>

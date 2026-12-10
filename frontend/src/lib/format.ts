@@ -14,6 +14,11 @@ export const weekdays = [
 ] as const;
 export const shortWeekdays = weekdays.map((day) => day.slice(0, 3));
 
+// A share from 0 to 1 as a whole percentage, rounded down so unfinished work never reads 100%.
+export function percentLabel(share: number) {
+  return `${Math.floor(Math.min(Math.max(share, 0), 1) * 100)}%`;
+}
+
 export function formatNumber(value: number, maximumFractionDigits = 2) {
   return value.toLocaleString("en-GB", { maximumFractionDigits });
 }

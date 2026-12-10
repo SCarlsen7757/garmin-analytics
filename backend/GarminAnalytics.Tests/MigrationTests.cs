@@ -126,8 +126,9 @@ public sealed class MigrationTests(DatabaseFixture fixture) : IClassFixture<Data
         var store = new ImportStore(db, TimeProvider.System);
         var garmin = new GarminFetcher(db, null!, TimeProvider.System, store);
         var calendar = new LocalCalendar(LocalCalendar.Resolve(LocalCalendar.DefaultZone), TimeProvider.System);
-        var reprocessor = new PayloadReprocessor(db, [new ActivityListSource(ActivitySports.Running, garmin, store, db, calendar),
-            new DailySummarySource(garmin, store), new SleepSource(garmin, store), new HrvSource(garmin, store), new WeightSource(garmin, store)], store);
+        var history = new ImportHistory(ImportHistory.Earliest);
+        var reprocessor = new PayloadReprocessor(db, [new ActivityListSource(ActivitySports.Running, garmin, store, db, calendar, history),
+            new DailySummarySource(garmin, store, history), new SleepSource(garmin, store, history), new HrvSource(garmin, store, history), new WeightSource(garmin, store, history)], store);
         while (await reprocessor.RunAsync(ct))
         { }
         var metrics = await db.Metrics.AsNoTracking().ToDictionaryAsync(x => (x.Date, x.Metric), x => x.Value, ct);
