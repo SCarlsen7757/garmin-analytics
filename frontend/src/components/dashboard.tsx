@@ -249,13 +249,18 @@ function Shell({ page, activityId, range: initialRange, sidebar: initialSidebar 
       detail: "Add your Garmin credentials to start importing data.",
     };
   } else if (busy && (!lastSuccess || !status.data?.historyComplete)) {
+    // The furthest-back date still being imported, across sources that page through dates.
+    const backfillDate = status.data?.backfill
+      .filter((b) => !b.complete && b.cursor)
+      .map((b) => b.cursor!)
+      .sort()[0];
     health = {
       tone: "busy",
       title: "Syncing with Garmin",
       detail: !lastSuccess
         ? "First import in progress. This can take a while."
-        : status.data?.historyCursor
-          ? `Importing history back to ${status.data.historyCursor}.`
+        : backfillDate
+          ? `Importing history back to ${backfillDate}.`
           : "Importing your history.",
     };
   } else if (staleMs > 12 * 3600_000) {

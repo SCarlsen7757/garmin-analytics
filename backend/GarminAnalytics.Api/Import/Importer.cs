@@ -63,16 +63,13 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
         }
         row.Value = value.Value;
     }
-    public async Task<DateOnly?> Health(DateOnly from, DateOnly to, CancellationToken ct)
+    public async Task Health(DateOnly from, DateOnly to, CancellationToken ct)
     {
         var data = await Fetch("health", $"/usersummary-service/v2/dailysummaries?startDate={from:yyyy-MM-dd}&endDate={to:yyyy-MM-dd}", ct);
-        DateOnly? earliest = null;
         foreach (var row in data?.Field("data").Rows() ?? [])
         {
             if (!DateOnly.TryParse(row.Text("calendarDate"), out var date))
                 continue;
-            if (earliest is null || date < earliest)
-                earliest = date;
             await Put(date, "restingHr", row.Number("heartRate", "restingValue"), ct);
             await Put(date, "stress", row.Number("stress", "avgLevel"), ct);
             await Put(date, "bodyBattery", row.Number("bodyBattery", "maxValue"), ct);
@@ -81,9 +78,14 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             await Put(date, "caloriesResting", row.Number("calories", "burnedResting"), ct);
         }
         await Save(ct);
-        return earliest;
     }
     public async Task Wellness(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        await Sleep(from, to, ct);
+        await Hrv(from, to, ct);
+        await Weight(from, to, ct);
+    }
+    public async Task Sleep(DateOnly from, DateOnly to, CancellationToken ct)
     {
         var sleep = await Fetch("sleep", $"/sleep-service/sleep/dailySleepSummariesByDate?startDate={from:yyyy-MM-dd}&endDate={to:yyyy-MM-dd}", ct);
         foreach (var row in sleep?.Rows() ?? [])
@@ -99,11 +101,17 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             await Put(date, "wakeTime", end is { } e ? calendar.ToLocal(e).TimeOfDay.TotalHours : null, ct);
         }
         await Save(ct);
+    }
+    public async Task Hrv(DateOnly from, DateOnly to, CancellationToken ct)
+    {
         var hrv = await Fetch("hrv", $"/hrv-service/hrv/daily/{from:yyyy-MM-dd}/{to:yyyy-MM-dd}", ct);
         foreach (var row in hrv?.Field("hrvSummaries").Rows() ?? [])
             if (DateOnly.TryParse(row.Text("calendarDate"), out var date))
                 await Put(date, "hrv", row.Number("lastNightAvg"), ct);
         await Save(ct);
+    }
+    public async Task Weight(DateOnly from, DateOnly to, CancellationToken ct)
+    {
         var weight = await Fetch("weight", $"/weight-service/weight/range/{from:yyyy-MM-dd}/{to:yyyy-MM-dd}", ct);
         foreach (var row in weight?.Field("dailyWeightSummaries").Rows() ?? [])
             if (DateOnly.TryParse(row.Text("summaryDate"), out var date))
@@ -171,6 +179,8 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
                 await Save(ct);
                 return;
             }
+            // Replace laps and samples atomically, so a failure never leaves an activity with half its detail.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.ActivityLaps.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
             await db.ActivitySamples.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
             db.AddRange(decoded.Laps);
@@ -178,6 +188,7 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             run.DetailStatus = DetailStatus.Available;
             run.DetailVersion = FitReader.Version;
             await Save(ct);
+            await tx.CommitAsync(ct);
         }
         catch (GarminException e) when (e.Status is 403 or 404 or 422)
         {
@@ -195,6 +206,9 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
     public async Task<bool> RefreshDetails(CancellationToken ct)
     {
         var runs = await db.Activities.Where(x => x.DetailStatus == DetailStatus.Available && x.DetailVersion < FitReader.Version).OrderByDescending(x => x.Date).Take(20).ToListAsync(ct);
+        if (runs.Count == 0)
+            return false;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         foreach (var run in runs)
         {
             var file = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{run.Id}").Select(x => x.File).FirstOrDefaultAsync(ct);
@@ -213,7 +227,8 @@ public sealed class Importer(AppDb db, IGarminClient client, TimeProvider time, 
             run.DetailVersion = FitReader.Version;
         }
         await Save(ct);
-        return runs.Count > 0;
+        await tx.CommitAsync(ct);
+        return true;
     }
     private static async Task<(List<ActivityLap> Laps, List<ActivitySample> Samples)?> Decode(byte[] bytes, long id, CancellationToken ct)
     {

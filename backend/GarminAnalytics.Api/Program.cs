@@ -44,6 +44,7 @@ builder.Services.AddHttpClient("Garmin", (sp, c) =>
 // Singleton: the client holds the bearer token and spaces requests across the whole process.
 builder.Services.AddSingleton<IGarminClient>(sp => ActivatorUtilities.CreateInstance<GarminClient>(sp, sp.GetRequiredService<IHttpClientFactory>().CreateClient("Garmin")));
 builder.Services.AddScoped<Importer>();
+builder.Services.AddImportSources();
 builder.Services.AddScoped<Analytics>();
 builder.Services.AddScoped<SyncCoordinator>();
 if (!builder.Configuration.GetValue<bool>("DisableWorker"))

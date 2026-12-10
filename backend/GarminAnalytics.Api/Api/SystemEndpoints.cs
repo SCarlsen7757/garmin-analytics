@@ -22,7 +22,7 @@ public static class SystemEndpoints
         return app;
     }
 
-    public static async Task<SystemStatus> Read(AppDb db, SystemTelemetry telemetry, IOptions<GarminOptions> garmin, IOptions<AppOptions> app, TimeProvider time, CancellationToken ct)
+    public static async Task<SystemStatus> Read(AppDb db, ImportProgress progress, SystemTelemetry telemetry, IOptions<GarminOptions> garmin, IOptions<AppOptions> app, TimeProvider time, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
         bool connected;
@@ -42,13 +42,9 @@ public static class SystemEndpoints
             return new("online", "unavailable", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, "Database unavailable", null, null, 0, 0, 0, 0, 0, [], []);
         var state = await db.SyncStates.AsNoTracking().FirstOrDefaultAsync(ct);
         var jobs = await db.Jobs.AsNoTracking().OrderByDescending(x => x.Id).Take(30).ToListAsync(ct);
-        var checkpoints = state is null ? new List<ImportCheckpoint>() : new()
-        {
-            new("Activity discovery", state.ActivitiesComplete ? "complete" : "in progress", $"{state.ActivityOffset:N0} records paged"),
-            new("Health discovery", state.DiscoveryYear < 2000 ? "complete" : "pending", state.DiscoveryYear < 2000 ? "Discovery finished" : $"Next year: {state.DiscoveryYear}"),
-            new("Wellness backfill", state.HistoryComplete || state.HistoryCursor < new DateOnly(2000, 1, 1) ? "complete" : state.HistoryCursor is null ? "pending" : "in progress", state.HistoryCursor is { } cursor ? $"Checkpoint: {cursor:yyyy-MM-dd}" : "Waiting for discovery"),
-            new("File processing", state.HistoryComplete ? "complete" : "in progress", "Detailed activity file queue")
-        };
+        var checkpoints = (await progress.Read(track: false, ct)).Select(x => new ImportCheckpoint(x.Source.Label,
+            !x.HasWork ? "complete" : x.Checkpoint.LastSuccess is null ? "pending" : "in progress",
+            x.Checkpoint.Error is null ? x.Source.Describe(x.Checkpoint) : $"{x.Source.Describe(x.Checkpoint)} · retrying")).ToList();
         return new("online", "connected", watch.Elapsed.TotalMilliseconds, worker, configured, time.GetUtcNow(), runtime, state?.Phase ?? "Waiting for first sync", state?.Error, state?.LastSuccess,
             await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Queued, ct), await db.Jobs.CountAsync(x => x.CompletedAt == null && x.Status == JobStatus.Running, ct),
             await db.Activities.CountAsync(x => x.DetailStatus == DetailStatus.Pending, ct), await db.Activities.CountAsync(x => x.DetailStatus == DetailStatus.Available, ct), await db.Activities.CountAsync(x => x.DetailStatus != DetailStatus.Pending && x.DetailStatus != DetailStatus.Available, ct), checkpoints,

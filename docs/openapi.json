@@ -482,6 +482,33 @@
           }
         }
       },
+      "BackfillProgress": {
+        "required": [
+          "source",
+          "label",
+          "cursor",
+          "complete"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        }
+      },
       "Bucket": {
         "enum": [
           "day",
@@ -1045,7 +1072,7 @@
           "error",
           "busy",
           "historyComplete",
-          "historyCursor",
+          "backfill",
           "capabilities"
         ],
         "type": "object",
@@ -1075,12 +1102,11 @@
           "historyComplete": {
             "type": "boolean"
           },
-          "historyCursor": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
+          "backfill": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackfillProgress"
+            }
           },
           "capabilities": {
             "type": "array",

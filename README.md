@@ -67,7 +67,7 @@ The backend exchanges your Garmin API key for a bearer token and keeps the token
 3. Imports historical all-day health, sleep, HRV, and weight data back to 2000, processing each source independently.
 4. Downloads and decodes the original activity files, starting with recent runs.
 
-The backend saves jobs and checkpoints in PostgreSQL so an interrupted import can resume. Repeating an import does not duplicate records. When Garmin limits requests, the backend respects the `Retry-After` header. It waits progressively longer between retries after temporary failures and marks a source as unavailable if Garmin denies access. The backend retains raw responses and activity files for reprocessing and keeps credentials out of the database.
+Each kind of data (running activities, all-day health, sleep, HRV, weight, and activity files) is a separate import source with its own checkpoint, so one source failing or being denied does not hold back the others. The System page lists each source and how far back it has reached. The backend saves jobs and checkpoints in PostgreSQL so an interrupted import can resume. Repeating an import does not duplicate records. When Garmin limits requests, the backend respects the `Retry-After` header. It waits progressively longer between retries after temporary failures and marks a source as unavailable if Garmin denies access. The backend retains raw responses and activity files for reprocessing and keeps credentials out of the database.
 
 ### Data rules
 

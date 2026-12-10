@@ -3,14 +3,14 @@ using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
-public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<GarminOptions> garmin)
+public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<GarminOptions> garmin, ImportProgress progress)
 {
     public async Task<SyncState> State(CancellationToken ct)
     {
         var state = await db.SyncStates.FindAsync([1], ct);
         if (state is not null)
             return state;
-        await db.Database.ExecuteSqlRawAsync("INSERT INTO \"SyncStates\" (\"Id\", \"DiscoveryYear\", \"HistoryComplete\", \"ActivityOffset\", \"ActivitiesComplete\", \"Phase\") VALUES (1, EXTRACT(YEAR FROM NOW())::integer, false, 0, false, 'Waiting for first sync') ON CONFLICT DO NOTHING", ct);
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO \"SyncStates\" (\"Id\", \"Phase\") VALUES (1, 'Waiting for first sync') ON CONFLICT DO NOTHING", ct);
         return (await db.SyncStates.FindAsync([1], ct))!;
     }
     public async Task<bool> Request(bool ifStale, CancellationToken ct)
@@ -30,8 +30,10 @@ public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<Garmin
     public async Task<SyncStatus> Status(CancellationToken ct)
     {
         var s = await State(ct);
+        var sources = await progress.Read(track: false, ct);
         return new(garmin.Value.Configured, s.LastSuccess, s.Phase, s.Error,
-            await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct), s.HistoryComplete, s.HistoryCursor,
+            await db.Jobs.AnyAsync(x => x.CompletedAt == null, ct), sources.All(x => !x.HasWork),
+            sources.Select(x => new BackfillProgress(x.Source.Name, x.Source.Label, x.Checkpoint.Cursor, !x.HasWork)).ToList(),
             await db.Capabilities.AsNoTracking().OrderBy(x => x.Name).Select(x => new CapabilityDto(x.Name, x.Status, x.CheckedAt)).ToListAsync(ct));
     }
 }

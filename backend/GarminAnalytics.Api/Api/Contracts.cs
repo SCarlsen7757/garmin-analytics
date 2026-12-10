@@ -23,7 +23,10 @@ public record Overview(DateOnly Today, DateOnly Last7DaysStart, Dictionary<strin
 
 public record AppConfig(string TimeZone);
 
-public record SyncStatus(bool Configured, DateTimeOffset? LastSuccess, string Phase, string? Error, bool Busy, bool HistoryComplete, DateOnly? HistoryCursor, List<CapabilityDto> Capabilities);
+// Backfill progress of one import source; Cursor is the oldest date it has reached, for date sources.
+public record BackfillProgress(string Source, string Label, DateOnly? Cursor, bool Complete);
+
+public record SyncStatus(bool Configured, DateTimeOffset? LastSuccess, string Phase, string? Error, bool Busy, bool HistoryComplete, List<BackfillProgress> Backfill, List<CapabilityDto> Capabilities);
 
 public record SyncRequest(bool IfStale = false);
 
