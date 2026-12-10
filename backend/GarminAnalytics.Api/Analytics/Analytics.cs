@@ -17,12 +17,13 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
         _ = Metrics.BucketStart(from, bucket);
         var compare = Metrics.ComparisonRange(from, to, comparison);
         var earliest = compare?.From ?? from;
-        // Load only what the requested metrics read: their daily readings, and runs when a running metric is asked for.
-        var dailyIds = definitions.Where(m => m.Group != MetricGroup.Running && !SleepTimes.Derived(m.Id)).Select(m => m.Id).ToList();
-        var readings = dailyIds.Count == 0 ? [] : await db.Metrics.AsNoTracking().Where(x => dailyIds.Contains(x.Metric) && x.Date >= earliest && x.Date <= to).ToListAsync(ct);
-        if (definitions.Any(m => SleepTimes.Derived(m.Id)))
-            readings.AddRange(SleepTimes.Readings(await db.SleepWindows.AsNoTracking().Where(x => x.Date >= earliest && x.Date <= to).ToListAsync(ct), calendar));
-        var runs = definitions.Any(m => m.Group == MetricGroup.Running) ? await db.Activities.AsNoTracking().Where(x => x.Sport == ActivitySports.Running && x.Date >= earliest && x.Date <= to).ToListAsync(ct) : [];
+        // Load only what the requested metrics read: their stored readings, sleep windows, and activities of their sports.
+        var storedIds = definitions.Where(m => m.Stored).Select(m => m.Id).ToList();
+        var readings = storedIds.Count == 0 ? [] : await db.Metrics.AsNoTracking().Where(x => storedIds.Contains(x.Metric) && x.Date >= earliest && x.Date <= to).ToListAsync(ct);
+        if (definitions.Any(m => m.FromSleepWindow is not null))
+            readings.AddRange(Metrics.FromSleepWindows(definitions, await db.SleepWindows.AsNoTracking().Where(x => x.Date >= earliest && x.Date <= to).ToListAsync(ct), calendar));
+        var sports = definitions.Where(m => m.FromActivities is not null).Select(m => m.Sport).Distinct().ToList();
+        var runs = sports.Count == 0 ? [] : await db.Activities.AsNoTracking().Where(x => sports.Contains(x.Sport) && x.Date >= earliest && x.Date <= to).ToListAsync(ct);
         var byMetric = readings.ToLookup(x => x.Metric);
         return new(from, to, bucket, compare?.From, compare?.To, definitions.Select(m => new MetricSeries(m,
             Metrics.Aggregate(m, from, to, bucket, byMetric[m.Id], runs),
@@ -33,12 +34,12 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
         var today = Today;
         var start = today.AddDays(-6);
         var recent = await db.Metrics.AsNoTracking().Where(x => x.Date >= today.AddDays(-30) && x.Date <= today).ToListAsync(ct);
-        recent.AddRange(SleepTimes.Readings(await db.SleepWindows.AsNoTracking().Where(x => x.Date >= today.AddDays(-30) && x.Date <= today).ToListAsync(ct), calendar));
+        recent.AddRange(Metrics.FromSleepWindows(Metrics.All, await db.SleepWindows.AsNoTracking().Where(x => x.Date >= today.AddDays(-30) && x.Date <= today).ToListAsync(ct), calendar));
         var runs = await db.Activities.AsNoTracking().Where(x => x.Sport == ActivitySports.Running && x.Date >= start && x.Date <= today).ToListAsync(ct);
         var dates = await db.Metrics.Select(x => (DateOnly?)x.Date).MinAsync(ct);
         var runDate = await db.Activities.Select(x => (DateOnly?)x.Date).MinAsync(ct);
         var earliest = dates is null ? runDate : runDate is null ? dates : dates < runDate ? dates : runDate;
-        return new(today, start, Metrics.All.Where(x => x.Group != MetricGroup.Running).ToDictionary(x => x.Id,
+        return new(today, start, Metrics.All.Where(x => x.FromActivities is null).ToDictionary(x => x.Id,
             x => recent.Where(r => r.Metric == x.Id).OrderByDescending(r => r.Date).Select(r => new Point(r.Date, r.Value, 1)).FirstOrDefault()),
             runs.Sum(x => x.DistanceKm), runs.Sum(x => x.DurationSeconds), runs.Count,
             runs.Any(x => x.ElevationM.HasValue) ? runs.Sum(x => x.ElevationM ?? 0) : null, earliest);

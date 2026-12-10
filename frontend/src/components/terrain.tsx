@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
-import { dateLabel, valueLabel } from "@/lib/dates";
+import type { DisplayKind } from "@/lib/api";
+import { dateLabel, displayLabel, showsUnit } from "@/lib/dates";
 
 type Point = { date: string; value?: number | null };
 
@@ -220,12 +221,14 @@ export default function TerrainSummary({ from, to }: { from: string; to: string 
           {dateLabel(from)} – {dateLabel(to)}
         </p>
         <dl className="period-stats">
-          {[
-            ["distance", "Distance", "km"],
-            ["runs", "Runs", ""],
-            ["duration", "Time running", "h"],
-            ["elevation", "Elevation gain", "m"],
-          ].map(([id, label, unit]) => {
+          {(
+            [
+              ["distance", "Distance", "km", "number"],
+              ["runs", "Runs", "", "number"],
+              ["duration", "Time running", "h", "hours"],
+              ["elevation", "Elevation gain", "m", "number"],
+            ] as const satisfies readonly (readonly [string, string, string, DisplayKind])[]
+          ).map(([id, label, unit, display]) => {
             const values =
               result.data?.series
                 .find((s) => s.metric.id === id)
@@ -235,8 +238,8 @@ export default function TerrainSummary({ from, to }: { from: string; to: string 
               <div key={id}>
                 <dt>{label}</dt>
                 <dd>
-                  {valueLabel(total, unit)}
-                  {unit && unit !== "h" && <small> {unit}</small>}
+                  {displayLabel(total, display, unit)}
+                  {unit && showsUnit(display) && <small> {unit}</small>}
                 </dd>
               </div>
             );

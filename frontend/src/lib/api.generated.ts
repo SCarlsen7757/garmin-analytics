@@ -227,6 +227,8 @@ export interface components {
         CapabilityStatus: "unknown" | "available" | "available-no-data" | "unavailable";
         /** @enum {unknown} */
         DetailStatus: "pending" | "available" | "unavailable" | "unsupported-format";
+        /** @enum {unknown} */
+        DisplayKind: "number" | "hours" | "pace" | "clock-time" | "clock-time-from-noon";
         ImportCheckpoint: {
             name: string;
             status: string;
@@ -268,6 +270,7 @@ export interface components {
             unit: string;
             group: components["schemas"]["MetricGroup"];
             aggregation: components["schemas"]["Aggregation"];
+            displayKind: components["schemas"]["DisplayKind"];
         };
         /** @enum {unknown} */
         MetricGroup: "running" | "sleep" | "health";

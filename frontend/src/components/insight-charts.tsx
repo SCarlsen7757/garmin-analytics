@@ -21,7 +21,8 @@ import {
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import { api, unwrap, type Comparison, type Schema } from "@/lib/api";
-import { dateLabel, shift, valueLabel } from "@/lib/dates";
+import type { DisplayKind } from "@/lib/api";
+import { dateLabel, displayLabel, shift } from "@/lib/dates";
 import {
   comparisonDates,
   distribution,
@@ -67,7 +68,7 @@ type Groups<T> = { current: T[]; previous: T[] };
 type Daily = Record<string, Groups<Reading>>;
 type Theme = ReturnType<typeof chartTheme>;
 const number = (v: number) => v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
-const clock = (v: number) => valueLabel(v, "hour of day");
+const clock = (v: number) => displayLabel(v, "clock-time");
 const valueAxis = (name: string, { muted, grid, fontSize }: Theme) => ({
   type: "value",
   name,
@@ -364,18 +365,23 @@ function scatter(
   };
 }
 
-function histogram(groups: Groups<Reading>, unit: string, countUnit: string, color: string) {
+function histogram(
+  groups: Groups<Reading>,
+  unit: string,
+  display: DisplayKind,
+  countUnit: string,
+  color: string,
+) {
   const theme = chartTheme();
   const format = (value: number) =>
-    ["h after noon", "hour of day", "min/km"].includes(unit)
-      ? valueLabel(value, unit)
-      : number(value);
+    display === "number" || display === "hours" ? number(value) : displayLabel(value, display);
+  // Half-hour bins for durations and times of day, finer bins for pace and weight.
   const bins = distribution(
     groups.current.map((point) => point.value),
     groups.previous.map((point) => point.value),
-    ["h", "h after noon", "hour of day"].includes(unit)
+    display === "hours" || display === "clock-time" || display === "clock-time-from-noon"
       ? 0.5
-      : ["kg", "min/km"].includes(unit)
+      : display === "pace" || unit === "kg"
         ? 0.1
         : 1,
   );
@@ -548,7 +554,10 @@ function sleepTimeline(data: Daily) {
         previous: readingPairs(bed.previous, wake.previous),
       },
       [
-        { label: "Bedtime (local time)", format: (value) => valueLabel(value, "h after noon") },
+        {
+          label: "Bedtime (local time)",
+          format: (value) => displayLabel(value, "clock-time-from-noon"),
+        },
         { label: "Wake time (local time)", format: clock },
       ],
       ({ date, x, y }) => ({ date, label: dateLabel(date), values: [x, y] }),
@@ -685,7 +694,7 @@ function rhythmChart(runs: Schema<"ActivitySummary">[]) {
         days
           .map(
             (day) =>
-              `${day.name}: time ${day.share.toFixed(1)}%, runs ${frequency(day.runs).toFixed(1)}%\n${valueLabel(day.seconds / 3600, "h")} · ${day.runs} ${day.runs === 1 ? "run" : "runs"}`,
+              `${day.name}: time ${day.share.toFixed(1)}%, runs ${frequency(day.runs).toFixed(1)}%\n${displayLabel(day.seconds / 3600, "hours")} · ${day.runs} ${day.runs === 1 ? "run" : "runs"}`,
           )
           .join("\n"),
     },
@@ -858,7 +867,7 @@ function RunningInsights({
       };
       return {
         ...scatter(paired, unit, "min/km", color, {
-          yFormat: (v) => valueLabel(v, "min/km"),
+          yFormat: (v) => displayLabel(v, "pace"),
           inverseY: true,
           headers: [
             measure === "distance" ? "Distance (km)" : "Climbing (m ascent/km)",
@@ -885,7 +894,7 @@ function RunningInsights({
       paceSubtitle: `${groups.current.length} runs`,
       lengthSubtitle: `${lengths.length} runs`,
       scatter: scatter(groups, "min/km", "bpm", theme.primary, {
-        xFormat: (v) => valueLabel(v, "min/km"),
+        xFormat: (v) => displayLabel(v, "pace"),
         headers: ["Pace (min/km)", "Heart rate (bpm)"],
         readings: observations((run) => ({ x: positive(run.pace), y: positive(run.averageHr) })),
       }),
@@ -1008,7 +1017,7 @@ function sleepSpread(readings: Reading[]) {
         tooltip: {
           formatter: (params: unknown) => {
             const { value } = params as { value: [number, number, string] };
-            return `${dateLabel(value[2])}\n${valueLabel(value[0], "h")} asleep`;
+            return `${dateLabel(value[2])}\n${displayLabel(value[0], "hours")} asleep`;
           },
         },
       })),
@@ -1075,7 +1084,7 @@ function dailyRadar(data: Daily, page: "sleep" | "health") {
           ? labels
               .map(
                 (label, i) =>
-                  `${label}: ${composition.shares[i].toFixed(1)}% · ${valueLabel(composition.hours[i], "h")}`,
+                  `${label}: ${composition.shares[i].toFixed(1)}% · ${displayLabel(composition.hours[i], "hours")}`,
               )
               .join("\n")
           : days
@@ -1297,6 +1306,7 @@ function DailyInsights({ page, selection }: { page: "sleep" | "health"; selectio
     const dist = histogram(
       values,
       page === "sleep" ? "h" : "ms",
+      page === "sleep" ? "hours" : "number",
       page === "sleep" ? "nights" : "days",
       page === "sleep" ? theme.sleep : theme.blue,
     );
@@ -1485,7 +1495,13 @@ export function ExplorerInsight({
       return {
         title: `${first.label} distribution`,
         subtitle: `${values.length} days`,
-        ...histogram({ current: readings, previous: [] }, first.unit, "days", theme.blue),
+        ...histogram(
+          { current: readings, previous: [] },
+          first.unit,
+          first.displayKind,
+          "days",
+          theme.blue,
+        ),
       };
     }
     const second = metrics[1];
@@ -1501,13 +1517,13 @@ export function ExplorerInsight({
         theme.primary,
         {
           xFormat: (value) =>
-            ["h after noon", "hour of day", "min/km"].includes(first.unit)
-              ? valueLabel(value, first.unit)
-              : number(value),
+            first.displayKind === "number" || first.displayKind === "hours"
+              ? number(value)
+              : displayLabel(value, first.displayKind),
           yFormat: (value) =>
-            ["h after noon", "hour of day", "min/km"].includes(second.unit)
-              ? valueLabel(value, second.unit)
-              : number(value),
+            second.displayKind === "number" || second.displayKind === "hours"
+              ? number(value)
+              : displayLabel(value, second.displayKind),
           inverseY: second.id === "pace",
           readings: {
             current: readingPairs(readings, result.data?.[second.id]?.current ?? []),

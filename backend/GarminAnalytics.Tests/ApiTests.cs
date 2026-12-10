@@ -136,6 +136,23 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     }
 
     [Fact]
+    public async Task MetricsSayHowTheirValuesAreShown()
+    {
+        await using var factory = Factory();
+        using var metrics = JsonDocument.Parse(await factory.CreateClient().GetStringAsync("/api/metrics", TestContext.Current.CancellationToken));
+        var display = metrics.RootElement.EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!, x => x.GetProperty("displayKind").GetString());
+        Assert.Equal("pace", display["pace"]);
+        Assert.Equal("hours", display["sleep"]);
+        Assert.Equal("clock-time-from-noon", display["bedtime"]);
+        Assert.Equal("clock-time", display["wakeTime"]);
+        Assert.Equal("number", display["steps"]);
+        // How a value is calculated stays in the backend.
+        var first = metrics.RootElement[0];
+        Assert.False(first.TryGetProperty("fromActivities", out _));
+        Assert.False(first.TryGetProperty("sport", out _));
+    }
+
+    [Fact]
     public async Task UnknownActivityIsNotFound()
     {
         await fixture.Clear();

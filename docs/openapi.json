@@ -552,6 +552,15 @@
           "unsupported-format"
         ]
       },
+      "DisplayKind": {
+        "enum": [
+          "number",
+          "hours",
+          "pace",
+          "clock-time",
+          "clock-time-from-noon"
+        ]
+      },
       "ImportCheckpoint": {
         "required": [
           "name",
@@ -682,7 +691,8 @@
           "label",
           "unit",
           "group",
-          "aggregation"
+          "aggregation",
+          "displayKind"
         ],
         "type": "object",
         "properties": {
@@ -700,6 +710,9 @@
           },
           "aggregation": {
             "$ref": "#/components/schemas/Aggregation"
+          },
+          "displayKind": {
+            "$ref": "#/components/schemas/DisplayKind"
           }
         }
       },
