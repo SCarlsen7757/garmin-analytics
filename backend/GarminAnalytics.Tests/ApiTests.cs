@@ -15,6 +15,8 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
 {
     private WebApplicationFactory<Program> Factory(Action<IServiceCollection>? services = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
+        // Production, so tests see what a deployment returns rather than Development defaults.
+        b.UseEnvironment("Production");
         b.UseSetting("DATABASE_URL", fixture.Container.GetConnectionString());
         b.UseSetting("DisableWorker", "true");
         b.UseSetting("SkipMigrations", "true");
@@ -33,8 +35,10 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [Theory]
     [InlineData("/api/series?metrics=sleep&from=2026-10-10&to=2026-10-01", "Invalid date range")]
     [InlineData("/api/series?metrics=notAMetric&from=2026-10-01&to=2026-10-10", "Unknown metric")]
-    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&bucket=year", "Bucket must be")]
-    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=decade", "Comparison must be")]
+    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&bucket=year", "Bucket must be day, week, or month.")]
+    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&bucket=7", "Bucket must be")]
+    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=decade", "Comparison must be none, previous, or year.")]
+    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=9", "Comparison must be")]
     [InlineData("/api/series?metrics=sleep,deep,light,rem,awake,sleepScore,bedtime,wakeTime,hrv,restingHr,stress,steps,weight&from=2026-10-01&to=2026-10-10", "Select between 1 and 12 metrics")]
     [InlineData("/api/activities?limit=1000", "Invalid pagination")]
     public async Task InvalidRequestsReturnProblemDetails(string url, string detail)
@@ -50,6 +54,25 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     {
         await using var factory = Factory();
         await Problem(await factory.CreateClient().GetAsync("/api/series?metrics=sleep&from=yesterday&to=2026-10-10", TestContext.Current.CancellationToken), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task EnumsUseLowercaseNamesOnTheWire()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            db.Runs.Add(new() { Id = 7, Name = "Run", Date = new(2026, 10, 2), StartedAt = new(2026, 10, 2, 7, 0, 0, TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1500, DetailStatus = DetailStatus.UnsupportedFormat });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using var factory = Factory();
+        var client = factory.CreateClient();
+        var series = await client.GetStringAsync("/api/series?metrics=distance&from=2026-10-01&to=2026-10-10&bucket=month&comparison=year", TestContext.Current.CancellationToken);
+        Assert.Contains("\"bucket\":\"month\"", series);
+        Assert.Contains("\"group\":\"running\"", series);
+        Assert.Contains("\"aggregation\":\"sum\"", series);
+        var run = await client.GetStringAsync("/api/activities/7", TestContext.Current.CancellationToken);
+        Assert.Contains("\"detailStatus\":\"unsupported-format\"", run);
     }
 
     [Fact]

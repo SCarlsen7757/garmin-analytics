@@ -4,9 +4,9 @@ public record Point(DateOnly Date, double? Value, int Observations);
 
 public record MetricSeries(MetricDefinition Metric, List<Point> Points, List<Point> Comparison);
 
-public record SeriesResponse(DateOnly From, DateOnly To, string Bucket, DateOnly? ComparisonFrom, DateOnly? ComparisonTo, List<MetricSeries> Series);
+public record SeriesResponse(DateOnly From, DateOnly To, Bucket Bucket, DateOnly? ComparisonFrom, DateOnly? ComparisonTo, List<MetricSeries> Series);
 
-public record RunDto(long Id, string Name, DateOnly Date, DateTimeOffset StartedAt, double DistanceKm, double DurationSeconds, double? ElevationM, double? AverageHr, double? Pace, string DetailStatus);
+public record RunDto(long Id, string Name, DateOnly Date, DateTimeOffset StartedAt, double DistanceKm, double DurationSeconds, double? ElevationM, double? AverageHr, double? Pace, DetailStatus DetailStatus);
 
 public record ActivityPage(List<RunDto> Items, int Total, int Offset, int Limit);
 

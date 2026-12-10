@@ -3,10 +3,19 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GarminAnalytics;
 
+// Whether a Garmin endpoint answers for this account; AvailableNoData answered with nothing to import.
+public enum CapabilityStatus
+{
+    Unknown,
+    Available,
+    AvailableNoData,
+    Unavailable,
+}
+
 public sealed class Capability
 {
     public string Name { get; set; } = "";
-    public string Status { get; set; } = "unknown";
+    public CapabilityStatus Status { get; set; } = CapabilityStatus.Unknown;
     public DateTimeOffset CheckedAt { get; set; }
 }
 
@@ -15,5 +24,7 @@ internal sealed class CapabilityConfiguration : IEntityTypeConfiguration<Capabil
     public void Configure(EntityTypeBuilder<Capability> b)
     {
         b.HasKey(x => x.Name);
+        b.ToTable(t => t.HasCheckConstraint("CK_Capabilities_Status", KebabCaseEnum<CapabilityStatus>.Check(nameof(Capability.Status))));
+        b.Property(x => x.Status).HasConversion<KebabCaseEnumConverter<CapabilityStatus>>();
     }
 }

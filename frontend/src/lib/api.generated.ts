@@ -178,15 +178,23 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        /** @enum {unknown} */
+        Aggregation: "sum" | "mean" | "max" | "weighted";
         AppConfig: {
             timeZone: string;
         };
+        /** @enum {unknown} */
+        Bucket: "day" | "week" | "month";
         Capability: {
             name?: string;
-            status?: string;
+            status?: components["schemas"]["CapabilityStatus"];
             /** Format: date-time */
             checkedAt?: string;
         };
+        /** @enum {unknown} */
+        CapabilityStatus: "unknown" | "available" | "available-no-data" | "unavailable";
+        /** @enum {unknown} */
+        DetailStatus: "pending" | "available" | "unavailable" | "unsupported-format";
         ImportCheckpoint: {
             name: string;
             status: string;
@@ -204,13 +212,17 @@ export interface components {
             /** Format: int64 */
             rowsWritten: number;
         };
+        /** @enum {unknown} */
+        JobStatus: "queued" | "running" | "completed";
         MetricDefinition: {
             id: string;
             label: string;
             unit: string;
-            group: string;
-            aggregation: string;
+            group: components["schemas"]["MetricGroup"];
+            aggregation: components["schemas"]["Aggregation"];
         };
+        /** @enum {unknown} */
+        MetricGroup: "running" | "sleep" | "health";
         MetricSeries: {
             metric: components["schemas"]["MetricDefinition"];
             points: components["schemas"]["Point"][];
@@ -288,7 +300,7 @@ export interface components {
             averageHr: null | number;
             /** Format: double */
             pace: null | number;
-            detailStatus: string;
+            detailStatus: components["schemas"]["DetailStatus"];
         };
         RunLap: {
             /** Format: int64 */
@@ -346,7 +358,7 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
-            bucket: string;
+            bucket: components["schemas"]["Bucket"];
             /** Format: date */
             comparisonFrom: null | string;
             /** Format: date */
@@ -379,7 +391,7 @@ export interface components {
             requestedAt: string;
             /** Format: date-time */
             completedAt: null | string;
-            status: string;
+            status: components["schemas"]["JobStatus"];
             /** Format: int32 */
             attempts: number;
             /** Format: date-time */
@@ -509,8 +521,8 @@ export interface operations {
                 metrics: string;
                 from: string;
                 to: string;
-                bucket?: string;
-                comparison?: string;
+                bucket?: "day" | "week" | "month";
+                comparison?: "none" | "previous" | "year";
             };
             header?: never;
             path?: never;

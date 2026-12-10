@@ -46,7 +46,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
             var job = await db.Jobs.Where(x => x.CompletedAt == null).OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
             if (job is not null && job.NotBefore > time.GetUtcNow())
                 return;
-            if (job is null && state.HistoryComplete && !await db.Runs.AnyAsync(x => x.DetailStatus == "pending", ct))
+            if (job is null && state.HistoryComplete && !await db.Runs.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct))
                 return;
             telemetry?.Begin(state.Phase);
             async Task Phase(string phase)
@@ -59,7 +59,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
             {
                 if (job is not null)
                 {
-                    job.Status = "running";
+                    job.Status = JobStatus.Running;
                     await Phase("Refreshing the latest seven days");
                     await db.SaveChangesAsync(ct);
                     var from = today.AddDays(-6);
@@ -69,7 +69,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                         if (await importer.Activities(offset, from, ct) < 50)
                             break;
                     job.CompletedAt = time.GetUtcNow();
-                    job.Status = "completed";
+                    job.Status = JobStatus.Completed;
                     state.LastSuccess = time.GetUtcNow();
                     state.Error = null;
                     await db.SaveChangesAsync(ct);
@@ -104,20 +104,20 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                 }
                 else
                 {
-                    var pending = await db.Runs.Where(x => x.DetailStatus == "pending").OrderByDescending(x => x.Date).Take(5).ToListAsync(ct);
+                    var pending = await db.Runs.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).Take(5).ToListAsync(ct);
                     foreach (var run in pending)
                     {
                         await Phase("Importing run laps and samples");
                         await importer.Details(run, ct);
                     }
-                    state.HistoryComplete = !await db.Runs.AnyAsync(x => x.DetailStatus == "pending", ct);
+                    state.HistoryComplete = !await db.Runs.AnyAsync(x => x.DetailStatus == DetailStatus.Pending, ct);
                     if (state.HistoryComplete)
                         state.Phase = "Up to date";
                 }
                 // Prioritize one recent detailed run while historical health data is backfilling.
                 if (!state.HistoryComplete)
                 {
-                    var recent = await db.Runs.Where(x => x.DetailStatus == "pending").OrderByDescending(x => x.Date).FirstOrDefaultAsync(ct);
+                    var recent = await db.Runs.Where(x => x.DetailStatus == DetailStatus.Pending).OrderByDescending(x => x.Date).FirstOrDefaultAsync(ct);
                     if (recent is not null)
                     {
                         await Phase("Importing run laps and samples");
@@ -144,7 +144,7 @@ public sealed class SyncWorker(IServiceScopeFactory scopes, IOptions<GarminOptio
                     job = new SyncJob { RequestedAt = time.GetUtcNow() };
                     db.Jobs.Add(job);
                 }
-                job.Status = "queued";
+                job.Status = JobStatus.Queued;
                 job.CompletedAt = null;
                 job.Attempts++;
                 var wait = e is GarminException { RetryAfter: { } delay } ? delay : TimeSpan.FromSeconds(Math.Min(21600, 60 * Math.Pow(2, Math.Min(job.Attempts, 9))));

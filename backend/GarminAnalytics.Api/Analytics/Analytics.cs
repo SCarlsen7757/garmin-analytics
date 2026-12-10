@@ -7,20 +7,20 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
     // One request can chart a whole page group, such as every sleep stage and its timing.
     public const int MaxMetrics = 12;
     public DateOnly Today => calendar.Today;
-    public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, string bucket, string comparison, CancellationToken ct)
+    public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, Bucket bucket, Comparison comparison, CancellationToken ct)
     {
         if (from > to || from < new DateOnly(2000, 1, 1) || to > Today.AddDays(1))
             throw new RequestValidationException("Invalid date range (2000 onwards, through today).");
         var definitions = ids.Split(',').Distinct().Select(Metrics.Get).ToList();
         if (definitions.Count is < 1 or > MaxMetrics)
             throw new RequestValidationException($"Select between 1 and {MaxMetrics} metrics.");
-        _ = Metrics.Bucket(from, bucket);
-        var compare = Metrics.Comparison(from, to, comparison);
+        _ = Metrics.BucketStart(from, bucket);
+        var compare = Metrics.ComparisonRange(from, to, comparison);
         var earliest = compare?.From ?? from;
         // Load only what the requested metrics read: their daily readings, and runs when a running metric is asked for.
-        var dailyIds = definitions.Where(m => m.Group != "running").Select(m => m.Id).ToList();
+        var dailyIds = definitions.Where(m => m.Group != MetricGroup.Running).Select(m => m.Id).ToList();
         var readings = dailyIds.Count == 0 ? [] : await db.Metrics.AsNoTracking().Where(x => dailyIds.Contains(x.Metric) && x.Date >= earliest && x.Date <= to).ToListAsync(ct);
-        var runs = definitions.Any(m => m.Group == "running") ? await db.Runs.AsNoTracking().Where(x => x.Date >= earliest && x.Date <= to).ToListAsync(ct) : [];
+        var runs = definitions.Any(m => m.Group == MetricGroup.Running) ? await db.Runs.AsNoTracking().Where(x => x.Date >= earliest && x.Date <= to).ToListAsync(ct) : [];
         var byMetric = readings.ToLookup(x => x.Metric);
         return new(from, to, bucket, compare?.From, compare?.To, definitions.Select(m => new MetricSeries(m,
             Metrics.Aggregate(m, from, to, bucket, byMetric[m.Id], runs),
@@ -35,7 +35,7 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
         var dates = await db.Metrics.Select(x => (DateOnly?)x.Date).MinAsync(ct);
         var runDate = await db.Runs.Select(x => (DateOnly?)x.Date).MinAsync(ct);
         var earliest = dates is null ? runDate : runDate is null ? dates : dates < runDate ? dates : runDate;
-        return new(today, start, Metrics.All.Where(x => x.Group != "running").ToDictionary(x => x.Id,
+        return new(today, start, Metrics.All.Where(x => x.Group != MetricGroup.Running).ToDictionary(x => x.Id,
             x => recent.Where(r => r.Metric == x.Id).OrderByDescending(r => r.Date).Select(r => new Point(r.Date, r.Value, 1)).FirstOrDefault()),
             runs.Sum(x => x.DistanceKm), runs.Sum(x => x.DurationSeconds), runs.Count,
             runs.Any(x => x.ElevationM.HasValue) ? runs.Sum(x => x.ElevationM ?? 0) : null, earliest);

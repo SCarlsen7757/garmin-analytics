@@ -28,6 +28,21 @@ public sealed class DatabaseFixture : IAsyncLifetime
 }
 public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
+    [Fact]
+    public async Task EnumsAreStoredAsKebabCaseNamesAndConstrained()
+    {
+        await fixture.Clear();
+        await using var db = fixture.Db();
+        db.Runs.Add(new() { Id = 1, Name = "Run", Date = new(2026, 10, 2), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.UnsupportedFormat });
+        db.Capabilities.Add(new() { Name = "sleep", Status = CapabilityStatus.AvailableNoData, CheckedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        Assert.Equal("unsupported-format", await db.Database.SqlQuery<string>($"SELECT \"DetailStatus\" AS \"Value\" FROM \"Runs\"").SingleAsync(ct));
+        Assert.Equal("available-no-data", await db.Database.SqlQuery<string>($"SELECT \"Status\" AS \"Value\" FROM \"Capabilities\"").SingleAsync(ct));
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlRawAsync("UPDATE \"Runs\" SET \"DetailStatus\" = 'done'", ct));
+        Assert.Equal("CK_Runs_DetailStatus", error.ConstraintName);
+    }
+
     private sealed class OverviewClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(2026, 10, 27, 12, 0, 0, TimeSpan.Zero);
@@ -107,7 +122,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         using var worker = Worker(services, telemetry);
         await worker.Tick(TestContext.Current.CancellationToken);
         await using var check = fixture.Db();
-        Assert.Equal("unavailable", (await check.Runs.SingleAsync(TestContext.Current.CancellationToken)).DetailStatus);
+        Assert.Equal(DetailStatus.Unavailable, (await check.Runs.SingleAsync(TestContext.Current.CancellationToken)).DetailStatus);
         Assert.Equal("completed", Assert.Single(telemetry.Snapshot().RecentOperations).Status);
         Assert.True(telemetry.Snapshot().RowsWritten > 0);
         await worker.Tick(TestContext.Current.CancellationToken);
@@ -120,7 +135,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await fixture.Clear();
         await using (var db = fixture.Db())
         {
-            db.Runs.Add(new() { Id = 993, Name = "Imported earlier", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DetailStatus = "available" });
+            db.Runs.Add(new() { Id = 993, Name = "Imported earlier", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.Available });
             db.Laps.Add(new() { RunId = 993, Index = 1, DistanceKm = 1, DurationSeconds = 300, AverageHr = 140 });
             db.Payloads.Add(new() { Key = "fit/993", File = FitTests.SyntheticFit(), RetrievedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -145,9 +160,9 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await fixture.Clear();
         await using var db = fixture.Db();
         db.SyncStates.Add(new() { ActivitiesComplete = true, DiscoveryYear = 1999, HistoryCursor = new(2026, 9, 1) });
-        db.Runs.Add(new() { Id = 991, Name = "Private route name", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 12.345, DetailStatus = "pending" });
+        db.Runs.Add(new() { Id = 991, Name = "Private route name", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 12.345, DetailStatus = DetailStatus.Pending });
         db.Metrics.Add(new() { Date = new(2026, 10, 25), Metric = "restingHr", Value = 53.21 });
-        db.Jobs.Add(new() { RequestedAt = DateTimeOffset.UtcNow.AddMinutes(-2), CompletedAt = DateTimeOffset.UtcNow, Status = "completed" });
+        db.Jobs.Add(new() { RequestedAt = DateTimeOffset.UtcNow.AddMinutes(-2), CompletedAt = DateTimeOffset.UtcNow, Status = JobStatus.Completed });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var status = await SystemEndpoints.Read(db, new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
         Assert.Equal("connected", status.Database);
@@ -225,7 +240,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Runs.Add(new() { Id = 501, Name = "Run", Date = d.AddDays(3), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
-        var result = await new Analytics(db, Calendar(clock)).Series("sleep,hrv,steps,distance", d, d.AddDays(13), "week", "none", TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, Calendar(clock)).Series("sleep,hrv,steps,distance", d, d.AddDays(13), Bucket.Week, Comparison.None, TestContext.Current.CancellationToken);
         Assert.Equal(["sleep", "hrv", "steps", "distance"], result.Series.Select(s => s.Metric.Id));
         var week = result.Series.ToDictionary(s => s.Metric.Id, s => s.Points[0]);
         Assert.Equal(7.5, week["sleep"].Value);
@@ -261,7 +276,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await fixture.Clear();
         await using var db = fixture.Db();
         await NewImporter(db, new FakeClient { DenyWeight = true }).Wellness(new(2026, 10, 25), new(2026, 10, 25), TestContext.Current.CancellationToken);
-        Assert.Equal("unavailable", (await db.Capabilities.FindAsync(["weight"], TestContext.Current.CancellationToken))!.Status);
+        Assert.Equal(CapabilityStatus.Unavailable, (await db.Capabilities.FindAsync(["weight"], TestContext.Current.CancellationToken))!.Status);
         Assert.True(await db.Metrics.AnyAsync(x => x.Metric == "sleep", TestContext.Current.CancellationToken));
     }
     [Fact]
@@ -272,7 +287,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         Assert.Single(requested, x => x);
         await using var check = fixture.Db();
         var job = await check.Jobs.SingleAsync(TestContext.Current.CancellationToken);
-        job.Status = "completed";
+        job.Status = JobStatus.Completed;
         job.CompletedAt = DateTimeOffset.UtcNow;
         (await check.SyncStates.SingleAsync(TestContext.Current.CancellationToken)).LastSuccess = DateTimeOffset.UtcNow;
         await check.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -285,7 +300,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await using (var db = fixture.Db())
         {
             db.SyncStates.Add(new() { DiscoveryYear = 1999, HistoryCursor = new(2026, 9, 30), EarliestDate = new(2026, 9, 1), ActivitiesComplete = true });
-            db.Jobs.Add(new() { Status = "running", RequestedAt = DateTimeOffset.UtcNow, NotBefore = DateTimeOffset.UtcNow });
+            db.Jobs.Add(new() { Status = JobStatus.Running, RequestedAt = DateTimeOffset.UtcNow, NotBefore = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         var services = Services(new FakeClient());

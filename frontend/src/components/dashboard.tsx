@@ -28,7 +28,7 @@ import {
   Server,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { api, unwrap, type Schema } from "@/lib/api";
+import { api, unwrap, type Bucket, type Comparison, type Schema } from "@/lib/api";
 import { dateLabel, durationLabel, range, today, valueLabel } from "@/lib/dates";
 import { useTimeZone, useTimeZoneConfig } from "@/lib/time-zone";
 import { getViewTitle, navViewTitles, runListId } from "@/lib/views";
@@ -79,7 +79,7 @@ const nav = [
   { id: "explorer", name: navViewTitles.explorer, icon: SlidersHorizontal },
   { id: "system", name: navViewTitles.system, icon: Server },
 ];
-type Selection = { from: string; to: string; bucket: string; comparison: string };
+type Selection = { from: string; to: string; bucket: Bucket; comparison: Comparison };
 type RangeParam = { preset: string; from: string; to: string };
 type SidebarState = "collapsed" | "expanded";
 type DashboardProps = {
@@ -189,8 +189,8 @@ function Shell({ page, activityId, range: initialRange, sidebar: initialSidebar 
     from: initialRange?.from ?? "",
     to: initialRange?.to ?? "",
   });
-  const [runningBucket, setRunningBucket] = useState("week");
-  const [dailyBucket, setDailyBucket] = useState("day");
+  const [runningBucket, setRunningBucket] = useState<Bucket>("week");
+  const [dailyBucket, setDailyBucket] = useState<Bucket>("day");
   const bucket = page === "running" ? runningBucket : dailyBucket;
   const setBucket = page === "running" ? setRunningBucket : setDailyBucket;
   const overviewToday = overview.data?.today;
@@ -208,7 +208,7 @@ function Shell({ page, activityId, range: initialRange, sidebar: initialSidebar 
   const invalidStart = preset === "custom" && (!hasStart || datesReversed);
   const invalidEnd = preset === "custom" && (!hasEnd || datesReversed);
   const invalidRange = invalidStart || invalidEnd;
-  const selection = { ...(invalidRange ? emptyDates : dates), bucket, comparison: "none" };
+  const selection: Selection = { ...(invalidRange ? emptyDates : dates), bucket, comparison: "none" };
   const controlId = useId();
   const dateErrorId = `${controlId}-range-error`;
   const dateError = (
@@ -373,7 +373,7 @@ function Shell({ page, activityId, range: initialRange, sidebar: initialSidebar 
             <select
               id={`${controlId}-bucket`}
               value={bucket}
-              onChange={(e) => setBucket(e.target.value)}
+              onChange={(e) => setBucket(e.target.value as Bucket)}
             >
               <option value="day">Day</option>
               <option value="week">Week</option>
@@ -871,7 +871,7 @@ const pageGroups: Record<
 };
 const runningMetricLabels = { distance: "Distance", pace: "Pace", runHr: "Heart rate" };
 
-function measurementSubtitle(id: string, bucket: string, rolling = false) {
+function measurementSubtitle(id: string, bucket: Bucket, rolling = false) {
   if (id === "light,deep,rem") return "";
   if (rolling && bucket === "day") return "Daily readings and 7-day average";
   const period = bucket === "day" ? "Daily" : bucket === "week" ? "Weekly" : "Monthly";
