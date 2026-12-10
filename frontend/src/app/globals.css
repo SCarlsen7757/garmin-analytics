@@ -1218,19 +1218,6 @@ td,
   border-radius: var(--radius-lg);
   padding: 30px;
 }
-.terrain-summary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--surface) 65.8824%, transparent),
-    color-mix(in oklab, var(--surface) 43.9216%, transparent) 42%,
-    color-mix(in oklab, var(--surface) 6.2745%, transparent) 100%
-  );
-}
 .terrain-data {
   position: relative;
   z-index: 1;
@@ -1312,6 +1299,14 @@ td,
   height: 100%;
   display: block;
   opacity: 0.65;
+  /* The contours fade out behind the totals on the left. A mask fades the lines alone: a gradient laid over the whole
+     tile was dithered by the GPU into faint vertical stripes across its flat background. */
+  mask-image: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 34.1176%),
+    rgb(0 0 0 / 56.0784%) 42%,
+    rgb(0 0 0 / 93.7255%) 100%
+  );
 }
 /* Button and popover are positioned against the tile, so the popover can
    size itself to the tile's width on narrow screens. */
@@ -1541,11 +1536,10 @@ td,
   .terrain-data {
     max-width: 100%;
   }
+  /* The totals span the tile here, so the contours fade evenly: 0.32, dimmed by a further 42%. */
   .terrain-figure svg {
-    opacity: 0.32;
-  }
-  .terrain-summary::after {
-    background: color-mix(in oklab, var(--surface) 41.9608%, transparent);
+    opacity: 0.1857;
+    mask-image: none;
   }
 
   .terrain-summary > .terrain-empty {
