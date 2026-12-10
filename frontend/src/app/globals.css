@@ -1231,29 +1231,48 @@ td,
   font-size: 1.25rem;
   font-weight: 500;
 }
-.terrain-data > p {
-  color: var(--muted);
-  margin-top: 8px;
-  font-size: 0.8125rem;
-}
+/* Distance spans the row as the headline; runs, time and elevation follow in one row.
+   Each label sits under its number. */
 .period-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin: 28px 0 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 26px 40px;
+  margin: 28px 0 0;
+}
+.period-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+/* The row wraps on medium widths, where the totals share the tile with the terrain. */
+.period-stats > :first-child {
+  flex-basis: 100%;
 }
 .period-stats dt {
+  margin-top: 4px;
   color: var(--muted);
   font-size: 0.8125rem;
 }
 .period-stats dd {
-  margin: 5px 0 0;
-  font-size: 1.6875rem;
+  margin: 0;
+  font-size: 1.875rem;
+  font-weight: 700;
   letter-spacing: -0.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.period-stats > :first-child dd {
+  font-size: 3.5rem;
+  letter-spacing: -1.5px;
 }
 .period-stats small {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.period-stats > :first-child small {
+  font-size: 1.125rem;
 }
 .terrain-figure {
   margin: 0;
@@ -1270,12 +1289,6 @@ td,
   height: 100%;
   display: block;
   opacity: 0.65;
-}
-.terrain-note {
-  display: block;
-  color: var(--muted);
-  font-size: 0.6875rem;
-  line-height: 1.6;
 }
 /* Button and popover are positioned against the tile, so the popover can
    size itself to the tile's width on narrow screens. */
@@ -1517,11 +1530,23 @@ td,
     inset: auto;
     min-height: 80px;
   }
+  /* Three equal columns keep the totals in one row; long labels wrap instead. */
   .period-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px 12px;
   }
+  .period-stats > :first-child {
+    grid-column: 1 / -1;
+  }
   .period-stats dd {
-    font-size: 1.4375rem;
+    font-size: 1.375rem;
+  }
+  .period-stats dt {
+    font-size: 0.75rem;
+  }
+  .period-stats > :first-child dd {
+    font-size: 2.75rem;
   }
   .overview-period {
     flex-wrap: wrap;

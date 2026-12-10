@@ -286,6 +286,32 @@ test("dark overview shows data-driven contours and grey gap keys on desktop and 
   await expect(page.getByRole("heading", { name: "Running summary" })).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(3);
   await expect(page.getByText("90 km", { exact: false }).first()).toBeVisible();
+  // Distance leads in the largest type, with the other totals in one row below it and each
+  // label under its number.
+  const stats = page.locator(".period-stats > div");
+  await expect(stats.locator("dt")).toHaveText([
+    /^Distance · Last 4 weeks$/,
+    "Runs completed",
+    "Time on feet",
+    "Elevation gain",
+  ]);
+  const boxes = await stats.evaluateAll((items) =>
+    items.map((item) => {
+      const value = item.querySelector("dd")!.getBoundingClientRect();
+      const label = item.querySelector("dt")!.getBoundingClientRect();
+      return {
+        top: value.top,
+        labelBelow: label.top >= value.bottom - 1,
+        size: parseFloat(getComputedStyle(item.querySelector("dd")!).fontSize),
+        weight: Number(getComputedStyle(item.querySelector("dd")!).fontWeight),
+      };
+    }),
+  );
+  expect(boxes.every((box) => box.labelBelow && box.weight >= 700)).toBeTruthy();
+  expect(boxes[0].size).toBeGreaterThan(boxes[1].size * 1.5);
+  expect(new Set(boxes.slice(1).map((box) => Math.round(box.top))).size).toBe(1);
+  expect(boxes[1].top).toBeGreaterThan(boxes[0].top);
+  await expect(page.getByText("Totals of imported records", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Latest measurements", exact: true })).toHaveCount(
     0,
   );
@@ -319,7 +345,8 @@ test("dark overview shows data-driven contours and grey gap keys on desktop and 
   await expect(page.getByText("Progress is a pattern.")).toHaveCount(0);
   await page.screenshot({ path: "test-results/design-overview-desktop.png", fullPage: true });
   await page.getByLabel("Overview period").selectOption("quarter");
-  await expect(page.locator(".terrain-data > p")).toHaveText("30 Jul 2026 – 27 Oct 2026");
+  await expect(page.locator(".period-stats dt").first()).toHaveText("Distance · Last 3 months");
+  await expect(page.locator(".terrain-data > p")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Running summary" })).toBeVisible();

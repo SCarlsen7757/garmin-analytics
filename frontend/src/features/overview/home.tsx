@@ -8,6 +8,7 @@ import WeeklyStreak from "@/components/weekly-streak";
 import TerrainSummary from "@/components/terrain";
 import StatTrend from "@/components/stat-trend";
 import { emptyDates } from "@/lib/selection";
+import { rangePresets } from "@/lib/filters";
 import { SeriesPanel } from "@/components/series-panel";
 
 export function Stat({
@@ -55,7 +56,7 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
   return (
     <div className="overview-tiles">
       {end ? (
-        <TerrainSummary {...dates} />
+        <TerrainSummary {...dates} periodLabel={rangePresets.find(([id]) => id === period)?.[1]} />
       ) : (
         <div
           className="panel chart-loading chart-placeholder"
