@@ -5,7 +5,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
 import type { DisplayKind } from "@/lib/api";
-import { dateLabel } from "@/lib/dates";
 import { displayLabel, showsUnit } from "@/lib/format";
 
 type Point = { date: string; value?: number | null };
@@ -193,7 +192,16 @@ function TerrainInfo() {
   );
 }
 
-export default function TerrainSummary({ from, to }: { from: string; to: string }) {
+export default function TerrainSummary({
+  from,
+  to,
+  periodLabel,
+}: {
+  from: string;
+  to: string;
+  /** The selected period's name, such as "Last 4 weeks", shown with the distance. */
+  periodLabel?: string;
+}) {
   const result = useQuery({
     queryKey: ["series", "terrain", from, to],
     queryFn: async ({ signal }) => {
@@ -217,15 +225,14 @@ export default function TerrainSummary({ from, to }: { from: string; to: string 
       <TerrainInfo />
       <div className="terrain-data">
         <h2>Running summary</h2>
-        <p>
-          {dateLabel(from)} – {dateLabel(to)}
-        </p>
+        {/* Distance leads; the other totals sit in a row below it. Each label follows its
+            number visually, while the DOM keeps the term before its value. */}
         <dl className="period-stats">
           {(
             [
               ["distance", "Distance", "km", "number"],
-              ["runs", "Runs", "", "number"],
-              ["duration", "Time running", "h", "hours"],
+              ["runs", "Runs completed", "", "number"],
+              ["duration", "Time on feet", "h", "hours"],
               ["elevation", "Elevation gain", "m", "number"],
             ] as const satisfies readonly (readonly [string, string, string, DisplayKind])[]
           ).map(([id, label, unit, display]) => {
@@ -236,7 +243,13 @@ export default function TerrainSummary({ from, to }: { from: string; to: string 
             const total = values.length ? values.reduce((n, p) => n + (p.value ?? 0), 0) : null;
             return (
               <div key={id}>
-                <dt>{label}</dt>
+                <dt>
+                  {label}
+                  {/* The period sits with the headline total, and the row below shares it. */}
+                  {id === "distance" && periodLabel && (
+                    <span className="period-stats-period"> · {periodLabel}</span>
+                  )}
+                </dt>
                 <dd>
                   {displayLabel(total, display, unit)}
                   {unit && showsUnit(display) && <small> {unit}</small>}
@@ -245,7 +258,6 @@ export default function TerrainSummary({ from, to }: { from: string; to: string 
             );
           })}
         </dl>
-        <span className="terrain-note">Totals of imported records · partial weeks included</span>
       </div>
       {result.isError ? (
         <div role="alert" className="terrain-empty">
