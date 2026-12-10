@@ -154,6 +154,92 @@ async function fixtures(page: Page) {
         },
       });
     }
+    if (url.pathname === "/api/insights/daily") {
+      requests.push(q);
+      const from = q.get("from")!,
+        to = q.get("to")!;
+      const comparison = comparisonDates(from, to, q.get("comparison") ?? "none");
+      const count = Math.floor((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+      const ids =
+        q.get("page") === "sleep"
+          ? ["bedtime", "wakeTime", "sleep", "light", "deep", "rem", "awake", "stress"]
+          : [
+              "hrv",
+              "restingHr",
+              "sleep",
+              "bodyBattery",
+              "stress",
+              "steps",
+              "calories",
+              "caloriesResting",
+              "runCalories",
+            ];
+      // Every seventh day is missing, like the series fixture.
+      const points = (start: string, base: number) =>
+        Array.from({ length: count }, (_, i) => ({
+          date: shift(start, i),
+          value: i % 7 === 0 ? null : base + (i % 5) / 10,
+          observations: i % 7 === 0 ? 0 : 1,
+        }));
+      const readings = Object.fromEntries(
+        ids.map((id) => {
+          const base = definitions[id]?.[2] ?? 1;
+          return [
+            id,
+            {
+              current: points(from, base),
+              comparison: comparison ? points(comparison.from, base) : [],
+            },
+          ];
+        }),
+      );
+      const recorded = readings[ids[0]].current.filter((p) => p.value != null);
+      const pairs = recorded.map((p, i) => ({ date: p.date, x: 40 + (i % 20), y: 50 + (i % 15) }));
+      const nextDay = pairs.map((p) => ({ ...p, nextDate: shift(p.date, 1) }));
+      const bins = [
+        { from: 7, to: 7.5, current: recorded.length, comparison: comparison ? 30 : 0 },
+      ];
+      const windows = (start: string) =>
+        recorded.map((_, i) => ({ date: shift(start, i), start: 23 + (i % 3) / 2, end: 31 }));
+      return route.fulfill({
+        json: {
+          from,
+          to,
+          comparisonFrom: comparison?.from ?? null,
+          comparisonTo: comparison?.to ?? null,
+          readings,
+          sleep:
+            q.get("page") === "sleep"
+              ? {
+                  windows: windows(from),
+                  comparisonWindows: comparison ? windows(comparison.from) : [],
+                  composition: {
+                    count: recorded.length,
+                    hours: [4, 1.5, 2, 0.5],
+                    shares: [50, 18.75, 25, 6.25],
+                  },
+                  stressBeforeSleep: nextDay,
+                  distribution: bins,
+                }
+              : null,
+          health:
+            q.get("page") === "health"
+              ? {
+                  hrvRestingHr: pairs,
+                  sleepBattery: pairs,
+                  stressNextDayBattery: nextDay,
+                  steps: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => ({
+                    name,
+                    count: 10,
+                    mean: 8000 + i * 100,
+                  })),
+                  calories: { count: recorded.length, kcal: [600, 1700, 200], shares: [24, 68, 8] },
+                  distribution: bins,
+                }
+              : null,
+        },
+      });
+    }
     if (url.pathname === "/api/series") {
       requests.push(q);
       const from = q.get("from")!,
@@ -175,6 +261,8 @@ async function fixtures(page: Page) {
             metric: { id, label, unit },
             points: points(from),
             comparison: comparison ? points(comparison.from) : [],
+            // The readings stand in for the 7-day average the backend adds on request.
+            rolling: q.get("rolling") ? points(from) : [],
           };
         });
       return route.fulfill({
@@ -266,35 +354,34 @@ test("insights render across pages with comparisons and mobile layouts", async (
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBeTruthy();
   }
-  // Each insight page loads its daily readings in one request.
-  expect(
-    requests.some(
-      (q) => q.get("metrics")?.startsWith("bedtime,wakeTime,") && q.get("bucket") === "day",
-    ),
-  ).toBeTruthy();
-  expect(
-    requests.some(
-      (q) => q.get("metrics")?.startsWith("hrv,restingHr,") && q.get("bucket") === "day",
-    ),
-  ).toBeTruthy();
+  // Each insight page loads its readings and insights in one request.
+  expect(requests.some((q) => q.get("page") === "sleep")).toBeTruthy();
+  expect(requests.some((q) => q.get("page") === "health")).toBeTruthy();
   expect(errors).toEqual([]);
 });
 
 test("new insights show empty and retry states without fabricating data", async ({ page }) => {
   await fixtures(page);
   let fail = false;
-  await page.route("**/api/series?**", (route) => {
+  await page.route("**/api/insights/daily?**", (route) => {
     const q = new URL(route.request().url()).searchParams;
-    if (q.get("bucket") !== "day") return route.fallback();
     if (fail) return route.fulfill({ status: 503, json: {} });
     return route.fulfill({
       json: {
         from: q.get("from"),
         to: q.get("to"),
-        bucket: "day",
         comparisonFrom: null,
         comparisonTo: null,
-        series: [],
+        readings: {},
+        sleep: null,
+        health: {
+          hrvRestingHr: [],
+          sleepBattery: [],
+          stressNextDayBattery: [],
+          steps: [],
+          calories: { count: 0, kcal: [0, 0, 0], shares: [0, 0, 0] },
+          distribution: [],
+        },
       },
     });
   });

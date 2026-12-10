@@ -49,7 +49,6 @@ import { useTimeZone, useTimeZoneConfig } from "@/lib/time-zone";
 import { getViewTitle, navViewTitles, runListId } from "@/lib/views";
 import type { ChartSeries, ChartType } from "./chart";
 import { completeStacks } from "@/lib/chart-data";
-import { rollingMean } from "@/lib/insight-data";
 import RunningCalendar from "./running-calendar";
 import WeeklyStreak from "./weekly-streak";
 import TerrainSummary from "./terrain";
@@ -727,11 +726,18 @@ function SeriesPanel({
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const metrics = useMetrics();
   const heading = title ?? metrics.data?.find((m) => m.id === ids)?.label ?? "";
+  // The backend adds the 7-day average, which needs daily readings on a line chart.
+  const smooth = rolling && selection.bucket === "day" && type === "line";
   const result = useQuery({
-    queryKey: ["series", ids, selection],
+    queryKey: ["series", ids, selection, smooth],
     enabled: !!selection.from && !!selection.to,
     queryFn: ({ signal }) =>
-      unwrap(api.GET("/api/series", { signal, params: { query: { metrics: ids, ...selection } } })),
+      unwrap(
+        api.GET("/api/series", {
+          signal,
+          params: { query: { metrics: ids, ...selection, ...(smooth ? { rolling: 7 } : {}) } },
+        }),
+      ),
     // Keep the current chart on screen while a new period loads so it can animate across.
     placeholderData: keepPreviousData,
     refetchInterval: 60000,
@@ -777,21 +783,28 @@ function SeriesPanel({
             : s,
         )
       : series;
-    if (rolling && selection.bucket === "day" && type === "line")
-      return displayed.flatMap((s) =>
-        s.comparison
-          ? [s]
-          : [
-              { ...s, raw: true },
-              {
-                ...s,
-                name: `${s.name} · 7-day average`,
-                points: rollingMean(s.points, 7, 3),
-              },
-            ],
-      );
+    if (smooth) {
+      const sources = new Map(result.data?.series.map((s) => [s.metric.id, s]));
+      return displayed.flatMap((s) => {
+        const source = s.metricId ? sources.get(s.metricId) : undefined;
+        if (s.comparison || !source) return [s];
+        // Averages come in the metric's own unit, so scale them like the readings.
+        const scale = minutes && source.metric.displayKind === "hours" ? 60 : 1;
+        return [
+          { ...s, raw: true },
+          {
+            ...s,
+            name: `${s.name} · 7-day average`,
+            points: source.rolling.map((p) => ({
+              ...p,
+              value: p.value == null ? p.value : p.value * scale,
+            })),
+          },
+        ];
+      });
+    }
     return type === "stacked-bar" ? completeStacks(displayed) : displayed;
-  }, [series, type, minutes, rolling, selection.bucket]);
+  }, [series, type, minutes, smooth, result.data]);
   return (
     <section className="panel chart-panel" aria-busy={result.isPending || result.isPlaceholderData}>
       <div className="panel-heading">

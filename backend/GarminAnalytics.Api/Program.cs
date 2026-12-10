@@ -46,6 +46,7 @@ builder.Services.AddSingleton<IGarminClient>(sp => ActivatorUtilities.CreateInst
 builder.Services.AddImportSources();
 builder.Services.AddScoped<Analytics>();
 builder.Services.AddScoped<RunningInsights>();
+builder.Services.AddScoped<DailyInsights>();
 builder.Services.AddScoped<SyncCoordinator>();
 if (!builder.Configuration.GetValue<bool>("DisableWorker"))
     builder.Services.AddHostedService<SyncWorker>();

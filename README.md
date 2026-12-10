@@ -80,6 +80,8 @@ Each kind of data (running activities, all-day health, sleep, HRV, weight, and a
 - Weekly and monthly summaries include partial weeks and months at the start and end of the selected period.
 - Running insights group runs by the weekday of their activity date and by four-hour windows of their start time in the configured time zone. Scatter plots leave out runs that are missing either reading, and climbing per kilometre is shown only for runs with recorded ascent.
 - The weekly streak counts consecutive weeks with at least one run, across the whole imported history. The current week only extends the streak; it does not break it until the week is over.
+- Daily insights use only days with the readings they compare: a pair needs both readings, sleep composition needs every stage, and the calorie split needs total, resting and sleep readings. Sleep is estimated as the resting burn for the hours slept, and activities are recorded runs.
+- A 7-day average is the mean of the readings in the last seven days and needs at least three of them, so a lone reading after a gap is not shown as a trend. Distributions bin both periods with the same edges.
 - Garmin returns weight in grams despite the units in its schema. The backend treats weight values above 1,000 as grams and converts them to kilograms.
 
 ## Development

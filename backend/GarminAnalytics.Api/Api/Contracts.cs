@@ -2,7 +2,8 @@ namespace GarminAnalytics;
 
 public record Point(DateOnly Date, double? Value, int Observations);
 
-public record MetricSeries(MetricDefinition Metric, List<Point> Points, List<Point> Comparison);
+// Rolling is the trailing average of Points when the request asks for one, and empty otherwise.
+public record MetricSeries(MetricDefinition Metric, List<Point> Points, List<Point> Comparison, List<Point> Rolling);
 
 public record SeriesResponse(DateOnly From, DateOnly To, Bucket Bucket, DateOnly? ComparisonFrom, DateOnly? ComparisonTo, List<MetricSeries> Series);
 
@@ -50,3 +51,34 @@ public record RunningInsightsResponse(DateOnly From, DateOnly To, DateOnly? Comp
 public record StreakWeek(DateOnly Date, int? Runs);
 
 public record StreakResponse(DateOnly CurrentWeek, int Streak, List<StreakWeek> Weeks);
+
+// A metric's daily readings in the selected period and in the comparison period.
+public record MetricReadings(List<Point> Current, List<Point> Comparison);
+
+public record DailyPair(DateOnly Date, double X, double Y);
+
+public record NextDayPair(DateOnly Date, DateOnly NextDate, double X, double Y);
+
+// A night from Start to End in hours after the midnight before it, so a night that crosses midnight runs past 24.
+public record SleepSpan(DateOnly Date, double Start, double End);
+
+// Stage hours and shares (light, deep, REM, awake) averaged over nights with every stage recorded.
+public record SleepComposition(int Count, List<double> Hours, List<double> Shares);
+
+public record WeekdayAverage(string Name, int Count, double? Mean);
+
+// Average kilocalories per day for sleep, daily living and activities, over days with every reading.
+public record CalorieSplit(int Count, List<double> Kcal, List<double> Shares);
+
+// Readings from From (inclusive) to To (exclusive), counted in each period.
+public record DistributionBin(double From, double To, int Current, int Comparison);
+
+public record SleepInsights(List<SleepSpan> Windows, List<SleepSpan> ComparisonWindows, SleepComposition Composition, List<NextDayPair> StressBeforeSleep, List<DistributionBin> Distribution);
+
+public record HealthInsights(List<DailyPair> HrvRestingHr, List<DailyPair> SleepBattery, List<NextDayPair> StressNextDayBattery, List<WeekdayAverage> Steps, CalorieSplit Calories, List<DistributionBin> Distribution);
+
+// One of Sleep and Health is set, for the page requested.
+public record DailyInsightsResponse(DateOnly From, DateOnly To, DateOnly? ComparisonFrom, DateOnly? ComparisonTo,
+    Dictionary<string, MetricReadings> Readings, SleepInsights? Sleep, HealthInsights? Health);
+
+public record ExplorerInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, MetricReadings> Readings, List<DailyPair> Pairs, List<DistributionBin> Distribution);

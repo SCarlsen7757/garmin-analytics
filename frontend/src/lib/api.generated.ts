@@ -149,6 +149,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDailyInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/explorer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetExplorerInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/activities": {
         parameters: {
             query?: never;
@@ -249,6 +281,12 @@ export interface components {
         };
         /** @enum {unknown} */
         Bucket: "day" | "week" | "month";
+        CalorieSplit: {
+            /** Format: int32 */
+            count: number;
+            kcal: number[];
+            shares: number[];
+        };
         CapabilityDto: {
             name: string;
             status: components["schemas"]["CapabilityStatus"];
@@ -257,10 +295,62 @@ export interface components {
         };
         /** @enum {unknown} */
         CapabilityStatus: "unknown" | "available" | "available-no-data" | "unavailable";
+        DailyInsightsResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            comparisonFrom: null | string;
+            /** Format: date */
+            comparisonTo: null | string;
+            readings: {
+                [key: string]: components["schemas"]["MetricReadings"];
+            };
+            sleep: null | components["schemas"]["SleepInsights"];
+            health: null | components["schemas"]["HealthInsights"];
+        };
+        DailyPair: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
         /** @enum {unknown} */
         DetailStatus: "pending" | "available" | "unavailable" | "unsupported-format";
         /** @enum {unknown} */
         DisplayKind: "number" | "hours" | "pace" | "clock-time" | "clock-time-from-noon";
+        DistributionBin: {
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+            /** Format: int32 */
+            current: number;
+            /** Format: int32 */
+            comparison: number;
+        };
+        ExplorerInsightsResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            readings: {
+                [key: string]: components["schemas"]["MetricReadings"];
+            };
+            pairs: components["schemas"]["DailyPair"][];
+            distribution: components["schemas"]["DistributionBin"][];
+        };
+        HealthInsights: {
+            hrvRestingHr: components["schemas"]["DailyPair"][];
+            sleepBattery: components["schemas"]["DailyPair"][];
+            stressNextDayBattery: components["schemas"]["NextDayPair"][];
+            steps: components["schemas"]["WeekdayAverage"][];
+            calories: components["schemas"]["CalorieSplit"];
+            distribution: components["schemas"]["DistributionBin"][];
+        };
         ImportCheckpoint: {
             name: string;
             status: string;
@@ -306,10 +396,25 @@ export interface components {
         };
         /** @enum {unknown} */
         MetricGroup: "running" | "sleep" | "health";
+        MetricReadings: {
+            current: components["schemas"]["Point"][];
+            comparison: components["schemas"]["Point"][];
+        };
         MetricSeries: {
             metric: components["schemas"]["MetricDefinition"];
             points: components["schemas"]["Point"][];
             comparison: components["schemas"]["Point"][];
+            rolling: components["schemas"]["Point"][];
+        };
+        NextDayPair: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            nextDate: string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
         };
         Overview: {
             /** Format: date */
@@ -446,6 +551,27 @@ export interface components {
             comparisonTo: null | string;
             series: components["schemas"]["MetricSeries"][];
         };
+        SleepComposition: {
+            /** Format: int32 */
+            count: number;
+            hours: number[];
+            shares: number[];
+        };
+        SleepInsights: {
+            windows: components["schemas"]["SleepSpan"][];
+            comparisonWindows: components["schemas"]["SleepSpan"][];
+            composition: components["schemas"]["SleepComposition"];
+            stressBeforeSleep: components["schemas"]["NextDayPair"][];
+            distribution: components["schemas"]["DistributionBin"][];
+        };
+        SleepSpan: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            start: number;
+            /** Format: double */
+            end: number;
+        };
         StartWindow: {
             name: string;
             /** Format: int32 */
@@ -525,6 +651,13 @@ export interface components {
             unavailableFiles: number;
             checkpoints: components["schemas"]["ImportCheckpoint"][];
             jobs: components["schemas"]["SystemJob"][];
+        };
+        WeekdayAverage: {
+            name: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            mean: null | number;
         };
         WeekdayShare: {
             name: string;
@@ -632,6 +765,7 @@ export interface operations {
                 to: string;
                 bucket?: "day" | "week" | "month";
                 comparison?: "none" | "previous" | "year";
+                rolling?: number;
             };
             header?: never;
             path?: never;
@@ -710,6 +844,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StreakResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDailyInsights: {
+        parameters: {
+            query: {
+                page: "sleep" | "health";
+                from: string;
+                to: string;
+                comparison?: "none" | "previous" | "year";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyInsightsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetExplorerInsights: {
+        parameters: {
+            query: {
+                metrics: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorerInsightsResponse"];
                 };
             };
             /** @description Bad Request */

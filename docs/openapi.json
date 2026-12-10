@@ -161,6 +161,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "rolling",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -273,6 +281,138 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StreakResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insights/daily": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "operationId": "GetDailyInsights",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sleep",
+                "health"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "comparison",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "none",
+                "previous",
+                "year"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyInsightsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insights/explorer": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "operationId": "GetExplorerInsights",
+        "parameters": [
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplorerInsightsResponse"
                 }
               }
             }
@@ -619,6 +759,34 @@
           "month"
         ]
       },
+      "CalorieSplit": {
+        "required": [
+          "count",
+          "kcal",
+          "shares"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kcal": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        }
+      },
       "CapabilityDto": {
         "required": [
           "name",
@@ -647,6 +815,90 @@
           "unavailable"
         ]
       },
+      "DailyInsightsResponse": {
+        "required": [
+          "from",
+          "to",
+          "comparisonFrom",
+          "comparisonTo",
+          "readings",
+          "sleep",
+          "health"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "comparisonFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "comparisonTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "readings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricReadings"
+            }
+          },
+          "sleep": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SleepInsights"
+              }
+            ]
+          },
+          "health": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HealthInsights"
+              }
+            ]
+          }
+        }
+      },
+      "DailyPair": {
+        "required": [
+          "date",
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "DetailStatus": {
         "enum": [
           "pending",
@@ -663,6 +915,117 @@
           "clock-time",
           "clock-time-from-noon"
         ]
+      },
+      "DistributionBin": {
+        "required": [
+          "from",
+          "to",
+          "current",
+          "comparison"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          },
+          "current": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comparison": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ExplorerInsightsResponse": {
+        "required": [
+          "from",
+          "to",
+          "readings",
+          "pairs",
+          "distribution"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "readings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricReadings"
+            }
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyPair"
+            }
+          },
+          "distribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DistributionBin"
+            }
+          }
+        }
+      },
+      "HealthInsights": {
+        "required": [
+          "hrvRestingHr",
+          "sleepBattery",
+          "stressNextDayBattery",
+          "steps",
+          "calories",
+          "distribution"
+        ],
+        "type": "object",
+        "properties": {
+          "hrvRestingHr": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyPair"
+            }
+          },
+          "sleepBattery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyPair"
+            }
+          },
+          "stressNextDayBattery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NextDayPair"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekdayAverage"
+            }
+          },
+          "calories": {
+            "$ref": "#/components/schemas/CalorieSplit"
+          },
+          "distribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DistributionBin"
+            }
+          }
+        }
       },
       "ImportCheckpoint": {
         "required": [
@@ -826,11 +1189,33 @@
           "health"
         ]
       },
+      "MetricReadings": {
+        "required": [
+          "current",
+          "comparison"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            }
+          },
+          "comparison": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            }
+          }
+        }
+      },
       "MetricSeries": {
         "required": [
           "metric",
           "points",
-          "comparison"
+          "comparison",
+          "rolling"
         ],
         "type": "object",
         "properties": {
@@ -848,6 +1233,39 @@
             "items": {
               "$ref": "#/components/schemas/Point"
             }
+          },
+          "rolling": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            }
+          }
+        }
+      },
+      "NextDayPair": {
+        "required": [
+          "date",
+          "nextDate",
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -1333,6 +1751,95 @@
           }
         }
       },
+      "SleepComposition": {
+        "required": [
+          "count",
+          "hours",
+          "shares"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        }
+      },
+      "SleepInsights": {
+        "required": [
+          "windows",
+          "comparisonWindows",
+          "composition",
+          "stressBeforeSleep",
+          "distribution"
+        ],
+        "type": "object",
+        "properties": {
+          "windows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SleepSpan"
+            }
+          },
+          "comparisonWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SleepSpan"
+            }
+          },
+          "composition": {
+            "$ref": "#/components/schemas/SleepComposition"
+          },
+          "stressBeforeSleep": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NextDayPair"
+            }
+          },
+          "distribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DistributionBin"
+            }
+          }
+        }
+      },
+      "SleepSpan": {
+        "required": [
+          "date",
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "end": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "StartWindow": {
         "required": [
           "name",
@@ -1609,6 +2116,30 @@
             "items": {
               "$ref": "#/components/schemas/SystemJob"
             }
+          }
+        }
+      },
+      "WeekdayAverage": {
+        "required": [
+          "name",
+          "count",
+          "mean"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mean": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

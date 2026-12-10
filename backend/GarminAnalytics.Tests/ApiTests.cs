@@ -48,6 +48,10 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [InlineData("/api/activities?limit=1000", "Invalid pagination")]
     [InlineData("/api/insights/running?from=2026-10-10&to=2026-10-01", "Invalid date range")]
     [InlineData("/api/insights/streak?weeks=0", "Weeks must be between 1 and 520.")]
+    [InlineData("/api/insights/daily?page=steps&from=2026-10-01&to=2026-10-10", "DailyPage must be sleep or health.")]
+    [InlineData("/api/insights/explorer?metrics=sleep,hrv,steps&from=2026-10-01&to=2026-10-10", "Select one or two metrics.")]
+    [InlineData("/api/series?metrics=hrv&from=2026-10-01&to=2026-10-10&bucket=week&rolling=7", "A rolling average needs day buckets")]
+    [InlineData("/api/series?metrics=hrv&from=2026-10-01&to=2026-10-10&bucket=day&rolling=90", "A rolling average needs day buckets")]
     public async Task InvalidRequestsReturnProblemDetails(string url, string detail)
     {
         await using var factory = Factory();
@@ -150,6 +154,38 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         // 05:00 UTC is 06:00 in Copenhagen; weekday and start window describe the current period only.
         Assert.Equal(1, insights.StartWindows[1].Count);
         Assert.Equal(100, insights.Rhythm[0].Share);
+    }
+
+    [Fact]
+    public async Task DailyInsightsPairReadingsAndLeaveGapsOut()
+    {
+        await fixture.Clear();
+        await using (var db = fixture.Db())
+        {
+            var d = new DateOnly(2026, 10, 5);
+            db.Metrics.AddRange(
+                new DailyMetric { Date = d, Metric = "hrv", Value = 50 }, new DailyMetric { Date = d, Metric = "restingHr", Value = 52 },
+                new DailyMetric { Date = d.AddDays(1), Metric = "hrv", Value = 60 },
+                new DailyMetric { Date = d, Metric = "stress", Value = 30 }, new DailyMetric { Date = d.AddDays(1), Metric = "bodyBattery", Value = 80 });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using var factory = Factory();
+        var client = factory.CreateClient();
+        var daily = (await client.GetFromJsonAsync<DailyInsightsResponse>("/api/insights/daily?page=health&from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
+        Assert.Null(daily.Sleep);
+        Assert.Equal(new DailyPair(new(2026, 10, 5), 50, 52), Assert.Single(daily.Health!.HrvRestingHr));
+        Assert.Equal(new DateOnly(2026, 10, 6), Assert.Single(daily.Health.StressNextDayBattery).NextDate);
+        Assert.Equal(2, daily.Health.Distribution.Sum(b => b.Current));
+        Assert.Equal(7, daily.Readings["hrv"].Current.Count);
+        Assert.Null(daily.Readings["hrv"].Current[2].Value);
+
+        var explorer = (await client.GetFromJsonAsync<ExplorerInsightsResponse>("/api/insights/explorer?metrics=hrv,restingHr&from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
+        Assert.Single(explorer.Pairs);
+        Assert.Equal(2, explorer.Distribution.Sum(b => b.Current));
+
+        var series = (await client.GetFromJsonAsync<SeriesResponse>("/api/series?metrics=hrv&from=2026-10-05&to=2026-10-11&bucket=day&rolling=7", Json, TestContext.Current.CancellationToken))!;
+        // Two readings never reach the three a rolling average needs.
+        Assert.All(Assert.Single(series.Series).Rolling, p => Assert.Null(p.Value));
     }
 
     [Fact]
