@@ -48,6 +48,7 @@ Edit the settings in `.env`. Git ignores this file.
 | `APP_VERSION` | Release tag to run, such as `v0.1.0`, or `latest` to follow new releases. Applies only to release deployments. |
 | `APP_BIND_ADDRESS`, `APP_PORT` | Address and port for the frontend. The default is `127.0.0.1:3000`. |
 | `TZ` | IANA time zone for day boundaries and displayed times. The default is `Europe/Copenhagen`. Changing it applies to bedtime and wake time for all history; only run dates that Garmin gives without a local time keep the zone they were imported with. |
+| `ROUTE_TRIM_METERS` | How many metres of each route outline to leave out at both ends, and the radius around the start and the end that no drawn part may enter (see [Route print](#route-print)). Use 100 to 2000; leave it empty for 250. Changing it redraws every outline from the stored activity files, without calling Garmin. |
 | `GARMIN_HISTORY_START` | First day of history to import, as `yyyy-MM-dd`, such as `2018-01-01`. It must be `2000-01-01` or later and not in the future. Leave it empty to import everything Garmin has since 2000. Moving it earlier imports the missing history; moving it later stops the import there and keeps what is already stored. |
 
 Enclose secret values in single quotes. After editing `.env`, rerun the Compose `up -d` command to apply your changes. Stopping and starting existing containers keeps their old settings.
@@ -87,6 +88,19 @@ Each kind of data (running activities, all-day health, sleep, HRV, weight, and a
 - A 7-day average is the mean of the readings in the last seven days and needs at least three of them, so a lone reading after a gap is not shown as a trend. Distributions bin both periods with the same edges.
 - A 7-day total, drawn behind the Overview card for running in the last 7 days, adds the runs in the seven days up to each day, so its last point equals the card's number. Both rolling series count the days before the selected range. A seven-day window without runs is a gap, not zero.
 - Garmin returns weight in grams despite the units in its schema. The backend treats weight values above 1,000 as grams and converts them to kilograms.
+
+### Route print
+
+The whole expanded sidebar is printed with the outlines of up to ten of your runs with GPS, like the race circuits printed on a steering wheel's rim. The routes come from your whole history, not from the page's date range, and the print shows each distinct shape once: starting with your latest run, a route is left out when its outline looks like one already chosen, so running the same route many times adds it only once. The comparison turns each outline back to its true heading and ignores the direction and the length of the run; it happens on the server, and its form is never sent. The outlines form one repeating pattern behind the navigation, turned and sized differently, and cut off at the sidebar's edges. The roundest routes take the largest places and nearly straight ones the small places. Every run appears once before any run appears a second time, and no run more than twice in each repeat, so with few runs the print stays sparse. Every run gets the same faint grey, so the print shows nothing about when or how often you ran a route. Large outlines are drawn as two thin lines, like the edges of a road. The print is still; nothing in it moves. The icon rail and the System page leave it out. A run's own page shows its outline beside its summary.
+
+The outlines are computed by the backend from the stored activity files, and the API sends only the shape, never coordinates:
+
+- Positions are split wherever the file has no position or the track jumps, and gaps are never bridged.
+- The first and last `ROUTE_TRIM_METERS` (250 m by default) are left out, together with every part of the route within that distance of the start or the end, wherever the run passes there again. A simplified line is never allowed to cut through those areas either.
+- The rest is simplified to at most 150 points, rotated by a fixed angle per run, and scaled into a unit square, so the outline has no location, size or compass direction.
+- Runs without GPS, such as treadmill runs, or with less than 500 m left after trimming, have no outline. Nothing is invented to fill the space.
+
+This reduces location clues, but it does not anonymize a route: a distinctive route can still be recognized by someone who knows the area. The print and the run outlines cannot be switched off, so keep that in mind before sharing your screen; collapsing the sidebar to its icon rail hides the print.
 
 ## Development
 

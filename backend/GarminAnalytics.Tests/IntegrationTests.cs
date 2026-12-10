@@ -271,6 +271,45 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
     }
 
     [Fact]
+    public async Task RouteOutlinesAreComputedFromSavedFitFilesAndAgainWhenTheTrimChanges()
+    {
+        await fixture.Clear();
+        var ct = TestContext.Current.CancellationToken;
+        await using (var db = fixture.Db())
+        {
+            db.Activities.Add(new() { Id = 801, Name = "Loop", Date = new(2026, 10, 25), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.Available, DetailVersion = FitReader.Version });
+            db.Activities.Add(new() { Id = 802, Name = "Treadmill", Date = new(2026, 10, 24), StartedAt = DateTimeOffset.UtcNow, DetailStatus = DetailStatus.Available, DetailVersion = FitReader.Version });
+            db.Payloads.Add(new() { Key = "fit/801", File = FitTests.GpsFit(RouteShapesTests.Path((0, 0), (3000, 0), (3000, 1000))), RetrievedAt = DateTimeOffset.UtcNow });
+            db.Payloads.Add(new() { Key = "fit/802", File = FitTests.SyntheticFit(), RetrievedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(ct);
+        }
+        await using (var db = fixture.Db())
+        {
+            var details = NewImport(db, new FakeClient()).Details;
+            Assert.True(await details.RefreshRoutes(ct));
+            Assert.False(await details.RefreshRoutes(ct));
+        }
+        await using (var check = fixture.Db())
+        {
+            var routes = await check.ActivityRoutes.OrderBy(x => x.ActivityId).ToListAsync(ct);
+            Assert.Equal([801L, 802L], routes.Select(x => x.ActivityId));
+            Assert.All(routes, r => Assert.Equal((RouteShapes.Version, RouteShapeOptions.DefaultTrimMeters), (r.ShapeVersion, r.TrimMeters)));
+            Assert.NotNull(routes[0].Segments);
+            // A run without GPS is recorded as having no outline, so it is not tried again.
+            Assert.Null(routes[1].Segments);
+        }
+        await using (var db = fixture.Db())
+        {
+            var store = new ImportStore(db, TimeProvider.System);
+            var details = new DetailImporter(db, new GarminFetcher(db, new FakeClient(), TimeProvider.System, store), store, Options.Create(new RouteShapeOptions { Trim = "400" }));
+            Assert.True(await details.RefreshRoutes(ct));
+            Assert.False(await details.RefreshRoutes(ct));
+        }
+        await using var after = fixture.Db();
+        Assert.All(await after.ActivityRoutes.ToListAsync(ct), r => Assert.Equal(400, r.TrimMeters));
+    }
+
+    [Fact]
     public async Task SystemStatusExposesOnlyOperationalDataAndDoesNotCreateJobs()
     {
         await fixture.Clear();

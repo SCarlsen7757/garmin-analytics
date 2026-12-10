@@ -37,6 +37,47 @@ public class FitTests
         encoder.Close();
         return stream.ToArray();
     }
+    // An activity file whose records carry the given positions; a null position is written without one.
+    public static byte[] GpsFit(IEnumerable<RouteFix> fixes)
+    {
+        using var stream = new MemoryStream();
+        var encoder = new Encode(ProtocolVersion.V20);
+        encoder.Open(stream);
+        var file = new FileIdMesg();
+        file.SetType(Dynastream.Fit.File.Activity);
+        file.SetManufacturer(Manufacturer.Garmin);
+        file.SetProduct(1);
+        encoder.Write(file);
+        var time = new System.DateTime(2026, 10, 25, 8, 0, 0, DateTimeKind.Utc);
+        foreach (var fix in fixes)
+        {
+            var record = new RecordMesg();
+            record.SetTimestamp(new Dynastream.Fit.DateTime(time));
+            if (fix is { Latitude: { } lat, Longitude: { } lon })
+            {
+                record.SetPositionLat((int)Math.Round(lat / 180 * 2147483648d));
+                record.SetPositionLong((int)Math.Round(lon / 180 * 2147483648d));
+            }
+            encoder.Write(record);
+            time = time.AddSeconds(1);
+        }
+        encoder.Close();
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void PositionsDecodeFromSignedSemicirclesAndMissingOnesStayGaps()
+    {
+        using var stream = new MemoryStream(GpsFit([new(-33.5, -70.25), new(null, null), new(10, 20)]));
+        var fixes = FitReader.Read(stream, 1).Fixes;
+        Assert.Equal(3, fixes.Count);
+        Assert.Equal(-33.5, fixes[0].Latitude!.Value, 6);
+        Assert.Equal(-70.25, fixes[0].Longitude!.Value, 6);
+        Assert.Null(fixes[1].Latitude);
+        Assert.Null(fixes[1].Longitude);
+        Assert.Equal(20, fixes[2].Longitude!.Value, 6);
+    }
+
     [Fact]
     public void SyntheticFitDecodesLapsAndSamplesWithMetricUnits()
     {

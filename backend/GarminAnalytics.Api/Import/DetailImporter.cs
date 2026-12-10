@@ -1,14 +1,17 @@
 using System.IO.Compression;
+using System.Text.Json;
 using Dynastream.Fit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace GarminAnalytics;
 
 // Laps and samples from activity FIT files. A downloaded file is stored as fit/{id}, so it can be read again
-// when FitReader learns new fields.
-public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore store)
+// when FitReader learns new fields, and route outlines can be computed again when RouteShapes changes.
+public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore store, IOptions<RouteShapeOptions>? routes = null)
 {
     private Task Save(CancellationToken ct) => store.Save(ct);
+    private int TrimMeters => routes?.Value.TrimMeters ?? RouteShapeOptions.DefaultTrimMeters;
     public async Task Details(Activity run, CancellationToken ct)
     {
         try
@@ -40,6 +43,7 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
             await db.ActivitySamples.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
             db.AddRange(decoded.Laps);
             db.AddRange(decoded.Samples);
+            await SetRoute(run.Id, decoded.Fixes, ct);
             run.DetailStatus = DetailStatus.Available;
             run.DetailVersion = FitReader.Version;
             await Save(ct);
@@ -75,6 +79,7 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
                     await db.ActivitySamples.Where(x => x.ActivityId == run.Id).ExecuteDeleteAsync(ct);
                     db.AddRange(decoded.Laps);
                     db.AddRange(decoded.Samples);
+                    await SetRoute(run.Id, decoded.Fixes, ct);
                 }
             }
             catch (Exception e) when (e is FitException or InvalidDataException) { }
@@ -85,7 +90,47 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
         await tx.CommitAsync(ct);
         return true;
     }
-    private static async Task<(List<ActivityLap> Laps, List<ActivitySample> Samples)?> Decode(byte[] bytes, long id, CancellationToken ct)
+    // Computes route outlines that are missing or were made by an older RouteShapes or another trim distance, from the
+    // saved FIT files and without calling Garmin. Only route rows change. Returns whether any run was processed.
+    public async Task<bool> RefreshRoutes(CancellationToken ct)
+    {
+        var trim = TrimMeters;
+        var ids = await db.Activities
+            .Where(a => a.DetailStatus == DetailStatus.Available && !db.ActivityRoutes.Any(r => r.ActivityId == a.Id && r.ShapeVersion == RouteShapes.Version && r.TrimMeters == trim))
+            .OrderByDescending(a => a.Date).ThenByDescending(a => a.Id).Select(a => a.Id).Take(20).ToListAsync(ct);
+        if (ids.Count == 0)
+            return false;
+        foreach (var id in ids)
+        {
+            var file = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{id}").Select(x => x.File).FirstOrDefaultAsync(ct);
+            List<RouteFix> fixes = [];
+            try
+            {
+                if (file is not null && await Decode(file, id, ct) is { } decoded)
+                    fixes = decoded.Fixes;
+            }
+            // A missing or unreadable file is recorded as having no shape, so it is not tried again until the next change.
+            catch (Exception e) when (e is FitException or InvalidDataException) { }
+            await SetRoute(id, fixes, ct);
+        }
+        await Save(ct);
+        return true;
+    }
+    private async Task SetRoute(long id, List<RouteFix> fixes, CancellationToken ct)
+    {
+        var trim = TrimMeters;
+        var shape = RouteShapes.Shape(fixes, id, trim);
+        var route = await db.ActivityRoutes.FindAsync([id], ct);
+        if (route is null)
+        {
+            route = new() { ActivityId = id };
+            db.ActivityRoutes.Add(route);
+        }
+        route.ShapeVersion = RouteShapes.Version;
+        route.TrimMeters = trim;
+        route.Segments = shape is null ? null : JsonSerializer.Serialize(shape);
+    }
+    private static async Task<(List<ActivityLap> Laps, List<ActivitySample> Samples, List<RouteFix> Fixes)?> Decode(byte[] bytes, long id, CancellationToken ct)
     {
         using var input = new MemoryStream(bytes);
         if (bytes.Length < 2 || bytes[0] != 'P' || bytes[1] != 'K')

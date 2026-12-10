@@ -17,7 +17,11 @@ public record LapDto(int Index, double? DistanceKm, double? DurationSeconds, dou
 
 public record SampleDto(DateTimeOffset Timestamp, double? DistanceKm, double? HeartRate, double? Pace, double? ElevationM, double? Cadence);
 
-public record ActivityDetail(ActivitySummary Activity, List<LapDto> Laps, List<SampleDto> Samples);
+// Route is the activity's decorative outline (see RouteShapes), or null when it has no usable GPS route.
+public record ActivityDetail(ActivitySummary Activity, List<LapDto> Laps, List<SampleDto> Samples, RouteShape? Route);
+
+// A route outline without location: segments of [x, y] pairs in [-1, 1], rotated and with the ends trimmed.
+public record RouteShape(long Id, DateOnly Date, double DistanceKm, List<List<double[]>> Segments);
 
 public record CapabilityDto(string Name, CapabilityStatus Status, DateTimeOffset CheckedAt);
 

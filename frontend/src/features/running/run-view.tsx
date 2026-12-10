@@ -8,6 +8,7 @@ import type { ChartSeries } from "@/components/chart";
 import { Chart } from "@/components/dynamic-chart";
 import { Stat } from "@/features/overview/home";
 import { useRun } from "@/features/running/use-run";
+import { routePath, type RouteShape } from "@/lib/route-layout";
 
 // Seconds per km faster (green) or slower (rose) than the run average, and a few seconds either way reads as even.
 export function PaceDiff({
@@ -52,6 +53,19 @@ export const runCharts = [
     display: "number",
   },
 ] as const;
+/** The run's simplified outline. It carries no location. */
+function RunOutline({ route }: { route: RouteShape }) {
+  return (
+    <figure className="run-outline">
+      <svg viewBox="-1.08 -1.08 2.16 2.16" aria-hidden="true" focusable="false">
+        <path d={routePath(route.segments)} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption>
+        Simplified route with the ends trimmed. The outline may still be recognizable.
+      </figcaption>
+    </figure>
+  );
+}
 export function RunView({ id }: { id: string }) {
   const run = useRun(id);
   const captionId = useId();
@@ -104,39 +118,43 @@ export function RunView({ id }: { id: string }) {
         })) ?? [],
     },
   ];
+  const outline = data?.route ?? undefined;
   return (
     <>
-      <div className="stat-grid">
-        <Stat
-          label="Distance"
-          value={r?.distanceKm}
-          unit="km"
-          note="Recorded distance"
-          icon={Footprints}
-        />
-        <Stat
-          label="Time on feet"
-          value={r && r.durationSeconds / 3600}
-          unit="h"
-          display="hours"
-          note="Timer duration"
-        />
-        <Stat
-          label="Average pace"
-          value={r?.pace}
-          unit="min/km"
-          display="pace"
-          note="Timer duration / distance"
-          icon={TrendingUp}
-        />
-        <Stat
-          label="Average heart rate"
-          value={r?.averageHr}
-          unit="bpm"
-          note="Activity average"
-          icon={Heart}
-          tone="rose"
-        />
+      <div className={outline ? "run-summary" : undefined}>
+        <div className="stat-grid">
+          <Stat
+            label="Distance"
+            value={r?.distanceKm}
+            unit="km"
+            note="Recorded distance"
+            icon={Footprints}
+          />
+          <Stat
+            label="Time on feet"
+            value={r && r.durationSeconds / 3600}
+            unit="h"
+            display="hours"
+            note="Timer duration"
+          />
+          <Stat
+            label="Average pace"
+            value={r?.pace}
+            unit="min/km"
+            display="pace"
+            note="Timer duration / distance"
+            icon={TrendingUp}
+          />
+          <Stat
+            label="Average heart rate"
+            value={r?.averageHr}
+            unit="bpm"
+            note="Activity average"
+            icon={Heart}
+            tone="rose"
+          />
+        </div>
+        {outline && <RunOutline route={outline} />}
       </div>
       {r && r.detailStatus !== "available" && (
         <div className="notice">

@@ -35,6 +35,10 @@ builder.Services.AddOptions<GarminOptions>()
     })
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<GarminOptions>, GarminOptionsValidator>();
+builder.Services.AddOptions<RouteShapeOptions>()
+    .Configure<IConfiguration>((o, c) => o.Trim = c[RouteShapeOptions.TrimVariable])
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<RouteShapeOptions>, RouteShapeOptionsValidator>();
 builder.Services.AddSingleton<LocalCalendar>();
 builder.Services.AddSingleton<SystemTelemetry>();
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(builder.Configuration["DATABASE_URL"] ?? "Host=localhost;Database=garmin;Username=garmin;Password=local-development-change-me"));
@@ -73,6 +77,7 @@ app.MapOpenApi();
 app.MapSystemEndpoints();
 app.MapAnalyticsEndpoints();
 app.MapActivityEndpoints();
+app.MapRouteEndpoints();
 app.MapSyncEndpoints();
 if (!builder.Configuration.GetValue<bool>("SkipMigrations"))
 {

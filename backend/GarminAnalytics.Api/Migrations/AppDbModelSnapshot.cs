@@ -16,7 +16,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209200037_PerRowPayloads";
+    public override string LastMigrationId => "20261210144447_ActivityRoutes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -115,6 +115,28 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasKey("ActivityId", "Index");
 
                 b.ToTable("ActivityLaps");
+            });
+
+        modelBuilder.Entity("GarminAnalytics.ActivityRoute", b =>
+            {
+                b.Property<long>("ActivityId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Segments")
+                    .HasColumnType("jsonb");
+
+                b.Property<int>("ShapeVersion")
+                    .HasColumnType("integer");
+
+                b.Property<int>("TrimMeters")
+                    .HasColumnType("integer");
+
+                b.HasKey("ActivityId");
+
+                b.ToTable("ActivityRoutes", t =>
+                    {
+                        t.HasCheckConstraint("CK_ActivityRoutes_TrimMeters", "\"TrimMeters\" > 0");
+                    });
             });
 
         modelBuilder.Entity("GarminAnalytics.ActivitySample", b =>
@@ -320,6 +342,15 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasOne("GarminAnalytics.Activity", null)
                     .WithMany("Laps")
                     .HasForeignKey("ActivityId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("GarminAnalytics.ActivityRoute", b =>
+            {
+                b.HasOne("GarminAnalytics.Activity", null)
+                    .WithOne()
+                    .HasForeignKey("GarminAnalytics.ActivityRoute", "ActivityId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

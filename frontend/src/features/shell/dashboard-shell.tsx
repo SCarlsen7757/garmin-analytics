@@ -15,6 +15,7 @@ import { getViewTitle, parseView, runListId } from "@/lib/views";
 import { useRun } from "@/features/running/use-run";
 import { DashboardContext } from "./dashboard-context";
 import { Filters } from "./filters";
+import { RouteSketch } from "./route-sketch";
 import { nav, Sidebar, useSidebar, type SidebarState } from "./sidebar";
 import { SyncButton, SyncHealth, useSync } from "./sync";
 
@@ -126,6 +127,8 @@ function Shell({
   const syncHealthId = `${controlId}-sync-health`;
   // Pages that read the selection wait for a valid range.
   const needsRange = !!current && page !== "system" && page !== "overview" && !runId;
+  // The sidebar's route print reads running data, so System, which reads none, has no print.
+  const showRoutePrint = page !== "system";
   return (
     <div className={sidebar ? `app-shell sidebar-${sidebar}` : "app-shell"}>
       <a className="skip-link visually-hidden" href="#content">
@@ -142,6 +145,7 @@ function Shell({
         sidebarRef={sidebarRef}
         sidebarCollapsed={sidebarCollapsed}
         onToggle={toggleSidebar}
+        sketch={<RouteSketch show={showRoutePrint} />}
       />
       <div className="workspace">
         <header className="topbar page-topbar" ref={topbarRef}>

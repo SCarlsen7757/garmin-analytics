@@ -6,10 +6,18 @@ public static class FitReader
 {
     // Bump when lap or sample fields are added so stored runs are re-read (see DetailImporter.RefreshDetails).
     public const int Version = 3;
-    public static (List<ActivityLap> Laps, List<ActivitySample> Samples) Read(Stream stream, long id)
+    // FIT positions are signed 32-bit semicircles; 2^31 of them make 180 degrees.
+    private const double DegreesPerSemicircle = 180d / 2147483648d;
+
+    // FIT marks a missing position with the invalid value 0x7FFFFFFF, which the SDK returns as a number.
+    private static double? Degrees(int? semicircles) => semicircles is { } value and not int.MaxValue ? value * DegreesPerSemicircle : null;
+
+    // Positions are returned for route shapes only; they are not stored with the samples.
+    public static (List<ActivityLap> Laps, List<ActivitySample> Samples, List<RouteFix> Fixes) Read(Stream stream, long id)
     {
         var laps = new List<ActivityLap>();
         var samples = new List<ActivitySample>();
+        var fixes = new List<RouteFix>();
         var decoder = new Decode();
         var broadcaster = new MesgBroadcaster();
         decoder.MesgEvent += broadcaster.OnMesg;
@@ -36,6 +44,8 @@ public static class FitReader
             if (timestamp is null)
                 return;
             var speed = record.GetEnhancedSpeed() ?? record.GetSpeed();
+            // A record without a position is kept as a gap, so a route never bridges it.
+            fixes.Add(new(Degrees(record.GetPositionLat()), Degrees(record.GetPositionLong())));
             samples.Add(new()
             {
                 ActivityId = id,
@@ -49,6 +59,6 @@ public static class FitReader
             });
         };
         decoder.Read(stream);
-        return (laps, samples);
+        return (laps, samples, fixes);
     }
 }
