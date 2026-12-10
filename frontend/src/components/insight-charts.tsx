@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import * as echarts from "echarts/core";
 import {
@@ -22,7 +22,8 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 import { api, unwrap, type Comparison, type Schema } from "@/lib/api";
 import type { DisplayKind } from "@/lib/api";
-import { dateLabel, displayLabel, shift } from "@/lib/dates";
+import { dateLabel, shift } from "@/lib/dates";
+import { displayLabel, formatNumber, shortWeekdays, weekdays } from "@/lib/format";
 import {
   comparisonDates,
   distribution,
@@ -41,11 +42,10 @@ import {
   type Reading,
   type Pair,
 } from "@/lib/insight-data";
-import { Button } from "@/components/ui/button";
-import { barSpacing } from "@/lib/chart-data";
 import { chartTheme } from "@/lib/chart-theme";
 import { useTimeZoneConfig } from "@/lib/time-zone";
 import { ChartFigure, type ChartTable } from "./chart";
+import { ChartError, fitBars, prefersReducedMotion, useECharts } from "./echart";
 
 echarts.use([
   BarChart,
@@ -67,7 +67,7 @@ type PlotOption = Option | ((width: number) => Option);
 type Groups<T> = { current: T[]; previous: T[] };
 type Daily = Record<string, Groups<Reading>>;
 type Theme = ReturnType<typeof chartTheme>;
-const number = (v: number) => v.toLocaleString("en-GB", { maximumFractionDigits: 2 });
+const number = (v: number) => formatNumber(v);
 const clock = (v: number) => displayLabel(v, "clock-time");
 const valueAxis = (name: string, { muted, grid, fontSize }: Theme) => ({
   type: "value",
@@ -158,42 +158,29 @@ function Plot({
   tables: ChartTable[];
   summary?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<echarts.ECharts | null>(null);
-  const renderRef = useRef<() => void>(() => {});
-  // One ECharts instance per mounted canvas, and option changes go through setOption so they animate.
-  useEffect(() => {
-    if (!ref.current || !hasData) return;
-    const chart = echarts.init(ref.current);
-    chartRef.current = chart;
-    const observer = new ResizeObserver(() => {
-      chart.resize();
-      renderRef.current();
-    });
-    observer.observe(ref.current);
-    return () => {
-      observer.disconnect();
-      chart.dispose();
-      chartRef.current = null;
-    };
-  }, [hasData]);
+  const { ref, chartRef, refitRef } = useECharts(hasData);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
     const theme = chartTheme();
     const base = {
-      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      animation: !prefersReducedMotion(),
       aria: { enabled: true, label: { enabled: false } },
       grid: { left: 48, right: 24, top: 40, bottom: 45 },
       tooltip: { ...theme.tooltip, renderMode: "richText", trigger: "item" },
     };
     let resolved = withIds({});
-    function fitBars() {
+    function refitBars() {
       const category = resolved.xAxis as { type?: string; data?: unknown[] };
       const series = resolved.series as { id: string; type?: string }[];
       if (category?.type !== "category" || !series.every((s) => s.type === "bar")) return;
-      const spacing = barSpacing(chart!.getWidth() - 72, category.data?.length ?? 0, series.length);
-      chart!.setOption({ series: series.map((s) => ({ id: s.id, ...spacing })) });
+      fitBars(
+        chart!,
+        series.map((s) => s.id),
+        chart!.getWidth() - 72,
+        category.data?.length ?? 0,
+        series.length,
+      );
     }
     function render() {
       resolved = withIds(typeof option === "function" ? option(chart!.getWidth()) : option);
@@ -207,12 +194,12 @@ function Plot({
         },
         { replaceMerge: ["series", "xAxis", "yAxis", "legend", "dataZoom"] },
       );
-      fitBars();
+      refitBars();
     }
     render();
-    // Only width-dependent options need rebuilding on resize, while others just refit bar widths.
-    renderRef.current = typeof option === "function" ? render : fitBars;
-  }, [option, hasData]);
+    // Only width-dependent options need rebuilding on resize, while others just refitRef bar widths.
+    refitRef.current = typeof option === "function" ? render : refitBars;
+  }, [option, hasData, chartRef, refitRef]);
   return (
     <ChartFigure title={`${title} chart`} tables={tables} summary={summary}>
       {hasData ? (
@@ -259,12 +246,7 @@ function Panel({
         {subtitle && <span>{subtitle}</span>}
       </div>
       {result.isError ? (
-        <div role="alert" className="chart-empty chart-placeholder">
-          Could not load this chart.
-          <Button variant="outline" onClick={() => result.refetch()}>
-            Retry
-          </Button>
-        </div>
+        <ChartError onRetry={result.refetch} />
       ) : result.isLoading ? (
         <div className="chart-loading chart-placeholder">Loading readings…</div>
       ) : (
@@ -953,7 +935,7 @@ function RunningInsights({
 
 function sleepSpread(readings: Reading[]) {
   const theme = chartTheme();
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const days = shortWeekdays;
   const nights = readings.filter(
     (p): p is Reading & { value: number } =>
       p.value != null &&
@@ -1130,15 +1112,7 @@ function dailyRadar(data: Daily, page: "sleep" | "health") {
               { label: "Average peak Body Battery (score)" },
               { label: "Paired days (days)" },
             ],
-            rows: [
-              "Monday",
-              "Tuesday",
-              "Wednesday",
-              "Thursday",
-              "Friday",
-              "Saturday",
-              "Sunday",
-            ].map((label) => {
+            rows: weekdays.map((label) => {
               const day = days.find((day) => day.name === label);
               return { label, values: [day?.stress, day?.battery, day?.count ?? 0] };
             }),

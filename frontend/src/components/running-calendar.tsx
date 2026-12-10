@@ -2,7 +2,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useLayoutEffect, useState } from "react";
 import { api, unwrap } from "@/lib/api";
-import { dateLabel, shift, valueLabel } from "@/lib/dates";
+import { dateLabel, shift } from "@/lib/dates";
+import { shortWeekdays, valueLabel } from "@/lib/format";
 import { moveInGrid } from "@/lib/grid-navigation";
 import { weekStart } from "@/lib/running-streak";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,8 @@ const kinds = {
 };
 type Kind = (typeof kinds)[keyof typeof kinds] & { bands?: { from: number; name: string }[] };
 
-const weekdays = ["Mon", "", "Wed", "", "Fri", "", ""];
+// Every other weekday is labelled, Monday to Friday.
+const weekdays = shortWeekdays.map((day, i) => (i % 2 === 0 && i < 5 ? day : ""));
 
 // Shows the last 12 months or one calendar year, and both stretch the same week
 // grid across the panel, so switching between them keeps the same look.

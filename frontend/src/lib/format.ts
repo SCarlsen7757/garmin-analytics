@@ -1,0 +1,89 @@
+import type { DisplayKind } from "./api";
+
+// Every user-facing number, duration and time of day is formatted here, in British English.
+
+export const weekdays = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+export const shortWeekdays = weekdays.map((day) => day.slice(0, 3));
+
+export function formatNumber(value: number, maximumFractionDigits = 2) {
+  return value.toLocaleString("en-GB", { maximumFractionDigits });
+}
+
+// Formats a value as its metric's display kind says. Plain numbers keep one decimal for km and kg.
+export function displayLabel(value: number | null | undefined, display: DisplayKind, unit = "") {
+  if (value == null) return "—";
+  switch (display) {
+    case "pace": {
+      const seconds = Math.round(value * 60);
+      return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    }
+    case "hours": {
+      const minutes = Math.round(value * 60);
+      return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    }
+    case "clock-time":
+    case "clock-time-from-noon": {
+      const minutes =
+        Math.round((value + (display === "clock-time-from-noon" ? 12 : 0)) * 60) % 1440;
+      return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    }
+  }
+  return formatNumber(value, unit === "km" || unit === "kg" ? 1 : 0);
+}
+
+// A plain number in the given unit.
+export function valueLabel(value: number | null | undefined, unit: string) {
+  return displayLabel(value, "number", unit);
+}
+
+// Durations, paces and times of day carry their unit in the value itself.
+export const showsUnit = (display: DisplayKind) => display === "number" || display === "pace";
+
+// Stopwatch-style duration: "6:50" under an hour, "1:02:05" from an hour up.
+export function durationLabel(seconds: number | null | undefined) {
+  if (seconds == null) return "—";
+  const total = Math.round(seconds);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(total % 60)}` : `${m}:${pad(total % 60)}`;
+}
+
+// Elapsed time in words: "4.2s", "3m 5s", "1h 12m".
+export function elapsedLabel(seconds?: number | null) {
+  if (seconds == null) return "—";
+  if (seconds < 60) return `${seconds.toFixed(1)}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+}
+
+// The time of day of an instant in the configured zone, such as "07:15".
+export function timeOfDay(instant: string | Date, timeZone?: string) {
+  return new Date(instant).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+}
+
+// An instant to the second, such as "09 Dec, 18:52:17", in the configured zone.
+export function timestampLabel(value: string | null | undefined, timeZone?: string) {
+  return value
+    ? new Date(value).toLocaleString("en-GB", {
+        timeZone,
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "—";
+}

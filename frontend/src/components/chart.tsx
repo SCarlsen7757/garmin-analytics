@@ -13,7 +13,9 @@ import { CanvasRenderer } from "echarts/renderers";
 import { barSpacing, gapSegments, metricColor } from "@/lib/chart-data";
 import { chartTheme } from "@/lib/chart-theme";
 import type { DisplayKind } from "@/lib/api";
-import { dateLabel, displayLabel } from "@/lib/dates";
+import { dateLabel } from "@/lib/dates";
+import { displayLabel, formatNumber } from "@/lib/format";
+import { fitBars, prefersReducedMotion, useECharts } from "./echart";
 echarts.use([
   LineChart,
   BarChart,
@@ -49,7 +51,6 @@ export type ChartTable = {
 const tableLimit = 60;
 const hasReading = (value: number | null | undefined): value is number =>
   value != null && Number.isFinite(value);
-const formatNumber = (value: number) => value.toLocaleString("en-GB", { maximumFractionDigits: 2 });
 
 function describeTable(table: ChartTable) {
   const { rows, columns } = table;
@@ -177,11 +178,15 @@ export default function Chart({
   // Fit the value axis to the data instead of starting at zero.
   scaleValueAxis?: boolean;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<echarts.ECharts | null>(null);
-  const fitBarsRef = useRef<() => void>(() => {});
   const labelsKeyRef = useRef("");
   const hasData = series.some((s) => s.points.some((p) => p.value != null));
+  // A new chart instance starts zoomed out, so it forgets the labels the old one showed.
+  const { ref, chartRef, refitRef } = useECharts(hasData, {
+    refitOnZoom: true,
+    onDispose: () => {
+      labelsKeyRef.current = "";
+    },
+  });
   const tables = useMemo<ChartTable[]>(
     () =>
       series.map((s) => ({
@@ -204,24 +209,6 @@ export default function Chart({
       })),
     [series],
   );
-  // One ECharts instance per mounted canvas, and data updates go through setOption so they animate.
-  useEffect(() => {
-    if (!ref.current || !hasData) return;
-    const chart = echarts.init(ref.current);
-    chartRef.current = chart;
-    chart.on("datazoom", () => fitBarsRef.current());
-    const observer = new ResizeObserver(() => {
-      chart.resize();
-      fitBarsRef.current();
-    });
-    observer.observe(ref.current);
-    return () => {
-      observer.disconnect();
-      chart.dispose();
-      chartRef.current = null;
-      labelsKeyRef.current = "";
-    };
-  }, [hasData]);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
@@ -234,8 +221,8 @@ export default function Chart({
         ? 2
         : 1
       : series.filter((s) => !s.comparison).length;
-    const spacing = (count: number) =>
-      barSpacing(chart.getWidth() - 48 - (units.length > 1 ? 55 : 20), count, barGroups);
+    const plotWidth = () => chart.getWidth() - 48 - (units.length > 1 ? 55 : 20);
+    const spacing = (count: number) => barSpacing(plotWidth(), count, barGroups);
     // A new period starts fully zoomed out, while a refresh of the same period keeps the zoom.
     const labelsKey = labels.join("|");
     const zoomReset = labelsKey !== labelsKeyRef.current ? { start: 0, end: 100 } : {};
@@ -247,8 +234,8 @@ export default function Chart({
       type === "line" && labels.length > 0 && labels.every((l) => /^\d{4}-\d{2}-\d{2}/.test(l));
     const theme = chartTheme();
     const options = {
-      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      animationDuration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300,
+      animation: !prefersReducedMotion(),
+      animationDuration: prefersReducedMotion() ? 0 : 300,
       color: [theme.primary, theme.sleep, theme.warn, theme.blue],
       aria: { enabled: true, label: { enabled: false } },
       grid: { left: 48, right: units.length > 1 ? 55 : 20, top: 40, bottom: 57 },
@@ -324,7 +311,7 @@ export default function Chart({
           formatter: (v: number) =>
             axisDisplay(unit) !== "number"
               ? displayLabel(v, axisDisplay(unit))
-              : v.toLocaleString("en-GB", { maximumFractionDigits: 1 }),
+              : formatNumber(v, 1),
         },
       })),
       dataZoom: [
@@ -442,7 +429,8 @@ export default function Chart({
       }),
     };
     chart.setOption(options, { replaceMerge: ["series", "xAxis", "yAxis"] });
-    fitBarsRef.current = () => {
+    // Bars fill the zoomed-in part of the axis evenly.
+    refitRef.current = () => {
       if (type === "line") return;
       const zoom = (
         chart.getOption().dataZoom as { start?: number; end?: number }[] | undefined
@@ -451,11 +439,25 @@ export default function Chart({
         1,
         Math.ceil((labels.length * ((zoom?.end ?? 100) - (zoom?.start ?? 0))) / 100),
       );
-      const gaps = spacing(visibleCount);
-      chart.setOption({ series: options.series.map((s) => ({ id: s.id, ...gaps })) });
+      fitBars(
+        chart,
+        options.series.map((s) => s.id),
+        plotWidth(),
+        visibleCount,
+        barGroups,
+      );
     };
-    fitBarsRef.current();
-  }, [series, type, inverseValueAxis, linePresentation, scaleValueAxis, hasData]);
+    refitRef.current();
+  }, [
+    series,
+    type,
+    inverseValueAxis,
+    linePresentation,
+    scaleValueAxis,
+    hasData,
+    chartRef,
+    refitRef,
+  ]);
   return (
     <ChartFigure title={title} tables={tables}>
       {hasData ? (
