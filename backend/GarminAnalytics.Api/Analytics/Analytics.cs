@@ -8,10 +8,10 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
     public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, string bucket, string comparison, CancellationToken ct)
     {
         if (from > to || from < new DateOnly(2000, 1, 1) || to > Today.AddDays(1))
-            throw new ArgumentException("Invalid date range (2000 onwards, through today).");
+            throw new RequestValidationException("Invalid date range (2000 onwards, through today).");
         var definitions = ids.Split(',').Distinct().Select(Metrics.Get).ToList();
         if (definitions.Count is < 1 or > 2)
-            throw new ArgumentException("Select one or two metrics.");
+            throw new RequestValidationException("Select one or two metrics.");
         _ = Metrics.Bucket(from, bucket);
         var compare = Metrics.Comparison(from, to, comparison);
         var earliest = compare?.From ?? from;

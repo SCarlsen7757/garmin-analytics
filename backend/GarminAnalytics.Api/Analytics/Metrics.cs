@@ -30,13 +30,13 @@ public static class Metrics
         new("caloriesResting", "Resting calories", "kcal", "health", "mean"),
         new("runCalories", "Calories from runs", "kcal", "running", "sum")
     ];
-    public static MetricDefinition Get(string id) => All.FirstOrDefault(x => x.Id == id) ?? throw new ArgumentException("Unknown metric.");
+    public static MetricDefinition Get(string id) => All.FirstOrDefault(x => x.Id == id) ?? throw new RequestValidationException("Unknown metric.");
     public static DateOnly Bucket(DateOnly date, string bucket) => bucket switch
     {
         "day" => date,
         "week" => date.AddDays(-(((int)date.DayOfWeek + 6) % 7)),
         "month" => new(date.Year, date.Month, 1),
-        _ => throw new ArgumentException("Bucket must be day, week, or month.")
+        _ => throw new RequestValidationException("Bucket must be day, week, or month.")
     };
     public static double? Pace(double km, double seconds) => km > 0 ? seconds / 60 / km : null;
     public static RunDto Dto(Run r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
@@ -45,7 +45,7 @@ public static class Metrics
         "none" => null,
         "previous" => (from.AddDays(-(to.DayNumber - from.DayNumber + 1)), from.AddDays(-1)),
         "year" => (from.AddYears(-1), to.AddYears(-1)),
-        _ => throw new ArgumentException("Comparison must be none, previous, or year.")
+        _ => throw new RequestValidationException("Comparison must be none, previous, or year.")
     };
     public static List<Point> Aggregate(MetricDefinition metric, DateOnly from, DateOnly to, string bucket, IEnumerable<DailyMetric> readings, IEnumerable<Run> runs)
     {
