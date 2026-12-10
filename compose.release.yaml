@@ -30,6 +30,7 @@ services:
       GARMIN_API_KEY: ${GARMIN_API_KEY:?Set GARMIN_API_KEY in .env}
       TZ: ${TZ:-Europe/Copenhagen}
       GARMIN_HISTORY_START: ${GARMIN_HISTORY_START:-}
+      ROUTE_TRIM_METERS: ${ROUTE_TRIM_METERS:-}
     depends_on:
       db:
         condition: service_healthy

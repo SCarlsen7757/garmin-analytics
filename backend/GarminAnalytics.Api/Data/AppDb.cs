@@ -8,6 +8,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivityLap> ActivityLaps => Set<ActivityLap>();
     public DbSet<ActivitySample> ActivitySamples => Set<ActivitySample>();
+    public DbSet<ActivityRoute> ActivityRoutes => Set<ActivityRoute>();
     public DbSet<RawPayload> Payloads => Set<RawPayload>();
     public DbSet<SyncState> SyncStates => Set<SyncState>();
     public DbSet<SourceCheckpoint> SourceCheckpoints => Set<SourceCheckpoint>();

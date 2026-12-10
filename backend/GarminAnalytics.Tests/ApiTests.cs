@@ -15,8 +15,10 @@ namespace GarminAnalytics.Tests;
 // Exercises the HTTP contract: status codes, problem details and headers.
 public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
-    private WebApplicationFactory<Program> Factory(Action<IServiceCollection>? services = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+    private WebApplicationFactory<Program> Factory(Action<IServiceCollection>? services = null, string? routeTrim = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
+        if (routeTrim is not null)
+            b.UseSetting(RouteShapeOptions.TrimVariable, routeTrim);
         // Production, so tests see what a deployment returns rather than Development defaults.
         b.UseEnvironment("Production");
         b.UseSetting("DATABASE_URL", fixture.Container.GetConnectionString());
@@ -46,6 +48,8 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=9", "Comparison must be")]
     [InlineData("/api/series?metrics=sleep,deep,light,rem,awake,sleepScore,bedtime,wakeTime,hrv,restingHr,stress,steps,weight&from=2026-10-01&to=2026-10-10", "Select between 1 and 12 metrics")]
     [InlineData("/api/activities?limit=1000", "Invalid pagination")]
+    [InlineData("/api/routes?limit=11", "Limit must be between 1 and 10.")]
+    [InlineData("/api/routes?limit=0", "Limit must be between 1 and 10.")]
     [InlineData("/api/insights/running?from=2026-10-10&to=2026-10-01", "Invalid date range")]
     [InlineData("/api/insights/streak?weeks=0", "Weeks must be between 1 and 520.")]
     [InlineData("/api/insights/daily?page=steps&from=2026-10-01&to=2026-10-10", "DailyPage must be sleep or health.")]
@@ -116,6 +120,77 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         Assert.Equal([120.0, 150.0], detail.Samples.Select(x => x.HeartRate!.Value));
         var json = await factory.CreateClient().GetStringAsync("/api/activities/8", TestContext.Current.CancellationToken);
         Assert.DoesNotContain("runId", json);
+    }
+
+    [Fact]
+    public async Task RoutesSendOnlyCurrentNormalizedRunningOutlines()
+    {
+        await fixture.Clear();
+        const string Segments = "[[[-1,0.25],[0.5,-0.75],[1,0]]]";
+        await using (var db = fixture.Db())
+        {
+            Activity Run(long id, int day, string sport = ActivitySports.Running) => new() { Id = id, Sport = sport, Name = "Run", Date = new(2026, 10, day), StartedAt = new(2026, 10, day, 7, 0, 0, TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1500, DetailStatus = DetailStatus.Available };
+            db.Activities.AddRange(Run(1, 2), Run(2, 3), Run(3, 4, "cycling"), Run(4, 5), Run(5, 6));
+            db.ActivityRoutes.AddRange(
+                new() { ActivityId = 1, ShapeVersion = RouteShapes.Version, TrimMeters = RouteShapeOptions.DefaultTrimMeters, Segments = Segments },
+                new() { ActivityId = 2, ShapeVersion = RouteShapes.Version, TrimMeters = 500, Segments = Segments },
+                new() { ActivityId = 3, ShapeVersion = RouteShapes.Version, TrimMeters = RouteShapeOptions.DefaultTrimMeters, Segments = Segments },
+                new() { ActivityId = 4, ShapeVersion = RouteShapes.Version, TrimMeters = RouteShapeOptions.DefaultTrimMeters, Segments = null },
+                new() { ActivityId = 5, ShapeVersion = RouteShapes.Version - 1, TrimMeters = RouteShapeOptions.DefaultTrimMeters, Segments = Segments });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using (var factory = Factory())
+        {
+            var client = factory.CreateClient();
+            // Only the running outline made by the current algorithm and trim is sent; a cycling, a missing, an older
+            // and a differently trimmed outline are not.
+            var routes = await client.GetFromJsonAsync<List<RouteShape>>("/api/routes", Json, TestContext.Current.CancellationToken);
+            Assert.Equal(1, Assert.Single(routes!).Id);
+            Assert.All(routes!.SelectMany(r => r.Segments).SelectMany(s => s).SelectMany(p => p), v => Assert.InRange(v, -1, 1));
+            var json = await client.GetStringAsync("/api/routes", TestContext.Current.CancellationToken);
+            Assert.DoesNotContain("lat", json, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("lon", json, StringComparison.OrdinalIgnoreCase);
+            Assert.NotNull((await client.GetFromJsonAsync<ActivityDetail>("/api/activities/1", Json, TestContext.Current.CancellationToken))!.Route);
+            Assert.Null((await client.GetFromJsonAsync<ActivityDetail>("/api/activities/4", Json, TestContext.Current.CancellationToken))!.Route);
+            var detail = await client.GetStringAsync("/api/activities/1", TestContext.Current.CancellationToken);
+            Assert.DoesNotContain("latitude", detail, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("longitude", detail, StringComparison.OrdinalIgnoreCase);
+        }
+        // A configured trim distance selects the outlines made with it.
+        await using (var factory = Factory(routeTrim: "500"))
+        {
+            var routes = await factory.CreateClient().GetFromJsonAsync<List<RouteShape>>("/api/routes", Json, TestContext.Current.CancellationToken);
+            Assert.Equal(2, Assert.Single(routes!).Id);
+        }
+    }
+
+    [Fact]
+    public async Task RoutesSkipOutlinesThatLookAlikeAndPutStraightOnesLast()
+    {
+        await fixture.Clear();
+        (double, double)[] corner = [(0, 0), (3000, 0), (3000, 2000)], zigzag = [(0, 0), (800, 1500), (1600, 0), (2400, 1500), (3200, 0)], straight = [(0, 0), (5000, 0)];
+        await using (var db = fixture.Db())
+        {
+            void Add(long id, int year, (double, double)[] corners)
+            {
+                db.Activities.Add(new() { Id = id, Sport = ActivitySports.Running, Name = "Run", Date = new(year, 10, 1), StartedAt = new(year, 10, 1, 7, 0, 0, TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1500, DetailStatus = DetailStatus.Available });
+                var shape = RouteShapes.Shape(RouteShapesTests.Path(corners), id, RouteShapeOptions.DefaultTrimMeters);
+                db.ActivityRoutes.Add(new() { ActivityId = id, ShapeVersion = RouteShapes.Version, TrimMeters = RouteShapeOptions.DefaultTrimMeters, Segments = JsonSerializer.Serialize(shape) });
+            }
+            // Runs years apart all count: the print draws from the whole history.
+            Add(1, 2018, straight);
+            Add(2, 2020, zigzag);
+            Add(3, 2024, corner);
+            Add(4, 2025, corner);
+            Add(5, 2026, straight);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await using var factory = Factory();
+        var client = factory.CreateClient();
+        var routes = (await client.GetFromJsonAsync<List<RouteShape>>("/api/routes", Json, TestContext.Current.CancellationToken))!;
+        Assert.Equal([2, 4, 5], routes.Select(r => r.Id).Order());
+        Assert.Equal(5, routes[^1].Id);
+        Assert.Single((await client.GetFromJsonAsync<List<RouteShape>>("/api/routes?limit=1", Json, TestContext.Current.CancellationToken))!);
     }
 
     [Fact]

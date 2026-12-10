@@ -35,7 +35,7 @@ try {
     $check = @'
 import http from 'node:http';
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
-for (const path of ['/', '/api/health', '/api/metrics', '/api/config', '/api/overview', '/api/system']) {
+for (const path of ['/', '/api/health', '/api/metrics', '/api/config', '/api/overview', '/api/system', '/api/routes']) {
   const response = await fetch(`http://127.0.0.1:3000${path}`);
   assert(response.ok, `${path}: ${response.status}`);
   if (path.startsWith('/api/')) assert(response.headers.get('cache-control')?.includes('no-store'), `${path}: caching enabled`);

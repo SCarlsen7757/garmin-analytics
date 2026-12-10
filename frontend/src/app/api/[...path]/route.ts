@@ -15,6 +15,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     "system",
     "config",
     "insights",
+    "routes",
   ];
   if (
     !allowed.includes(path[0]) ||

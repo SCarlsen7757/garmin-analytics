@@ -71,6 +71,7 @@ export function Sidebar({
   sidebarRef,
   sidebarCollapsed,
   onToggle,
+  sketch,
 }: {
   page: string;
   /** Filters each link carries, by view. */
@@ -78,6 +79,8 @@ export function Sidebar({
   sidebarRef: RefObject<HTMLDivElement | null>;
   sidebarCollapsed?: boolean;
   onToggle: () => void;
+  /** The route print, drawn down the sidebar behind the navigation. */
+  sketch?: React.ReactNode;
 }) {
   return (
     <div className="sidebar" id="primary-sidebar" ref={sidebarRef}>
@@ -100,6 +103,7 @@ export function Sidebar({
           </Link>
         ))}
       </nav>
+      {sketch}
       <button
         type="button"
         className="nav-item sidebar-toggle"
