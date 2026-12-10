@@ -18,6 +18,81 @@ test("live overview and navigation render without browser errors", async ({ page
   }
   expect(errors).toEqual([]);
 });
+test("filters live in the URL and only the sync status polls", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/sleep");
+  await page.getByLabel("Date range").selectOption("year");
+  await page.getByLabel("Group by").selectOption("week");
+  await expect(page).toHaveURL(/\/sleep\?range=year&bucket=week$/);
+  await page.reload();
+  await expect(page.getByLabel("Date range")).toHaveValue("year");
+  await expect(page.getByLabel("Group by")).toHaveValue("week");
+  // Sleep, Health and Explorer share filters; Running keeps its own.
+  const main = page.getByRole("navigation", { name: "Main" });
+  await expect(main.getByRole("link", { name: "Health" })).toHaveAttribute(
+    "href",
+    "/health?range=year&bucket=week",
+  );
+  await expect(main.getByRole("link", { name: "Running" })).toHaveAttribute("href", "/running");
+  await main.getByRole("link", { name: "Health" }).click();
+  await expect(page).toHaveURL(/\/health\?range=year&bucket=week$/);
+  await expect(page.getByLabel("Date range")).toHaveValue("year");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/sleep\?range=year&bucket=week$/);
+  await expect(page.getByLabel("Group by")).toHaveValue("week");
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  // Two minutes later, the only requests are sync status polls.
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/")) requests.push(`${request.method()} ${url.pathname}`);
+  });
+  for (let tick = 0; tick < 12; tick++) {
+    await page.clock.runFor("00:10");
+    await page.waitForTimeout(100);
+  }
+  expect(requests.length).toBeGreaterThanOrEqual(10);
+  expect(new Set(requests)).toEqual(new Set(["GET /api/sync"]));
+});
+
+test("an import in progress refreshes charts about once a minute", async ({ page }) => {
+  await page.clock.install();
+  let step = 0;
+  await page.route("**/api/sync", (route) =>
+    route.request().method() !== "GET"
+      ? route.fallback()
+      : route.fulfill({
+          json: {
+            configured: true,
+            lastSuccess: "2026-12-09T06:00:00Z",
+            phase: `Sleep · step ${step++}`,
+            error: null,
+            busy: false,
+            historyComplete: false,
+            backfill: [],
+            capabilities: [],
+          },
+        }),
+  );
+  await page.goto("/sleep");
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  let series = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/series") series++;
+  });
+  // Each tick is one status poll that reports progress; charts refresh at most once a minute.
+  const refreshed: number[] = [];
+  for (let tick = 1; tick <= 18; tick++) {
+    const before = series;
+    await page.clock.runFor("00:10");
+    await page.waitForTimeout(150);
+    if (series > before) refreshed.push(tick);
+  }
+  expect(refreshed.length).toBeGreaterThanOrEqual(2);
+  for (let i = 1; i < refreshed.length; i++)
+    expect(refreshed[i] - refreshed[i - 1]).toBeGreaterThanOrEqual(6);
+});
+
 test("explorer supports separate trends, relationships and distributions", async ({ page }) => {
   await page.goto("/explorer");
   await expect(page.getByLabel("First metric").locator("option")).not.toHaveCount(0);

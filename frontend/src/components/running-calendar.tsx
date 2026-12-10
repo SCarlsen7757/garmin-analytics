@@ -105,7 +105,6 @@ export default function RunningCalendar({
         }),
       ),
     placeholderData: keepPreviousData,
-    refetchInterval: 60000,
   });
   // Start at the latest week when the grid first appears and when the year changes, and leave the
   // scroll position alone after that.

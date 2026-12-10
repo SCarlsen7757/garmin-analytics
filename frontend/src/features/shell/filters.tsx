@@ -2,6 +2,7 @@
 import { CalendarDays } from "lucide-react";
 import type { Bucket } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
+import { rangePresets } from "@/lib/filters";
 
 type Dates = { from: string; to: string };
 
@@ -13,8 +14,7 @@ export function Filters({
   preset,
   onPreset,
   dates,
-  custom,
-  onCustom,
+  onDates,
   rangeEnd,
   invalidStart,
   invalidEnd,
@@ -28,8 +28,7 @@ export function Filters({
   preset: string;
   onPreset: (preset: string) => void;
   dates: Dates;
-  custom: Dates;
-  onCustom: (dates: Dates) => void;
+  onDates: (dates: Partial<Dates>) => void;
   rangeEnd?: string;
   invalidStart: boolean;
   invalidEnd: boolean;
@@ -48,20 +47,9 @@ export function Filters({
           <select
             id={`${controlId}-date-range`}
             value={preset}
-            onChange={(e) => {
-              if (e.target.value === "custom") onCustom(dates);
-              onPreset(e.target.value);
-            }}
+            onChange={(e) => onPreset(e.target.value)}
           >
-            {[
-              ["week", "This week"],
-              ["lastWeek", "Last week"],
-              ["fourWeeks", "Last 4 weeks"],
-              ["quarter", "Last 3 months"],
-              ["year", "Last year"],
-              ["all", "All history"],
-              ["custom", "Custom range"],
-            ].map(([v, t]) => (
+            {rangePresets.map(([v, t]) => (
               <option key={v} value={v}>
                 {t}
               </option>
@@ -89,7 +77,7 @@ export function Filters({
               min="2000-01-01"
               max={dates.to || undefined}
               value={dates.from}
-              onChange={(e) => onCustom({ ...custom, from: e.target.value })}
+              onChange={(e) => onDates({ from: e.target.value })}
             />
             <span aria-hidden="true">to</span>
             <label className="visually-hidden" htmlFor={`${controlId}-end-date`}>
@@ -103,7 +91,7 @@ export function Filters({
               min={dates.from || undefined}
               max={rangeEnd}
               value={dates.to}
-              onChange={(e) => onCustom({ ...custom, to: e.target.value })}
+              onChange={(e) => onDates({ to: e.target.value })}
             />
           </>
         )}

@@ -23,7 +23,6 @@ export default function WeeklyStreak({ end }: { end: string }) {
     // Wait for the measured column count, so the range is not fetched twice.
     enabled: fit > 0,
     placeholderData: keepPreviousData,
-    refetchInterval: 60000,
   });
   // The server's current week anchors the strip, so its weeks and the count always line up.
   const current = result.data?.currentWeek ?? weekStart(end);
