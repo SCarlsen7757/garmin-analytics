@@ -139,7 +139,7 @@ export default function SystemPage() {
             <span>{s.historyStart ? `From ${dateLabel(s.historyStart)}` : "Persisted"}</span>
           </div>
           {s.checkpoints.length ? (
-            <table className="import-table">
+            <table className="status-table">
               <caption className="visually-hidden">Import progress by source</caption>
               <tbody>
                 {s.checkpoints.map((c) => (
@@ -215,20 +215,25 @@ export default function SystemPage() {
           </div>
         </div>
         {sync.data?.capabilities.length ? (
-          <ul className="system-checkpoints" role="list">
-            {sync.data.capabilities.map((c) => (
-              <li className="system-checkpoint" key={c.name}>
-                <div>{c.name}</div>
-                <span>
-                  {c.status === "unavailable"
-                    ? "Unavailable from Garmin"
-                    : c.status === "available-no-data"
-                      ? "Supported · no records returned"
-                      : "Connected"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <table className="status-table">
+            <caption className="visually-hidden">Garmin data availability by source</caption>
+            <tbody>
+              {sync.data.capabilities.map((c) => (
+                <tr key={c.name}>
+                  <th scope="row">{capabilityLabels[c.name] ?? c.name}</th>
+                  <td>
+                    {c.status === "unavailable" ? (
+                      <span className="status-warn">Unavailable from Garmin</span>
+                    ) : c.status === "available-no-data" ? (
+                      "No records returned"
+                    ) : (
+                      <span className="status-done">Connected</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : (
           <p className="muted-hint">
             {sync.isError
@@ -350,11 +355,21 @@ function SourceProgress({
   progress: number | null | undefined;
   label: string;
 }) {
-  if (status === "complete") return <span className="import-done">Complete</span>;
+  if (status === "complete") return <span className="status-done">Complete</span>;
   return (
     <span className="import-cell">
-      {status === "retrying" && <span className="import-retrying">Retrying</span>}
+      {status === "retrying" && <span className="status-warn">Retrying</span>}
       {progress == null ? "Pending" : <ImportProgress value={progress} label={label} />}
     </span>
   );
 }
+
+/** Readable names for the Garmin capabilities the backend checks, named as on the import sources. */
+const capabilityLabels: Record<string, string> = {
+  running: "Running activities",
+  health: "All-day health",
+  sleep: "Sleep",
+  hrv: "HRV",
+  weight: "Weight",
+  runDetails: "Activity details",
+};

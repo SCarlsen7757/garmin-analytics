@@ -133,7 +133,11 @@ test("import progress shows in the header between syncs and per source on System
             historyStart: "2015-01-01",
             progress: 0.426,
             backfill: [],
-            capabilities: [],
+            capabilities: [
+              { name: "hrv", status: "available", checkedAt: "2026-12-10T10:00:00Z" },
+              { name: "sleep", status: "available-no-data", checkedAt: "2026-12-10T10:00:00Z" },
+              { name: "weight", status: "unavailable", checkedAt: "2026-12-10T10:00:00Z" },
+            ],
           },
         }),
   );
@@ -176,6 +180,12 @@ test("import progress shows in the header between syncs and per source on System
   await expect(page.getByRole("progressbar", { name: "HRV imported" })).toHaveCount(0);
   await expect(table.getByRole("row", { name: /Weight/ })).toContainText("Retrying");
   await expect(table).not.toContainText("Checkpoint");
+  const availability = page.getByRole("table", { name: "Garmin data availability by source" });
+  await expect(availability.getByRole("row")).toHaveText([
+    /HRV\s*Connected/,
+    /Sleep\s*No records returned/,
+    /Weight\s*Unavailable from Garmin/,
+  ]);
 });
 
 test("explorer supports separate trends, relationships and distributions", async ({ page }) => {

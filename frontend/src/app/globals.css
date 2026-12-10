@@ -1057,7 +1057,6 @@ option {
 td,
 .pagination,
 .system-facts dd,
-.system-checkpoint > span,
 .stat-value,
 .period-stats dd {
   font-variant-numeric: tabular-nums;
@@ -1421,12 +1420,12 @@ td,
   background: var(--primary);
   border-radius: 3px;
 }
-.import-table {
+.status-table {
   font-size: 0.8125rem;
   white-space: normal;
 }
-.import-table th[scope="row"],
-.import-table td {
+.status-table th[scope="row"],
+.status-table td {
   padding: 9px 0;
   border-bottom: 1px solid var(--border);
   color: inherit;
@@ -1434,17 +1433,20 @@ td,
   font-weight: 400;
   letter-spacing: normal;
 }
-.import-table th[scope="row"] {
+.status-table th[scope="row"] {
   padding-right: 16px;
   white-space: nowrap;
 }
-.import-table td {
+.status-table td {
   width: 62%;
   text-align: right;
   color: var(--muted);
 }
-.import-table tfoot th[scope="row"],
-.import-table tfoot td {
+.status-table tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+.status-table tfoot th[scope="row"],
+.status-table tfoot td {
   border-bottom: 0;
   font-weight: 600;
 }
@@ -1454,51 +1456,26 @@ td,
   align-items: center;
   gap: 10px;
 }
-.import-table .import-progress {
+.status-table .import-progress {
   display: flex;
   flex: 1;
   justify-content: flex-end;
   margin: 0;
 }
-.import-table .import-progress progress {
+.status-table .import-progress progress {
   flex: 1;
   width: auto;
   min-width: 0;
   max-width: 220px;
 }
-.import-table .import-progress > span {
+.status-table .import-progress > span {
   min-width: 3ch;
 }
-.import-done {
+.status-done {
   color: var(--primary);
 }
-.import-retrying {
+.status-warn {
   color: var(--warn);
-}
-.system-checkpoints {
-  display: grid;
-  gap: 0;
-}
-.system-checkpoint {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.8125rem;
-}
-.system-checkpoint:last-child {
-  border: 0;
-}
-.system-checkpoint small {
-  display: block;
-  color: var(--muted);
-  margin-top: 7px;
-  font-size: 0.75rem;
-}
-.system-checkpoint > span {
-  color: var(--primary);
-  text-align: right;
 }
 .system-table {
   margin-bottom: 22px;
