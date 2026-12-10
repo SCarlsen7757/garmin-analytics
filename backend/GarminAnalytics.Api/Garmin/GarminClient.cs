@@ -28,16 +28,15 @@ public sealed class GarminClient(HttpClient http, IOptions<GarminOptions> option
     public Task<byte[]?> Download(long id, CancellationToken ct) => Send($"/download-service/files/activity/{id}", ct);
     private async Task<HttpResponseMessage> SendMeasured(HttpRequestMessage request, CancellationToken ct)
     {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             var response = await http.SendAsync(request, ct);
-            telemetry?.Request(watch.Elapsed.TotalMilliseconds, (int)response.StatusCode, response.Content.Headers.ContentLength ?? 0);
+            telemetry?.Request((int)response.StatusCode);
             return response;
         }
         catch
         {
-            telemetry?.Request(watch.Elapsed.TotalMilliseconds, 0, 0);
+            telemetry?.Request(0);
             throw;
         }
     }
@@ -87,7 +86,6 @@ public sealed class GarminClient(HttpClient http, IOptions<GarminOptions> option
                 {
                     token = null;
                     renewed = true;
-                    telemetry?.Retry();
                     continue;
                 }
                 if (res.StatusCode == HttpStatusCode.NoContent)
@@ -96,7 +94,6 @@ public sealed class GarminClient(HttpClient http, IOptions<GarminOptions> option
                     throw Failure(res);
                 if ((int)res.StatusCode >= 500 && attempt < 3)
                 {
-                    telemetry?.Retry();
                     await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt)), ct);
                     continue;
                 }

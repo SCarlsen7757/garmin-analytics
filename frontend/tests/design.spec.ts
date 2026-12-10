@@ -339,15 +339,15 @@ test("System is operational only, polls, and does not request personal analytics
   });
   await page.goto("/system");
   await expect(page.getByRole("heading", { name: "System", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Backend performance" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Import progress" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Garmin", exact: true })).toBeVisible();
   await expect.poll(() => systemPolls, { timeout: 12000 }).toBeGreaterThan(1);
   expect(personalRequests).toEqual([]);
   expect(syncPosts).toBe(0);
   await page.screenshot({ path: "test-results/design-system-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Backend performance" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import", exact: true })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
