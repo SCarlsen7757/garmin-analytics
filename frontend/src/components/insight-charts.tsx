@@ -23,21 +23,8 @@ import { CanvasRenderer } from "echarts/renderers";
 import { api, unwrap, type Comparison, type Schema } from "@/lib/api";
 import type { DisplayKind } from "@/lib/api";
 import { dateLabel, shift } from "@/lib/dates";
-import { displayLabel, formatNumber, shortWeekdays, weekdays } from "@/lib/format";
-import {
-  distribution,
-  pairReadings,
-  pairNextDay,
-  calorieSplit,
-  weekdayAverage,
-  sleepWindows,
-  sleepComposition,
-  stressBeforeSleep,
-  weeklyHealth,
-  beeswarmOffsets,
-  type Reading,
-  type Pair,
-} from "@/lib/insight-data";
+import { displayLabel, formatNumber, shortWeekdays } from "@/lib/format";
+import { beeswarmOffsets, type Reading, type Pair } from "@/lib/insight-data";
 import { chartTheme } from "@/lib/chart-theme";
 import { ChartFigure, type ChartTable } from "./chart";
 import { ChartError, fitBars, prefersReducedMotion, useECharts } from "./echart";
@@ -97,15 +84,10 @@ function readingPairs(first: Reading[], second: Reading[], nextDay = false) {
   }));
 }
 
-async function loadDaily(ids: string[], selection: Selection, signal: AbortSignal): Promise<Daily> {
-  const result = await unwrap(
-    api.GET("/api/series", {
-      signal,
-      params: { query: { ...selection, metrics: ids.join(","), bucket: "day" } },
-    }),
-  );
+// The insight endpoints send each metric's readings; charts read them as current and previous periods.
+function daily(readings: Record<string, Schema<"MetricReadings">>): Daily {
   return Object.fromEntries(
-    result.series.map((s) => [s.metric.id, { current: s.points, previous: s.comparison }]),
+    Object.entries(readings).map(([id, r]) => [id, { current: r.current, previous: r.comparison }]),
   );
 }
 
@@ -325,7 +307,9 @@ function scatter(
   };
 }
 
+// The backend bins both periods with the same edges; groups supply the per-reading tables.
 function histogram(
+  bins: Schema<"DistributionBin">[],
   groups: Groups<Reading>,
   unit: string,
   display: DisplayKind,
@@ -335,16 +319,6 @@ function histogram(
   const theme = chartTheme();
   const format = (value: number) =>
     display === "number" || display === "hours" ? number(value) : displayLabel(value, display);
-  // Half-hour bins for durations and times of day, finer bins for pace and weight.
-  const bins = distribution(
-    groups.current.map((point) => point.value),
-    groups.previous.map((point) => point.value),
-    display === "hours" || display === "clock-time" || display === "clock-time-from-noon"
-      ? 0.5
-      : display === "pace" || unit === "kg"
-        ? 0.1
-        : 1,
-  );
   const range = ({ from, to }: (typeof bins)[number]) => `${format(from)}–${format(to)}`;
   const option: Option = {
     ...periodLegend(groups.previous.length > 0, theme),
@@ -365,7 +339,7 @@ function histogram(
         type: "bar",
         barCategoryGap: "12%",
         barGap: "8%",
-        data: bins.map((b) => b[key as "current" | "previous"]),
+        data: bins.map((b) => b[key as "current" | "comparison"]),
         itemStyle: { color: i ? theme.comparison : color, borderRadius: [2, 2, 0, 0] },
         tooltip: {
           formatter: (params: unknown) => {
@@ -387,7 +361,7 @@ function histogram(
           { label: `Current (${countUnit})` },
           ...(groups.previous.length ? [{ label: `Comparison (${countUnit})` }] : []),
         ],
-        rows: bins.map((bin) => ({ label: range(bin), values: [bin.current, bin.previous] })),
+        rows: bins.map((bin) => ({ label: range(bin), values: [bin.current, bin.comparison] })),
       },
       ...periodTables(groups, [{ label: `Reading (${unit})`, format }], ({ date, value }) => ({
         date,
@@ -395,18 +369,15 @@ function histogram(
         values: [value],
       })),
     ],
-    summary: `${bins.reduce((sum, bin) => sum + bin.current + bin.previous, 0)} ${countUnit} with readings across ${bins.length} value ranges.`,
+    summary: `${bins.reduce((sum, bin) => sum + bin.current + bin.comparison, 0)} ${countUnit} with readings across ${bins.length} value ranges.`,
   };
 }
 
-function sleepTimeline(data: Daily) {
+function sleepTimeline(data: Daily, windows: Groups<Schema<"SleepSpan">>) {
   const theme = chartTheme();
   const bed = data.bedtime ?? { current: [], previous: [] };
   const wake = data.wakeTime ?? { current: [], previous: [] };
-  const groups = [
-    sleepWindows(bed.current, wake.current),
-    sleepWindows(bed.previous, wake.previous),
-  ];
+  const groups = [windows.current, windows.previous];
   const compare = bed.previous.length > 0;
   // Align comparison nights by their position in the API's daily buckets.
   const index = [bed.current, bed.previous].map(
@@ -953,29 +924,11 @@ function sleepSpread(readings: Reading[]) {
   };
 }
 
-function dailyRadar(data: Daily, page: "sleep" | "health") {
+function stageRadar(composition: Schema<"SleepComposition">) {
   const theme = chartTheme();
-  const stages = ["light", "deep", "rem", "awake"];
-  const composition = sleepComposition(stages.map((id) => data[id]?.current ?? []));
-  const days = weeklyHealth(data.stress?.current ?? [], data.bodyBattery?.current ?? []);
-  const sleep = page === "sleep";
-  const labels = sleep
-    ? ["Light", "Deep", "REM", "Awake"]
-    : days.map((day) => day.name.slice(0, 3));
-  // ECharts lays axes counter-clockwise, so keep calendar/stage order clockwise.
-  const order = [
-    0,
-    ...labels
-      .slice(1)
-      .map((_, i) => i + 1)
-      .reverse(),
-  ];
-  const series = sleep
-    ? [{ name: "Sleep window", color: theme.sleep, values: composition.shares }]
-    : [
-        { name: "Average stress", color: theme.warn, values: days.map((day) => day.stress) },
-        { name: "Peak Body Battery", color: theme.primary, values: days.map((day) => day.battery) },
-      ];
+  const labels = ["Light", "Deep", "REM", "Awake"];
+  // ECharts lays axes counter-clockwise, so keep stage order clockwise.
+  const order = [0, 3, 2, 1];
   const option: PlotOption = (width) => ({
     legend: {
       bottom: 0,
@@ -997,77 +950,46 @@ function dailyRadar(data: Daily, page: "sleep" | "health") {
     tooltip: {
       confine: true,
       formatter: () =>
-        sleep
-          ? labels
-              .map(
-                (label, i) =>
-                  `${label}: ${composition.shares[i].toFixed(1)}% · ${displayLabel(composition.hours[i], "hours")}`,
-              )
-              .join("\n")
-          : days
-              .map(
-                (day) =>
-                  `${day.name}: stress ${number(day.stress)} · Body Battery ${number(day.battery)}\n${day.count} paired days`,
-              )
-              .join("\n"),
+        labels
+          .map(
+            (label, i) =>
+              `${label}: ${composition.shares[i].toFixed(1)}% · ${displayLabel(composition.hours[i], "hours")}`,
+          )
+          .join("\n"),
     },
-    series: series.map((s, i) => ({
-      type: "radar",
-      name: s.name,
-      symbol: "circle",
-      symbolSize: 4,
-      lineStyle: { color: s.color, width: 2, type: i ? "dashed" : "solid" },
-      itemStyle: { color: s.color },
-      areaStyle: { color: s.color, opacity: 0.12 },
-      data: [{ name: s.name, value: order.map((index) => s.values[index]) }],
-    })),
+    series: [
+      {
+        type: "radar",
+        name: "Sleep window",
+        symbol: "circle",
+        symbolSize: 4,
+        lineStyle: { color: theme.sleep, width: 2, type: "solid" },
+        itemStyle: { color: theme.sleep },
+        areaStyle: { color: theme.sleep, opacity: 0.12 },
+        data: [{ name: "Sleep window", value: order.map((index) => composition.shares[index]) }],
+      },
+    ],
   });
   return {
     option,
-    hasData: sleep ? composition.count > 0 : days.length >= 3,
-    subtitle: sleep
-      ? `${composition.count} nights`
-      : `${days.reduce((sum, day) => sum + day.count, 0)} paired days`,
-    tables: sleep
-      ? [
-          {
-            rowHeader: "Stage",
-            columns: [{ label: "Average duration (h)" }, { label: "Share of sleep window (%)" }],
-            rows: labels.map((label, i) => ({
-              label,
-              values: composition.count ? [composition.hours[i], composition.shares[i]] : [],
-            })),
-          },
-        ]
-      : [
-          {
-            rowHeader: "Weekday",
-            columns: [
-              { label: "Average stress (score)" },
-              { label: "Average peak Body Battery (score)" },
-              { label: "Paired days (days)" },
-            ],
-            rows: weekdays.map((label) => {
-              const day = days.find((day) => day.name === label);
-              return { label, values: [day?.stress, day?.battery, day?.count ?? 0] };
-            }),
-          },
-        ],
-    summary: sleep
-      ? `Average shares of light, deep, REM and awake time across ${composition.count} nights with all stages recorded.`
-      : `Weekday averages for stress and peak Body Battery from ${days.reduce((sum, day) => sum + day.count, 0)} days with both readings.`,
+    hasData: composition.count > 0,
+    subtitle: `${composition.count} nights`,
+    tables: [
+      {
+        rowHeader: "Stage",
+        columns: [{ label: "Average duration (h)" }, { label: "Share of sleep window (%)" }],
+        rows: labels.map((label, i) => ({
+          label,
+          values: composition.count ? [composition.hours[i], composition.shares[i]] : [],
+        })),
+      },
+    ],
+    summary: `Average shares of light, deep, REM and awake time across ${composition.count} nights with all stages recorded.`,
   };
 }
 
-function calorieRadar(data: Daily) {
+function calorieRadar(split: Schema<"CalorieSplit">) {
   const theme = chartTheme();
-  const current = (id: string) => data[id]?.current ?? [];
-  const split = calorieSplit(
-    current("calories"),
-    current("caloriesResting"),
-    current("sleep"),
-    current("runCalories"),
-  );
   const labels = ["Sleep", "Daily living", "Activities"];
   const color = theme.health;
   const peak = Math.min(100, Math.ceil((Math.max(...split.shares) + 5) / 10) * 10);
@@ -1129,11 +1051,10 @@ function calorieRadar(data: Daily) {
 }
 
 // Module level so the React Compiler does not mistake the `current` period for a ref.
-function stressSleepChart(data: Daily) {
+function stressSleepChart(data: Daily, pairs: Schema<"NextDayPair">[]) {
   const theme = chartTheme();
   const stress = data.stress?.current ?? [];
   const awake = data.awake?.current ?? [];
-  const pairs = stressBeforeSleep(stress, awake);
   const chart = scatter(
     { current: pairs, previous: [] },
     "Daytime stress",
@@ -1157,7 +1078,7 @@ function stressSleepChart(data: Daily) {
       const { value } = params as { value: [number, number, string] };
       const pair = pairs.find((p) => p.date === value[2]);
       return pair
-        ? `Stress day: ${dateLabel(pair.date)}\nAverage stress: ${number(pair.x)}\nGarmin sleep date: ${dateLabel(pair.sleepDate)}\nAwake: ${number(pair.y)} minutes`
+        ? `Stress day: ${dateLabel(pair.date)}\nAverage stress: ${number(pair.x)}\nGarmin sleep date: ${dateLabel(pair.nextDate)}\nAwake: ${number(pair.y)} minutes`
         : "";
     },
   };
@@ -1186,33 +1107,23 @@ function DailyInsights({ page, selection }: { page: "sleep" | "health"; selectio
       selection.to,
       selection.comparison,
     ],
-    queryFn: ({ signal }) =>
-      loadDaily(
-        page === "sleep"
-          ? ["bedtime", "wakeTime", "sleep", "light", "deep", "rem", "awake", "stress"]
-          : [
-              "hrv",
-              "restingHr",
-              "sleep",
-              "bodyBattery",
-              "stress",
-              "steps",
-              "calories",
-              "caloriesResting",
-              "runCalories",
-            ],
-        selection,
-        signal,
-      ),
+    queryFn: async ({ signal }) => {
+      const insights = await unwrap(
+        api.GET("/api/insights/daily", { signal, params: { query: { ...selection, page } } }),
+      );
+      return { insights, data: daily(insights.readings) };
+    },
     placeholderData: keepPreviousData,
     refetchInterval: 60000,
   });
   const charts = useMemo(() => {
     const theme = chartTheme();
-    const data = result.data ?? {};
+    const data = result.data?.data ?? {};
+    const insights = result.data?.insights;
     const groups = (id: string) => data[id] ?? { current: [], previous: [] };
     const values = groups(page === "sleep" ? "sleep" : "hrv");
     const dist = histogram(
+      (page === "sleep" ? insights?.sleep : insights?.health)?.distribution ?? [],
       values,
       page === "sleep" ? "h" : "ms",
       page === "sleep" ? "hours" : "number",
@@ -1222,22 +1133,26 @@ function DailyInsights({ page, selection }: { page: "sleep" | "health"; selectio
     const count = values.current.filter((p) => p.value != null && Number.isFinite(p.value)).length;
     if (page === "sleep")
       return {
-        first: sleepTimeline(data),
+        first: sleepTimeline(data, {
+          current: insights?.sleep?.windows ?? [],
+          previous: insights?.sleep?.comparisonWindows ?? [],
+        }),
         second: { ...dist, subtitle: `${count} nights` },
       };
     return { first: dist, second: dist };
   }, [page, result.data]);
   const health = useMemo(() => {
     const theme = chartTheme();
-    const data = result.data ?? {};
+    const data = result.data?.data ?? {};
+    const insights = result.data?.insights.health;
     const current = (id: string) => data[id]?.current ?? [];
     // Resting HR falls as HRV rises, so these two should slope down, and a point off the cloud flags an unusual day.
-    const hrvHr = pairReadings(current("hrv"), current("restingHr"));
+    const hrvHr = insights?.hrvRestingHr ?? [];
     // Garmin dates a night by the morning it ends, so same-date sleep feeds that day's Body Battery peak.
-    const sleepBattery = pairReadings(current("sleep"), current("bodyBattery"));
+    const sleepBattery = insights?.sleepBattery ?? [];
     // Stress drains Body Battery through the day, and the recharge shows in the next day's peak.
-    const stressBattery = pairNextDay(current("stress"), current("bodyBattery"));
-    const steps = weekdayAverage(current("steps"));
+    const stressBattery = insights?.stressNextDayBattery ?? [];
+    const steps = insights?.steps ?? [];
     const stressChart = scatter(
       { current: stressBattery, previous: [] },
       "Average stress",
@@ -1338,10 +1253,28 @@ function DailyInsights({ page, selection }: { page: "sleep" | "health"; selectio
       },
     };
   }, [result.data]);
-  const radar = useMemo(() => dailyRadar(result.data ?? {}, page), [page, result.data]);
-  const calories = useMemo(() => calorieRadar(result.data ?? {}), [result.data]);
-  const spread = useMemo(() => sleepSpread(currentReadings(result.data, "sleep")), [result.data]);
-  const stressSleep = useMemo(() => stressSleepChart(result.data ?? {}), [result.data]);
+  const radar = useMemo(
+    () =>
+      stageRadar(result.data?.insights.sleep?.composition ?? { count: 0, hours: [], shares: [] }),
+    [result.data],
+  );
+  const calories = useMemo(
+    () =>
+      calorieRadar(result.data?.insights.health?.calories ?? { count: 0, kcal: [], shares: [] }),
+    [result.data],
+  );
+  const spread = useMemo(
+    () => sleepSpread(currentReadings(result.data?.data, "sleep")),
+    [result.data],
+  );
+  const stressSleep = useMemo(
+    () =>
+      stressSleepChart(
+        result.data?.data ?? {},
+        result.data?.insights.sleep?.stressBeforeSleep ?? [],
+      ),
+    [result.data],
+  );
   if (page === "sleep")
     return (
       <>
@@ -1389,8 +1322,15 @@ export function ExplorerInsight({
   const ids = metrics.map((metric) => metric.id).join(",");
   const result = useQuery({
     queryKey: ["series", "explorer-insight", ids, selection.from, selection.to],
-    queryFn: ({ signal }) =>
-      loadDaily(ids.split(","), { ...selection, comparison: "none" }, signal),
+    queryFn: async ({ signal }) => {
+      const insights = await unwrap(
+        api.GET("/api/insights/explorer", {
+          signal,
+          params: { query: { metrics: ids, from: selection.from, to: selection.to } },
+        }),
+      );
+      return { insights, data: daily(insights.readings) };
+    },
     enabled: metrics.length > 0,
     placeholderData: keepPreviousData,
   });
@@ -1398,13 +1338,15 @@ export function ExplorerInsight({
     const theme = chartTheme();
     const first = metrics[0];
     if (!first) return null;
-    const readings = result.data?.[first.id]?.current ?? [];
+    const data = result.data?.data ?? {};
+    const readings = data[first.id]?.current ?? [];
     if (view === "distribution") {
       const values = readings.filter((p) => p.value != null && Number.isFinite(p.value));
       return {
         title: `${first.label} distribution`,
         subtitle: `${values.length} days`,
         ...histogram(
+          result.data?.insights.distribution ?? [],
           { current: readings, previous: [] },
           first.unit,
           first.displayKind,
@@ -1415,7 +1357,7 @@ export function ExplorerInsight({
     }
     const second = metrics[1];
     if (!second) return null;
-    const pairs = pairReadings(readings, result.data?.[second.id]?.current ?? []);
+    const pairs = result.data?.insights.pairs ?? [];
     return {
       title: `${first.label} vs ${second.label}`,
       subtitle: `${pairs.length} paired days`,
@@ -1435,7 +1377,7 @@ export function ExplorerInsight({
               : displayLabel(value, second.displayKind),
           inverseY: second.id === "pace",
           readings: {
-            current: readingPairs(readings, result.data?.[second.id]?.current ?? []),
+            current: readingPairs(readings, data[second.id]?.current ?? []),
             previous: [],
           },
         },

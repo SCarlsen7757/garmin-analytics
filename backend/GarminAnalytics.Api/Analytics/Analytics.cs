@@ -12,9 +12,12 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
         if (from > to || from < new DateOnly(2000, 1, 1) || to > today.AddDays(1))
             throw new RequestValidationException("Invalid date range (2000 onwards, through today).");
     }
-    public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, Bucket bucket, Comparison comparison, CancellationToken ct)
+    public const int MaxRollingDays = 28;
+    public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, Bucket bucket, Comparison comparison, CancellationToken ct, int? rolling = null)
     {
         ValidateRange(from, to, Today);
+        if (rolling is { } days && (bucket != Bucket.Day || days is < 2 or > MaxRollingDays))
+            throw new RequestValidationException($"A rolling average needs day buckets and 2 to {MaxRollingDays} days.");
         var definitions = ids.Split(',').Distinct().Select(Metrics.Get).ToList();
         if (definitions.Count is < 1 or > MaxMetrics)
             throw new RequestValidationException($"Select between 1 and {MaxMetrics} metrics.");
@@ -29,9 +32,13 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
         var sports = definitions.Where(m => m.FromActivities is not null).Select(m => m.Sport).Distinct().ToList();
         var runs = sports.Count == 0 ? [] : await db.Activities.AsNoTracking().Where(x => sports.Contains(x.Sport) && x.Date >= earliest && x.Date <= to).ToListAsync(ct);
         var byMetric = readings.ToLookup(x => x.Metric);
-        return new(from, to, bucket, compare?.From, compare?.To, definitions.Select(m => new MetricSeries(m,
-            Metrics.Aggregate(m, from, to, bucket, byMetric[m.Id], runs),
-            compare is { } c ? Metrics.Aggregate(m, c.From, c.To, bucket, byMetric[m.Id], runs) : [])).ToList());
+        return new(from, to, bucket, compare?.From, compare?.To, definitions.Select(m =>
+        {
+            var points = Metrics.Aggregate(m, from, to, bucket, byMetric[m.Id], runs);
+            return new MetricSeries(m, points,
+                compare is { } c ? Metrics.Aggregate(m, c.From, c.To, bucket, byMetric[m.Id], runs) : [],
+                rolling is { } window ? Metrics.RollingMean(points, window) : []);
+        }).ToList());
     }
     public async Task<Overview> Overview(CancellationToken ct)
     {

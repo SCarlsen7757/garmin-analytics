@@ -120,6 +120,14 @@ public static class Metrics
         _ => throw new RequestValidationException("Bucket must be day, week, or month.")
     };
     public static double? Pace(double km, double seconds) => km > 0 ? seconds / 60 / km : null;
+    // Trailing mean over the last window buckets. It needs minimum real readings, so a lone value after a long gap
+    // does not pose as a trend, and missing readings stay out of the mean rather than counting as zero.
+    public static List<Point> RollingMean(IReadOnlyList<Point> points, int window, int minimum = 3) =>
+        [.. points.Select((point, index) =>
+        {
+            var values = points.Skip(Math.Max(0, index - window + 1)).Take(Math.Min(window, index + 1)).Select(p => p.Value).OfType<double>().Where(double.IsFinite).ToList();
+            return new Point(point.Date, values.Count >= minimum ? values.Average() : null, values.Count);
+        })];
     public static ActivitySummary Summary(Activity r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
     public static (DateOnly From, DateOnly To)? ComparisonRange(DateOnly from, DateOnly to, Comparison comparison) => comparison switch
     {
