@@ -1,0 +1,108 @@
+/* The sidebar's route print and a run's outline. */
+@layer components {
+  /* Route print: the runner's routes as one graphite print down the whole sidebar, behind its navigation, like the
+     circuits on a racing wheel's rim. It never sits over page content, and the icon rail leaves it out. */
+  .sidebar > :not(.route-sketch) {
+    position: relative;
+    z-index: 1;
+  }
+  .route-sketch {
+    --route-ink: #a4a8aa;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .route-sketch svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* Tone on tone: one grey, the same for every run, faint enough that the labels above it keep their contrast. */
+  .route-ink {
+    opacity: 0.18;
+  }
+  .route-ink path {
+    fill: none;
+    stroke: var(--route-ink);
+    stroke-width: 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .route-ink .route-double {
+    stroke-width: 3;
+  }
+  .route-cut {
+    fill: none;
+    stroke: #000;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .route-grain {
+    opacity: 0.02;
+  }
+  .sidebar-collapsed .route-sketch {
+    display: none;
+  }
+  @media (width <= --theme(--breakpoint-tablet)) {
+    .app-shell:not(.sidebar-expanded) .route-sketch {
+      display: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .route-sketch {
+      display: none;
+    }
+  }
+
+  /* A run's own outline beside its summary. */
+  .run-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .page-main .run-summary > .stat-grid {
+    margin-bottom: 0;
+  }
+  .run-outline {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin: 0;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .run-outline svg {
+    width: 100%;
+    height: 100%;
+    min-height: 110px;
+    max-height: 200px;
+  }
+  .run-outline path {
+    fill: none;
+    stroke: var(--running);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .run-outline figcaption {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    line-height: 1.35;
+  }
+  @container (width <= --theme(--container-two-col)) {
+    .run-summary {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .run-outline svg {
+      max-height: 160px;
+    }
+  }
+  @media (forced-colors: active) {
+    .run-outline path {
+      stroke: CanvasText;
+    }
+  }
+}

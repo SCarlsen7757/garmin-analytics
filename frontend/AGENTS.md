@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Styling
+
+Style new or changed components with Tailwind utilities in their markup, using the palette (`bg-surface`, `text-muted`, `border-border`, …), radii and breakpoints (`max-phone:`, `max-tablet:`, `max-laptop:`) defined by `@theme` in `src/app/globals.css`. Do not add rules to `src/styles/`: those files hold the existing rules in their original cascade order, in the `base` and `components` layers, so utilities always win over them. Layouts inside `main` respond to its width with container queries (`@container`, or Tailwind's `@md:` variants), since the collapsible sidebar decouples it from the viewport. Keep the semantic class names that Playwright specs locate, and prefer role-based locators in new specs.

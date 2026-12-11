@@ -1,0 +1,255 @@
+/* The app shell, sidebar and navigation, buttons, and summary cards. */
+@layer components {
+  .running-group-heading p,
+  .panel-heading p,
+  .muted-hint {
+    max-inline-size: 75ch;
+    text-wrap: pretty;
+  }
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
+  .app-shell {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .skip-link {
+    position: fixed;
+    inset: 12px auto auto 12px;
+    z-index: 20;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--foreground);
+  }
+  .sidebar {
+    --sidebar-collapsed: 0;
+    width: 238px;
+    position: fixed;
+    inset: 0 auto 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* A sea-glass tint at the top that fades into the page, with an accent edge. */
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--primary) 9%, var(--surface)),
+      var(--surface) 45%,
+      var(--page-bottom)
+    );
+    border-right: 1px solid color-mix(in oklab, var(--primary) 14%, transparent);
+    padding: 36px 23px 20px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 2.0625rem;
+    letter-spacing: -1.5px;
+    font-weight: 750;
+    padding: 0 11px;
+  }
+  .brand-mark {
+    background: linear-gradient(160deg, #a5cfbd, #72a99e);
+    color: var(--background);
+    width: 36px;
+    height: 37px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-md);
+  }
+  .sidebar nav {
+    margin-top: 45px;
+  }
+  .nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 15px;
+    margin-bottom: 7px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    transition: background 0.15s;
+  }
+  /* The bar marks the current page at every sidebar width, including the icon rail. */
+  .nav-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block: 0;
+    width: 3px;
+    height: 20px;
+    margin-block: auto;
+    border-radius: 2px;
+    background: var(--primary);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-item {
+      transition: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .nav-item[aria-current="page"]::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+    .nav-item:focus-visible {
+      outline-color: Highlight;
+    }
+  }
+  .sidebar-toggle {
+    margin: auto 0 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sidebar-toggle .sidebar-open-icon {
+    display: none;
+  }
+  .workspace {
+    container-type: inline-size;
+    margin-left: 238px;
+    width: calc(100% - 238px);
+  }
+  main {
+    max-width: 1510px;
+    margin: auto;
+    padding: 38px 46px 20px;
+  }
+  h1 {
+    font-size: 1.9375rem;
+    letter-spacing: -1px;
+    font-weight: 500;
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+    border-radius: var(--radius-sm);
+    font-weight: 500;
+    font-size: 0.6875rem;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    transition: background 0.15s;
+  }
+  .button-outline {
+    border-color: var(--control-border);
+    background: var(--surface);
+    color: var(--foreground);
+  }
+  .button-primary {
+    background: var(--primary);
+    color: var(--background);
+  }
+  .button-ghost {
+    background: transparent;
+    color: var(--foreground);
+  }
+  .button-sm {
+    padding: 7px 9px;
+    font-size: 0.75rem;
+  }
+  .status-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 17px;
+    margin-bottom: 23px;
+  }
+  .stat-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    padding: 20px;
+    background: var(--surface);
+  }
+  /* Room under the text for the trend in the Overview cards. */
+  .overview-tiles .stat-card {
+    min-height: 184px;
+  }
+  /* The trend runs edge to edge along the bottom and fades in from the left, under the text. */
+  .stat-trend {
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 0;
+    width: 100%;
+    height: 82%;
+    pointer-events: none;
+    color: var(--tone-green);
+    fill: currentColor;
+    opacity: 0.42;
+    mask-image: linear-gradient(to right, transparent, #000 65%);
+  }
+  .stat-trend.purple {
+    color: var(--tone-purple);
+  }
+  .stat-trend.rose {
+    color: var(--tone-rose);
+  }
+  .stat-trend.ochre {
+    color: var(--tone-ochre);
+  }
+  /* The label leads in the DOM, and shows under the value. */
+  .stat-body {
+    display: flex;
+    flex-direction: column;
+    padding-inline-end: 26px;
+  }
+  .stat-label {
+    order: 1;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .stat-note {
+    order: 2;
+  }
+  .stat-icon {
+    height: 30px;
+    width: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+  .stat-value {
+    font-size: 2.125rem;
+    letter-spacing: -0.8px;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .stat-value small {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--muted);
+    margin-left: 5px;
+  }
+  .stat-note {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+  }
+}

@@ -1,0 +1,210 @@
+/* Notices, inputs, page headings, and the range, group-by and segmented controls. */
+@layer components {
+  .notice {
+    background: color-mix(in oklab, var(--warn) 5%, var(--surface));
+    color: var(--notice-text);
+  }
+  input,
+  select {
+    border: 1px solid var(--control-border);
+  }
+  input,
+  select,
+  option {
+    background: var(--surface);
+    color: var(--foreground);
+  }
+  td,
+  .pagination,
+  .stat-value,
+  .period-stats dd {
+    font-variant-numeric: tabular-nums;
+  }
+  .page-main {
+    padding-top: 24px;
+  }
+  .header-title {
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: -0.4px;
+  }
+  .header-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: var(--radius-sm);
+    color: var(--primary);
+  }
+  .header-back:hover {
+    background: var(--raised);
+  }
+  .header-subtitle {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  /* A run's name and date open its page, on the page's own background rather than in a bar. */
+  .page-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 20px;
+  }
+  .page-heading-title {
+    min-width: 0;
+  }
+  .page-heading .header-title {
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+  .page-heading .header-back {
+    margin-left: -8px;
+  }
+  /* Date controls sit with the charts they change: a pill select for the range and a segmented Group by. */
+  .page-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin: 24px 0 0;
+  }
+  .range-control {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+  .control-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 10px;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .control-pill select {
+    padding: 6px 8px 6px 0;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+  .control-pill:has(select:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .control-pill select:focus-visible {
+    outline: none;
+  }
+  .range-dates {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .range-dates input {
+    max-width: 150px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+  }
+  .range-span {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .range-error {
+    flex-basis: 100%;
+    color: var(--error);
+    font-size: 0.75rem;
+  }
+  .group-by {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .segmented {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+  .segmented label {
+    position: relative;
+  }
+  /* The native radio covers its label, so it keeps the clicks, focus and arrow keys. */
+  .segmented input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .segmented span {
+    display: block;
+    padding: 4px 10px;
+    border-radius: 3px;
+    color: var(--muted);
+  }
+  .segmented input:hover + span {
+    color: var(--foreground);
+  }
+  .segmented input:checked + span {
+    background: var(--raised);
+    color: var(--foreground);
+  }
+  .segmented input:focus-visible + span {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+  .running-group-heading:has(> .group-by) {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+  }
+  .explorer-dates {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin-top: 20px;
+  }
+  .run-list .range-control {
+    margin-left: auto;
+  }
+  .panel-heading:has(> .system-sync) {
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .system-sync {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-size: 0.75rem;
+  }
+  .overview-tiles {
+    display: grid;
+    gap: 12px;
+  }
+  .overview-tiles > .stat-grid,
+  .overview-tiles > .home-charts,
+  .overview-tiles > .two-col {
+    gap: 12px;
+    margin-bottom: 0;
+  }
+}

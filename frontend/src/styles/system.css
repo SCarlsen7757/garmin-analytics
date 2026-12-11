@@ -1,0 +1,174 @@
+/* The System page: services, import progress and the source table. */
+@layer components {
+  .system-services {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    padding: 18px 22px;
+    margin-bottom: 22px;
+    background: var(--surface);
+    border-radius: var(--radius-md);
+  }
+  .system-service {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+  }
+  .system-service span:last-child {
+    color: var(--muted);
+  }
+  .system-phase {
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .status-note {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .system-requests {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .import-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 8px;
+    vertical-align: middle;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .import-progress progress {
+    width: 120px;
+    height: 6px;
+    appearance: none;
+    border: 0;
+    border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .import-progress progress::-webkit-progress-bar {
+    background: var(--border);
+  }
+  .import-progress progress::-webkit-progress-value {
+    background: var(--primary);
+    border-radius: 3px;
+  }
+  .import-progress progress::-moz-progress-bar {
+    background: var(--primary);
+    border-radius: 3px;
+  }
+  .status-table {
+    font-size: 0.8125rem;
+    white-space: normal;
+  }
+  .status-table th[scope="row"],
+  .status-table td {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    color: inherit;
+    font-size: inherit;
+    font-weight: 400;
+    letter-spacing: normal;
+  }
+  .status-table th[scope="row"] {
+    padding-right: 16px;
+    white-space: nowrap;
+  }
+  .status-table td {
+    width: 62%;
+    text-align: right;
+    color: var(--muted);
+  }
+  .status-table tbody:last-child tr:last-child > * {
+    border-bottom: 0;
+  }
+  .status-table tfoot th[scope="row"],
+  .status-table tfoot td {
+    border-bottom: 0;
+    font-weight: 600;
+  }
+  .import-cell {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+  }
+  .status-table .import-progress {
+    display: flex;
+    flex: 1;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  .status-table .import-progress progress {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    max-width: 220px;
+  }
+  .status-table .import-progress > span {
+    min-width: 3ch;
+  }
+  .status-done {
+    color: var(--primary);
+  }
+  .status-warn {
+    color: var(--warn);
+  }
+  .system-updated {
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin: 16px 0;
+  }
+  @media (width <= --theme(--breakpoint-phone)) {
+    .terrain-summary {
+      padding: 20px;
+    }
+    .terrain-data {
+      max-width: 100%;
+    }
+    /* The title is too wide to share a row with the corner controls, so it starts below them. */
+    .terrain-summary:has(> .terrain-control) .terrain-data {
+      padding-top: 34px;
+    }
+    /* The totals span the tile here, so the contours fade evenly: 0.32, dimmed by a further 42%. */
+    .terrain-figure svg {
+      opacity: 0.1857;
+      mask-image: none;
+    }
+
+    .terrain-summary > .terrain-empty {
+      position: relative;
+      inset: auto;
+      min-height: 80px;
+    }
+    /* Three equal columns keep the totals in one row; long labels wrap instead. */
+    .period-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px 12px;
+    }
+    .period-stats > :first-child {
+      grid-column: 1 / -1;
+    }
+    .period-stats dd {
+      font-size: 1.375rem;
+    }
+    .period-stats dt {
+      font-size: 0.75rem;
+    }
+    .period-stats > :first-child dd {
+      font-size: 2.75rem;
+    }
+    .system-services {
+      gap: 15px;
+      padding: 16px;
+    }
+  }
+}
