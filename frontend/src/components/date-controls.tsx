@@ -3,7 +3,7 @@ import { useId } from "react";
 import { CalendarDays } from "lucide-react";
 import type { Bucket } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
-import { rangePresets } from "@/lib/filters";
+import { rangePresets, type Preset } from "@/lib/filters";
 import { useDashboard } from "@/features/shell/dashboard-context";
 
 /**
@@ -22,7 +22,11 @@ export function RangeControl({ showSpan = true }: { showSpan?: boolean }) {
         <label className="visually-hidden" htmlFor={`${id}-range`}>
           Date range
         </label>
-        <select id={`${id}-range`} value={preset} onChange={(e) => range.setPreset(e.target.value)}>
+        <select
+          id={`${id}-range`}
+          value={preset}
+          onChange={(e) => range.setPreset(e.target.value as Preset)}
+        >
           {rangePresets.map(([v, t]) => (
             <option key={v} value={v}>
               {t}

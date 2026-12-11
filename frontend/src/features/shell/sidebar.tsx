@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef, useState, type RefCallback } from "react";
 import {
   Activity,
   Footprints,
@@ -34,18 +34,23 @@ function isSidebarCollapsed(element: HTMLDivElement) {
 export function useSidebar(initialSidebar?: SidebarState) {
   const [sidebar, setSidebar] = useState(initialSidebar);
   const [defaultSidebarCollapsed, setDefaultSidebarCollapsed] = useState<boolean>();
-  const sidebarRef = useRef<HTMLDivElement>(null);
+  const element = useRef<HTMLDivElement>(null);
   const sidebarCollapsed = sidebar ? sidebar === "collapsed" : defaultSidebarCollapsed;
-  useEffect(() => {
-    const sidebarElement = sidebarRef.current!;
+  // Follows the CSS collapse for as long as the sidebar is mounted.
+  const sidebarRef = useCallback((sidebarElement: HTMLDivElement) => {
+    element.current = sidebarElement;
     const observer = new ResizeObserver(() =>
       setDefaultSidebarCollapsed(isSidebarCollapsed(sidebarElement)),
     );
     observer.observe(sidebarElement, { box: "border-box" });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      element.current = null;
+    };
   }, []);
   function toggleSidebar() {
-    const next = isSidebarCollapsed(sidebarRef.current!) ? "expanded" : "collapsed";
+    if (!element.current) return;
+    const next = isSidebarCollapsed(element.current) ? "expanded" : "collapsed";
     setSidebar(next);
     document.cookie = `sidebar=${next}; path=/; max-age=31536000; samesite=lax`;
   }
@@ -63,7 +68,7 @@ export function Sidebar({
   page: string;
   /** Filters each link carries, by view. */
   queries: Record<string, string>;
-  sidebarRef: RefObject<HTMLDivElement | null>;
+  sidebarRef: RefCallback<HTMLDivElement>;
   sidebarCollapsed?: boolean;
   onToggle: () => void;
   /** The route print, drawn down the sidebar behind the navigation. */
@@ -71,7 +76,7 @@ export function Sidebar({
 }) {
   return (
     <div className="sidebar" id="primary-sidebar" ref={sidebarRef}>
-      <Link href="/" className="brand" aria-label="Overview">
+      <Link href={`/${queries.overview ?? ""}`} className="brand" aria-label="Overview">
         <span className="brand-mark">
           <Activity size={25} strokeWidth={2.4} />
         </span>
@@ -81,7 +86,7 @@ export function Sidebar({
           <Link
             key={n.id}
             className={`nav-item ${page === n.id ? "active" : ""}`}
-            href={n.id === "overview" ? "/" : `/${n.id}${queries[n.id] ?? ""}`}
+            href={`/${n.id === "overview" ? "" : n.id}${queries[n.id] ?? ""}`}
             aria-current={page === n.id ? "page" : undefined}
             title={n.name}
           >

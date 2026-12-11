@@ -1,11 +1,12 @@
 "use client";
 import { createContext, useContext } from "react";
 import type { Bucket, Schema } from "@/lib/api";
+import type { OverviewPeriod, Preset } from "@/lib/filters";
 import type { Selection } from "@/lib/selection";
 
 /** The date range a page shows: its preset and the dates on screen, which a custom range holds as typed. */
 export type RangeState = {
-  preset: string;
+  preset: Preset;
   from: string;
   to: string;
   /** The last selectable day: today once it is known. */
@@ -14,7 +15,7 @@ export type RangeState = {
   invalidEnd: boolean;
   /** The id of the invalid-range message, which the date inputs point to while it shows. */
   errorId: string;
-  setPreset: (preset: string) => void;
+  setPreset: (preset: Preset) => void;
   setDates: (dates: Partial<{ from: string; to: string }>) => void;
 };
 
@@ -25,8 +26,8 @@ export type DashboardState = {
   end?: string;
   earliest?: string | null;
   overview?: Schema<"Overview">;
-  overviewPeriod: string;
-  setOverviewPeriod: (period: string) => void;
+  overviewPeriod: OverviewPeriod;
+  setOverviewPeriod: (period: OverviewPeriod) => void;
   range: RangeState;
   setBucket: (bucket: Bucket) => void;
   /** The Running page and the run list carry the running date range in their links. */
@@ -34,6 +35,8 @@ export type DashboardState = {
   runListBackHref: string;
   /** The Running page with its last filters, where a run's page leads back to. */
   runningHref: string;
+  /** The backend's IANA zone, once loaded. */
+  timeZone?: string;
 };
 
 export const DashboardContext = createContext<DashboardState | null>(null);

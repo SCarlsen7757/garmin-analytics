@@ -9,7 +9,7 @@ import WeeklyStreak from "@/components/weekly-streak";
 import TerrainSummary from "@/components/terrain";
 import StatTrend from "@/components/stat-trend";
 import { emptyDates } from "@/lib/selection";
-import { rangePresets } from "@/lib/filters";
+import { overviewPeriods, rangePresets, type OverviewPeriod } from "@/lib/filters";
 import { SeriesPanel } from "@/components/series-panel";
 
 export function Stat({
@@ -49,9 +49,6 @@ export function Stat({
     </div>
   );
 }
-const overviewPeriods = rangePresets.filter(([id]) =>
-  ["fourWeeks", "quarter", "year"].includes(id),
-);
 
 export function Home({
   overview,
@@ -59,8 +56,8 @@ export function Home({
   onPeriod,
 }: {
   overview?: Schema<"Overview">;
-  period: string;
-  onPeriod: (period: string) => void;
+  period: OverviewPeriod;
+  onPeriod: (period: OverviewPeriod) => void;
 }) {
   const controlId = useId();
   const latest = overview?.latest;
@@ -73,7 +70,11 @@ export function Home({
       <label className="visually-hidden" htmlFor={`${controlId}-period`}>
         Overview period
       </label>
-      <select id={`${controlId}-period`} value={period} onChange={(e) => onPeriod(e.target.value)}>
+      <select
+        id={`${controlId}-period`}
+        value={period}
+        onChange={(e) => onPeriod(e.target.value as OverviewPeriod)}
+      >
         {overviewPeriods.map(([value, label]) => (
           <option key={value} value={value}>
             {label}
