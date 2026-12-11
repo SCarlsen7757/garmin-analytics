@@ -49,7 +49,7 @@ export default function SystemPage() {
   const garmin = s.runtime.garmin;
   const order = Object.keys(capabilityLabels);
   const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
-  const capabilities = [...(sync.data?.capabilities ?? [])].sort(
+  const capabilities = (sync.data?.capabilities ?? []).toSorted(
     (a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name),
   );
   return (

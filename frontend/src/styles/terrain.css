@@ -1,0 +1,191 @@
+/* The Overview's running terrain tile. */
+@layer components {
+  .terrain-summary {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 325px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 30px;
+  }
+  .terrain-data {
+    position: relative;
+    z-index: 1;
+    max-width: 52%;
+  }
+  /* The period sits in the top-right corner, just left of the info button. */
+  .terrain-control {
+    position: absolute;
+    top: 13px;
+    right: 50px;
+    z-index: 2;
+  }
+  .terrain-summary[aria-busy="true"] .period-stats dd {
+    opacity: 0.45;
+  }
+  .terrain-summary > .terrain-empty {
+    position: absolute;
+    inset: 0 0 0 55%;
+  }
+  .text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--primary);
+    font-size: 0.75rem;
+  }
+  .terrain-data h2 {
+    font-size: 1.25rem;
+    font-weight: 500;
+  }
+  /* Distance spans the row as the headline; runs, time and elevation follow in one row.
+     Each label sits under its number. */
+  .period-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 26px 40px;
+    margin: 28px 0 0;
+  }
+  .period-stats > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+  /* The row wraps on medium widths, where the totals share the tile with the terrain. */
+  .period-stats > :first-child {
+    flex-basis: 100%;
+  }
+  .period-stats dt {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .period-stats dd {
+    margin: 0;
+    font-size: 1.875rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .period-stats > :first-child dd {
+    font-size: 3.5rem;
+    letter-spacing: -1.5px;
+  }
+  .period-stats small {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .period-stats > :first-child small {
+    font-size: 1.125rem;
+  }
+  .terrain-figure {
+    margin: 0;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: var(--primary);
+  }
+  .terrain-figure svg {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0.65;
+    /* The contours fade out behind the totals on the left. A mask fades the lines alone: a gradient laid over the whole
+       tile was dithered by the GPU into faint vertical stripes across its flat background. */
+    mask-image: linear-gradient(
+      90deg,
+      rgb(0 0 0 / 34.1176%),
+      rgb(0 0 0 / 56.0784%) 42%,
+      rgb(0 0 0 / 93.7255%) 100%
+    );
+  }
+  /* Button and popover are positioned against the tile, so the popover can
+     size itself to the tile's width on narrow screens. */
+  .terrain-info-button {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    transition:
+      color 0.15s,
+      background 0.15s,
+      border-color 0.15s;
+  }
+  .terrain-info-button:focus-visible {
+    outline-offset: 2px;
+  }
+  .terrain-info:hover .terrain-info-button,
+  .terrain-info[data-open="true"] .terrain-info-button {
+    color: var(--foreground);
+    background: var(--raised);
+    border-color: var(--border);
+  }
+  .terrain-info-popover {
+    position: absolute;
+    top: 50px;
+    right: 14px;
+    z-index: 2;
+    width: min(300px, calc(100% - 28px));
+    padding: 14px 16px;
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: 0 10px 28px color-mix(in oklab, var(--shadow) 30.1961%, transparent);
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition:
+      opacity 0.15s,
+      transform 0.15s,
+      visibility 0.15s;
+  }
+  .terrain-info:hover .terrain-info-popover,
+  .terrain-info:focus-within .terrain-info-popover,
+  .terrain-info[data-open="true"] .terrain-info-popover {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+  .terrain-info[data-open="false"] .terrain-info-popover {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+  }
+  .terrain-info-popover p + p {
+    margin-top: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .terrain-info-popover {
+      transition: none;
+    }
+  }
+  .terrain-empty {
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 15px;
+    color: var(--muted);
+    text-align: center;
+  }
+}

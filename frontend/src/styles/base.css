@@ -1,0 +1,58 @@
+/* Element defaults: page, links, form controls and focus rings. */
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+  /* Cards sit on an opaque surface without outlines, so the page gradient separates them. */
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--background)
+      linear-gradient(145deg, var(--page-top), var(--page-mid) 55%, var(--page-bottom)) fixed;
+    color: var(--foreground);
+    font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+    font-size: 0.875rem;
+    -webkit-font-smoothing: antialiased;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+  button,
+  a,
+  select,
+  input {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+  }
+  button:disabled,
+  button[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  button {
+    cursor: pointer;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
