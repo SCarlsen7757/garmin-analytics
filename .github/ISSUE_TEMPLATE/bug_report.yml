@@ -1,0 +1,101 @@
+name: Bug report
+description: Report a problem with the dashboard, data imports, or deployment.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **GitHub issues are public.** People can still find and read your report after the issue is closed.
+
+        Keep your `.env` file private. Remove API keys, passwords, and tokens from any text, logs, or screenshots you share. Anyone with your `GARMIN_API_KEY` can read your Garmin data. If you've shared the key by mistake, revoke it in Garmin right away and create a new one.
+
+        Share only the details needed to explain the problem.
+
+        - Route outlines, maps, start points, and FIT files can reveal where you live, work, or run.
+        - Heart rate, sleep, HRV, and weight readings reveal personal health information.
+        - Dates, times, and sleep patterns can show when you're home, away, or asleep.
+
+        A description like “my most recent run is missing” is usually enough. If you include a screenshot, hide personal details first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what you saw. If an error or status banner appeared, include the message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: If the README describes what you expected, link to that section.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Walk us through what you did. If the numbers matter, use made-up or rounded values.
+      placeholder: |
+        1. Open Running
+        2. Set the range to Last 3 months
+        3. ...
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Enter the release tag you set in `APP_VERSION`, or the Git commit if you built from source.
+      placeholder: v0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How are you running Garmin Analytics?
+      options:
+        - Release images (compose.release.yaml)
+        - Built from source (compose.yaml)
+        - Local development (dotnet run / npm run dev)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Garmin Analytics is affected?
+      options:
+        - Import / sync
+        - Overview
+        - Running
+        - Sleep and health
+        - Explorer
+        - System
+        - API
+        - Install / upgrade
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      description: If this is a display problem, include the version of each.
+      placeholder: Chrome 140, Windows 11
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        For a release install, run `docker compose -f compose.release.yaml logs backend`. If you use Compose to build from source, run `docker compose logs backend`. To see dashboard logs, replace `backend` with `frontend`.
+
+        Paste only the lines around the error. Remove keys, passwords, tokens, and any health readings, dates, or locations you want to keep private.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you submit
+      options:
+        - label: I've kept my `.env` file, `GARMIN_API_KEY`, and other credentials out of this report.
+          required: true
+        - label: I've checked for personal details, including locations, routes, health readings, dates, and times. I'm comfortable making this report public.
+          required: true
