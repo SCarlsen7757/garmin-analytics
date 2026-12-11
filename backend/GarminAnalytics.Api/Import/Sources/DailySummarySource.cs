@@ -45,11 +45,11 @@ public sealed class DailySummarySource(GarminFetcher garmin, ImportStore store, 
         if (!DateOnly.TryParse(row.Text("calendarDate"), out var date))
             return;
         await store.Put(date, MetricIds.RestingHr, row.Number("heartRate", "restingValue"), ct);
-        await store.Put(date, MetricIds.Stress, row.Number(MetricIds.Stress, "avgLevel"), ct);
-        await store.Put(date, MetricIds.BodyBattery, row.Number(MetricIds.BodyBattery, "maxValue"), ct);
-        await store.Put(date, MetricIds.Steps, row.Number("movement", MetricIds.Steps, "value"), ct);
-        await store.Put(date, MetricIds.Calories, row.Number(MetricIds.Calories, "burnedTotal"), ct);
-        await store.Put(date, MetricIds.CaloriesResting, row.Number(MetricIds.Calories, "burnedResting"), ct);
+        await store.Put(date, MetricIds.Stress, row.Number("stress", "avgLevel"), ct);
+        await store.Put(date, MetricIds.BodyBattery, row.Number("bodyBattery", "maxValue"), ct);
+        await store.Put(date, MetricIds.Steps, row.Number("movement", "steps", "value"), ct);
+        await store.Put(date, MetricIds.Calories, row.Number("calories", "burnedTotal"), ct);
+        await store.Put(date, MetricIds.CaloriesResting, row.Number("calories", "burnedResting"), ct);
     }
 }
 
