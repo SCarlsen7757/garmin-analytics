@@ -140,4 +140,13 @@
       opacity: 0.35;
     }
   }
+  @media (prefers-reduced-motion: no-preference) {
+    /* The live import and alerts pulse their label icon; the band slides in when a condition begins. */
+    .status-banner:is([data-severity="info"], [data-severity="error"]) .status-banner-kicker svg {
+      animation: health-pulse 1.6s ease-in-out infinite;
+    }
+    .status-banner {
+      animation: banner-in 0.25s ease-out;
+    }
+  }
 }

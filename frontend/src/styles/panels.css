@@ -1,5 +1,88 @@
-/* Panels, chart frames and data tables, the Explorer controls, and the run list. */
+/* Panels and summary cards, chart frames and loading states, data tables and notices, shared by every page. */
 @layer components {
+  .running-group-heading p,
+  .panel-heading p,
+  .muted-hint {
+    max-inline-size: 75ch;
+    text-wrap: pretty;
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 17px;
+    margin-bottom: 23px;
+  }
+  .stat-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    padding: 20px;
+    background: var(--surface);
+  }
+  /* The trend runs edge to edge along the bottom and fades in from the left, under the text. */
+  .stat-trend {
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 0;
+    width: 100%;
+    height: 82%;
+    pointer-events: none;
+    color: var(--tone-green);
+    fill: currentColor;
+    opacity: 0.42;
+    mask-image: linear-gradient(to right, transparent, #000 65%);
+  }
+  .stat-trend.purple {
+    color: var(--tone-purple);
+  }
+  .stat-trend.rose {
+    color: var(--tone-rose);
+  }
+  .stat-trend.ochre {
+    color: var(--tone-ochre);
+  }
+  /* The label leads in the DOM, and shows under the value. */
+  .stat-body {
+    display: flex;
+    flex-direction: column;
+    padding-inline-end: 26px;
+  }
+  .stat-label {
+    order: 1;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .stat-note {
+    order: 2;
+  }
+  .stat-icon {
+    height: 30px;
+    width: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+  .stat-value {
+    font-size: 2.125rem;
+    letter-spacing: -0.8px;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .stat-value small {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--muted);
+    margin-left: 5px;
+  }
+  .stat-note {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+  }
   .panel {
     background: var(--surface);
     border-radius: var(--radius-md);
@@ -41,25 +124,6 @@
     max-width: 50%;
     text-align: right;
   }
-  .icon-link {
-    color: var(--muted);
-    border: 1px solid var(--surface);
-    border-radius: var(--radius-sm);
-    width: 27px;
-    height: 27px;
-    display: grid;
-    place-items: center;
-  }
-  .icon-link:hover {
-    color: var(--primary);
-    background: var(--surface);
-  }
-  .home-charts {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-    margin-bottom: 22px;
-  }
   .two-col {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -69,18 +133,6 @@
   .two-col > .panel-wide {
     grid-column: 1 / -1;
     min-width: 0;
-  }
-  .pace-diff {
-    font-variant-numeric: tabular-nums;
-  }
-  .pace-diff.faster {
-    color: var(--running);
-  }
-  .pace-diff.slower {
-    color: var(--health);
-  }
-  .pace-diff.even {
-    color: var(--muted);
   }
   .chart-empty,
   .chart-loading {
@@ -164,95 +216,15 @@
     line-height: 1.7;
     margin-top: 10px;
   }
-  .explorer-controls {
-    margin-bottom: 22px;
-  }
-  .explorer-controls p {
-    color: var(--muted);
-    font-size: 0.6875rem;
-    margin-top: 8px;
-  }
-  .explorer-selectors {
-    display: flex;
-    align-items: flex-end;
-    gap: 20px;
-    margin-top: 24px;
-  }
-  .explorer-select {
-    font-size: 0.75rem;
-    color: var(--muted);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex: 1;
-  }
-  .explorer-selectors select {
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--foreground);
-    font-size: 0.75rem;
-    width: 100%;
-  }
-  .plus {
-    padding-bottom: 10px;
-    color: var(--muted);
-  }
   .muted-hint {
     color: var(--muted);
     font-size: 0.6875rem;
     line-height: 1.7;
     margin: 16px 0;
   }
-  .activities {
-    margin: 24px 0;
-  }
-  .runs-link {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin: 24px 0;
-    color: inherit;
-    transition: background 0.15s ease;
-  }
-  .runs-link-text {
-    flex: 1;
-    min-width: 0;
-  }
-  .runs-link-text p {
-    margin-top: 4px;
-    color: var(--muted);
-    font-size: 0.75rem;
-  }
-  .runs-link-cta {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--primary);
-    font-size: 0.75rem;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .run-list {
-    margin-top: 16px;
-  }
-  .run-list .panel-heading {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .run-list .pagination {
-    margin-top: 0;
-  }
-  .run-list .table-scroll {
-    max-height: none;
-  }
   .table-scroll {
     overflow-x: auto;
     max-height: 500px;
-  }
-  .activity-table:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 4px;
   }
   table {
     border-collapse: collapse;
@@ -271,20 +243,10 @@
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
-  td,
-  .activity-table th[scope="row"] {
+  td {
     padding: 16px 10px;
     border-bottom: 1px solid var(--surface);
     color: var(--muted);
-  }
-  .activity-table th[scope="row"] {
-    letter-spacing: normal;
-    font-weight: inherit;
-    font-variant-numeric: tabular-nums;
-  }
-  .run-list th[scope="row"] a {
-    color: var(--foreground);
-    font-weight: 500;
   }
   tr:hover td {
     background: var(--surface);
@@ -314,5 +276,136 @@
     to {
       transform: rotate(360deg);
     }
+  }
+  @media (min-width: 1600px) {
+    .stat-card {
+      padding: 24px;
+    }
+    .stat-value {
+      font-size: 2.5rem;
+    }
+  }
+  @media (width <= --theme(--breakpoint-laptop)) {
+    .stat-card {
+      padding: 16px;
+    }
+    .stat-value {
+      font-size: 1.75rem;
+    }
+    .stat-icon {
+      width: 24px;
+      height: 24px;
+    }
+  }
+  @container (width <= --theme(--container-two-col)) {
+    .two-col {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stat-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width <= --theme(--breakpoint-phone)) {
+    .stat-card {
+      padding: 14px;
+    }
+    .stat-label {
+      font-size: 0.75rem;
+    }
+    .stat-value {
+      font-size: 1.5rem;
+    }
+    .stat-note {
+      font-size: 0.6875rem;
+    }
+    .panel {
+      padding: 17px;
+    }
+    .notice {
+      font-size: 0.6875rem;
+    }
+    .table-scroll {
+      max-width: 100%;
+    }
+  }
+  tr:hover td {
+    background: var(--raised);
+  }
+  .stat-icon {
+    background: color-mix(in oklab, var(--primary) 7.8431%, transparent);
+    color: var(--running);
+  }
+  .stat-icon.purple {
+    background: color-mix(in oklab, var(--sleep) 8.6275%, transparent);
+    color: var(--sleep);
+  }
+  .stat-icon.rose {
+    background: color-mix(in oklab, var(--health) 8.6275%, transparent);
+    color: var(--health);
+  }
+  .stat-icon.ochre {
+    background: color-mix(in oklab, var(--primary) 7.8431%, transparent);
+    color: var(--running);
+  }
+  /* In the summary cards the icon stands alone in the corner, without a tile. */
+  .stat-card > .stat-icon:is(*, .purple, .rose, .ochre) {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: auto;
+    height: auto;
+    background: none;
+  }
+  .notice {
+    background: color-mix(in oklab, var(--warn) 5%, var(--surface));
+    color: var(--notice-text);
+  }
+  td,
+  .pagination,
+  .stat-value {
+    font-variant-numeric: tabular-nums;
+  }
+  .running-group-heading:has(> .group-by) {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .spin {
+      animation: spin 1.5s linear infinite;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spin {
+      animation: spin 4.5s linear infinite;
+    }
+  }
+
+  .loading-panel {
+    padding-block-start: calc(23px + 1.4rem + 12px);
+  }
+  .page-main .stat-grid,
+  .page-main .two-col {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .running-chart-group {
+    margin-top: 24px;
+  }
+  .running-group-heading {
+    margin: 0 0 14px;
+  }
+  .running-group-heading h2 {
+    margin: 0 0 5px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+  .running-group-heading p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.6;
   }
 }

@@ -1,0 +1,54 @@
+/* The Sleep, Health and Explorer pages: the Explorer's metric and date controls. */
+@layer components {
+  .explorer-controls {
+    margin-bottom: 22px;
+  }
+  .explorer-controls p {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    margin-top: 8px;
+  }
+  .explorer-selectors {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+    margin-top: 24px;
+  }
+  .explorer-select {
+    font-size: 0.75rem;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+  .explorer-selectors select {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--foreground);
+    font-size: 0.75rem;
+    width: 100%;
+  }
+  .plus {
+    padding-bottom: 10px;
+    color: var(--muted);
+  }
+  @media (width <= --theme(--breakpoint-phone)) {
+    .explorer-selectors {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 13px;
+    }
+    .plus {
+      display: none;
+    }
+  }
+  .explorer-dates {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin-top: 20px;
+  }
+}

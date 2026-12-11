@@ -1,16 +1,16 @@
 @import "tailwindcss";
-/* The stylesheets are split in their original cascade order. Style new or changed components with Tailwind
-   utilities, which win over these layers, rather than adding rules here. */
+/* The component styles, one file per feature. Within a layer, later files win ties, so a feature's own rules come after
+   the shared ones they refine. Style new or changed components with Tailwind utilities, which win over these layers,
+   rather than adding rules here. */
 @import "../styles/base.css";
 @import "../styles/shell.css";
-@import "../styles/panels.css";
-@import "../styles/responsive.css";
-@import "../styles/status-banner.css";
 @import "../styles/controls.css";
-@import "../styles/terrain.css";
+@import "../styles/panels.css";
+@import "../styles/running.css";
+@import "../styles/overview.css";
+@import "../styles/daily.css";
 @import "../styles/system.css";
-@import "../styles/pages.css";
-@import "../styles/route.css";
+@import "../styles/status-banner.css";
 
 :root {
   --background: #141d24;

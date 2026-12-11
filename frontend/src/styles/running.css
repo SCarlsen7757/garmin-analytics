@@ -1,0 +1,307 @@
+/* The Running pages: the run list, a run's heading and outline, and the running calendar. */
+@layer components {
+  .pace-diff {
+    font-variant-numeric: tabular-nums;
+  }
+  .pace-diff.faster {
+    color: var(--running);
+  }
+  .pace-diff.slower {
+    color: var(--health);
+  }
+  .pace-diff.even {
+    color: var(--muted);
+  }
+  .activities {
+    margin: 24px 0;
+  }
+  .runs-link {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 24px 0;
+    color: inherit;
+    transition: background 0.15s ease;
+  }
+  .runs-link-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .runs-link-text p {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .runs-link-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--primary);
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .run-list {
+    margin-top: 16px;
+  }
+  .run-list .panel-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .run-list .pagination {
+    margin-top: 0;
+  }
+  .run-list .table-scroll {
+    max-height: none;
+  }
+  .activity-table:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+  }
+  .activity-table th[scope="row"] {
+    padding: 16px 10px;
+    border-bottom: 1px solid var(--surface);
+    color: var(--muted);
+  }
+  .activity-table th[scope="row"] {
+    letter-spacing: normal;
+    font-weight: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .run-list th[scope="row"] a {
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  .runs-link:is(:hover, :focus-visible) {
+    background: var(--raised);
+  }
+  .header-title {
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: -0.4px;
+  }
+  .header-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: var(--radius-sm);
+    color: var(--primary);
+  }
+  .header-back:hover {
+    background: var(--raised);
+  }
+  .header-subtitle {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  /* A run's name and date open its page, on the page's own background rather than in a bar. */
+  .page-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 20px;
+  }
+  .page-heading-title {
+    min-width: 0;
+  }
+  .page-heading .header-title {
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+  .page-heading .header-back {
+    margin-left: -8px;
+  }
+  .run-list .range-control {
+    margin-left: auto;
+  }
+  .running-calendar {
+    margin-bottom: 12px;
+    padding: 18px 23px;
+  }
+  .calendar-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-bottom: 14px;
+    min-height: 20px;
+  }
+  .calendar-heading > span {
+    color: var(--muted);
+    font-size: 0.6875rem;
+  }
+  .calendar-scroll {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  /* Keep the day buttons as items of the layout grid. */
+  .calendar-week,
+  .calendar-cell {
+    display: contents;
+  }
+  /* The loading grid has the loaded grid's size, with the message centred over it. */
+  .calendar-loading {
+    position: relative;
+    overflow: hidden;
+  }
+  .calendar-loading-label {
+    position: absolute;
+    inset: 0;
+    width: max-content;
+    height: fit-content;
+    margin: auto;
+    padding: 4px 10px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .calendar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 0.6875rem;
+    line-height: 1;
+  }
+  .calendar-legend > span:not(.calendar-legend-swatch) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-inline-start: 10px;
+  }
+  .calendar-legend-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+  }
+  .calendar-year {
+    margin-left: auto;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+  }
+  .calendar-grid {
+    display: grid;
+    grid-auto-flow: column;
+    gap: 3px;
+  }
+  .calendar-grid {
+    grid-template-rows: 18px repeat(7, auto);
+  }
+  .calendar-weekday,
+  .calendar-month-label {
+    font-size: 0.625rem;
+    line-height: 12px;
+    color: var(--muted);
+    align-self: center;
+  }
+  .calendar-month-label {
+    width: 0;
+    white-space: nowrap;
+  }
+  .calendar-day,
+  .calendar-pad {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 2px;
+  }
+  .calendar-day {
+    border: 0;
+    cursor: pointer;
+    padding: 0;
+  }
+  .calendar-pad {
+    box-shadow: inset 0 0 0 1px var(--streak-off);
+  }
+  .calendar-day:hover {
+    box-shadow: inset 0 0 0 1px var(--foreground);
+  }
+  /* The ring sits inside the cell, so the scrollers do not clip it. The light ring and the dark
+     line inside it stay visible on every shade, including the primary-coloured ones. */
+  .calendar-day:focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 3px var(--background);
+  }
+  @media (pointer: coarse) {
+    .calendar-grid {
+      --heat-cell: 24px;
+    }
+  }
+  @media (forced-colors: active) {
+    .calendar-day,
+    .calendar-legend-swatch {
+      forced-color-adjust: none;
+      border: 1px solid CanvasText;
+    }
+    .calendar-pad {
+      border: 1px dashed GrayText;
+    }
+  }
+  @media (width <= --theme(--breakpoint-phone)) {
+    .running-calendar {
+      padding: 16px;
+    }
+  }
+
+  /* A run's own outline beside its summary. */
+  .run-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .page-main .run-summary > .stat-grid {
+    margin-bottom: 0;
+  }
+  .run-outline {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin: 0;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .run-outline svg {
+    width: 100%;
+    height: 100%;
+    min-height: 110px;
+    max-height: 200px;
+  }
+  .run-outline path {
+    fill: none;
+    stroke: var(--running);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .run-outline figcaption {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    line-height: 1.35;
+  }
+  @container (width <= --theme(--container-two-col)) {
+    .run-summary {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .run-outline svg {
+      max-height: 160px;
+    }
+  }
+  @media (forced-colors: active) {
+    .run-outline path {
+      stroke: CanvasText;
+    }
+  }
+}

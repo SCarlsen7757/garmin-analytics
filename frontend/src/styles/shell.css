@@ -1,11 +1,5 @@
-/* The app shell, sidebar and navigation, buttons, and summary cards. */
+/* The app shell: the sidebar and its navigation, the route print, the workspace and the page frame. */
 @layer components {
-  .running-group-heading p,
-  .panel-heading p,
-  .muted-hint {
-    max-inline-size: 75ch;
-    text-wrap: pretty;
-  }
   .visually-hidden:where(:not(:focus-within, :active)) {
     clip-path: inset(50%);
     height: 1px;
@@ -134,122 +128,208 @@
     letter-spacing: -1px;
     font-weight: 500;
   }
-  .button {
-    display: inline-flex;
+  @media (min-width: 1600px) {
+    main {
+      padding-top: 45px;
+    }
+  }
+  @media (width <= --theme(--breakpoint-laptop)) {
+    .sidebar {
+      width: 200px;
+      padding: 30px 15px;
+    }
+    .workspace {
+      margin-left: 200px;
+      width: calc(100% - 200px);
+    }
+    main {
+      padding: 30px 25px;
+    }
+  }
+  @media (width <= --theme(--breakpoint-tablet)) {
+    .sidebar {
+      width: 74px;
+      align-items: center;
+      padding: 25px 10px;
+    }
+    .brand {
+      padding: 0;
+    }
+    .app-shell:not(.sidebar-expanded) .sidebar {
+      --sidebar-collapsed: 1;
+    }
+    .app-shell:not(.sidebar-expanded) :is(.sidebar-toggle > span, .sidebar-close-icon) {
+      display: none;
+    }
+    .app-shell:not(.sidebar-expanded) .sidebar-open-icon {
+      display: block;
+    }
+    .app-shell:not(.sidebar-expanded) .nav-label {
+      clip-path: inset(50%);
+      height: 1px;
+      width: 1px;
+      overflow: hidden;
+      position: absolute;
+      white-space: nowrap;
+    }
+    .nav-item {
+      padding: 13px;
+    }
+    .workspace {
+      margin-left: 74px;
+      width: calc(100% - 74px);
+    }
+  }
+  @media (width <= --theme(--breakpoint-phone)) {
+    .sidebar {
+      width: 55px;
+      padding: 23px 5px;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 31px;
+      border-radius: var(--radius-md);
+    }
+    .nav-item {
+      padding: 11px;
+    }
+    .workspace {
+      margin-left: 55px;
+      width: calc(100% - 55px);
+    }
+    main {
+      padding: 24px 16px;
+    }
+    h1 {
+      font-size: 1.6875rem;
+    }
+  }
+  .sidebar-collapsed .sidebar {
+    --sidebar-collapsed: 1;
+    width: 74px;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
+    padding: 25px 10px;
+  }
+  .sidebar-collapsed .brand {
+    padding: 0;
+  }
+  .sidebar-collapsed :is(.sidebar-toggle > span, .sidebar-close-icon) {
+    display: none;
+  }
+  .sidebar-collapsed .sidebar-open-icon {
+    display: block;
+  }
+  .sidebar-collapsed .nav-label {
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    position: absolute;
     white-space: nowrap;
-    border-radius: var(--radius-sm);
-    font-weight: 500;
-    font-size: 0.6875rem;
-    padding: 10px 14px;
-    border: 1px solid transparent;
-    transition: background 0.15s;
   }
-  .button-outline {
-    border-color: var(--control-border);
-    background: var(--surface);
+  .sidebar-collapsed .nav-item {
+    padding: 13px;
+  }
+  .sidebar-collapsed .workspace {
+    margin-left: 74px;
+    width: calc(100% - 74px);
+  }
+  @media (width <= --theme(--breakpoint-tablet)) {
+    .sidebar-expanded .sidebar {
+      width: 238px;
+      align-items: stretch;
+      padding: 25px 23px;
+      box-shadow: 8px 0 24px #0004;
+    }
+    .sidebar-expanded .brand {
+      padding: 0 11px;
+    }
+    .sidebar-expanded .nav-item {
+      padding: 13px 15px;
+    }
+  }
+  @media (width <= --theme(--breakpoint-phone)) {
+    .sidebar-collapsed .sidebar {
+      width: 55px;
+      padding: 23px 5px;
+    }
+    .sidebar-collapsed .workspace {
+      margin-left: 55px;
+      width: calc(100% - 55px);
+    }
+    .sidebar-collapsed .nav-item {
+      padding: 11px;
+    }
+  }
+
+  /* The sea-glass accent is reserved for selection and running data. */
+  .nav-item:hover {
+    background: var(--raised);
+  }
+  /* After the hover rule, so the current page keeps its fill under the pointer. */
+  .nav-item[aria-current="page"] {
+    background: var(--nav-active);
     color: var(--foreground);
+    font-weight: 600;
   }
-  .button-primary {
-    background: var(--primary);
+  .brand-mark {
     color: var(--background);
   }
-  .button-ghost {
-    background: transparent;
-    color: var(--foreground);
+  .page-main {
+    padding-top: 24px;
   }
-  .button-sm {
-    padding: 7px 9px;
-    font-size: 0.75rem;
-  }
-  .status-dot {
-    display: inline-block;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-  .stat-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 17px;
-    margin-bottom: 23px;
-  }
-  .stat-card {
+  /* Route print: the runner's routes as one graphite print down the whole sidebar, behind its navigation, like the
+     circuits on a racing wheel's rim. It never sits over page content, and the icon rail leaves it out. */
+  .sidebar > :not(.route-sketch) {
     position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border-radius: var(--radius-md);
-    padding: 20px;
-    background: var(--surface);
+    z-index: 1;
   }
-  /* Room under the text for the trend in the Overview cards. */
-  .overview-tiles .stat-card {
-    min-height: 184px;
-  }
-  /* The trend runs edge to edge along the bottom and fades in from the left, under the text. */
-  .stat-trend {
+  .route-sketch {
+    --route-ink: #a4a8aa;
     position: absolute;
-    z-index: -1;
-    inset: auto 0 0;
-    width: 100%;
-    height: 82%;
+    inset: 0;
     pointer-events: none;
-    color: var(--tone-green);
-    fill: currentColor;
-    opacity: 0.42;
-    mask-image: linear-gradient(to right, transparent, #000 65%);
   }
-  .stat-trend.purple {
-    color: var(--tone-purple);
+  .route-sketch svg {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
-  .stat-trend.rose {
-    color: var(--tone-rose);
+  /* Tone on tone: one grey, the same for every run, faint enough that the labels above it keep their contrast. */
+  .route-ink {
+    opacity: 0.18;
   }
-  .stat-trend.ochre {
-    color: var(--tone-ochre);
+  .route-ink path {
+    fill: none;
+    stroke: var(--route-ink);
+    stroke-width: 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  /* The label leads in the DOM, and shows under the value. */
-  .stat-body {
-    display: flex;
-    flex-direction: column;
-    padding-inline-end: 26px;
+  .route-ink .route-double {
+    stroke-width: 3;
   }
-  .stat-label {
-    order: 1;
-    margin-top: 4px;
-    font-size: 0.75rem;
-    color: var(--muted);
+  .route-cut {
+    fill: none;
+    stroke: #000;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .stat-note {
-    order: 2;
+  .route-grain {
+    opacity: 0.02;
   }
-  .stat-icon {
-    height: 30px;
-    width: 30px;
-    display: grid;
-    place-items: center;
-    border-radius: var(--radius-sm);
+  .sidebar-collapsed .route-sketch {
+    display: none;
   }
-  .stat-value {
-    font-size: 2.125rem;
-    letter-spacing: -0.8px;
-    font-weight: 700;
-    line-height: 1.1;
-    white-space: nowrap;
+  @media (width <= --theme(--breakpoint-tablet)) {
+    .app-shell:not(.sidebar-expanded) .route-sketch {
+      display: none;
+    }
   }
-  .stat-value small {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    color: var(--muted);
-    margin-left: 5px;
-  }
-  .stat-note {
-    color: var(--muted);
-    font-size: 0.6875rem;
-    line-height: 1.4;
+  @media (forced-colors: active) {
+    .route-sketch {
+      display: none;
+    }
   }
 }
