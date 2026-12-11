@@ -10,7 +10,7 @@ public sealed class SyncCoordinator(AppDb db, TimeProvider time, IOptions<Garmin
         var state = await db.SyncStates.FindAsync([1], ct);
         if (state is not null)
             return state;
-        await db.Database.ExecuteSqlRawAsync("INSERT INTO \"SyncStates\" (\"Id\", \"Phase\") VALUES (1, 'Waiting for first sync') ON CONFLICT DO NOTHING", ct);
+        await db.Database.ExecuteSqlAsync($"INSERT INTO \"SyncStates\" (\"Id\", \"Phase\") VALUES (1, {SyncState.FirstPhase}) ON CONFLICT DO NOTHING", ct);
         return (await db.SyncStates.FindAsync([1], ct))!;
     }
     public async Task<bool> Request(bool ifStale, CancellationToken ct)

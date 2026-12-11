@@ -5,6 +5,15 @@ namespace GarminAnalytics.Tests;
 
 public class AnalyticsTests
 {
+    // The importers and insights name metrics through MetricIds, so every id there must be a metric and back.
+    [Fact]
+    public void MetricIdsMatchTheRegisteredMetrics()
+    {
+        var ids = typeof(MetricIds).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
+        Assert.Equal(Metrics.All.Select(m => m.Id).Order(), ids.Order());
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.All(DailyInsights.SleepMetrics.Concat(DailyInsights.HealthMetrics).Concat(DailyInsights.SleepStages), id => Assert.Contains(id, ids));
+    }
     [Theory]
     [InlineData(80200, 80.2)]
     [InlineData(80.2, 80.2)]

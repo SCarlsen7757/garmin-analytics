@@ -10,41 +10,41 @@ public enum DailyPage
 // reading stays out of every pair, average and bin rather than counting as zero.
 public sealed class DailyInsights(Analytics analytics)
 {
-    public static readonly string[] SleepMetrics = ["bedtime", "wakeTime", "sleep", "light", "deep", "rem", "awake", "stress"];
-    public static readonly string[] HealthMetrics = ["hrv", "restingHr", "sleep", "bodyBattery", "stress", "steps", "calories", "caloriesResting", "runCalories"];
-    public static readonly string[] SleepStages = ["light", "deep", "rem", "awake"];
+    public static readonly string[] SleepMetrics = [MetricIds.Bedtime, MetricIds.WakeTime, MetricIds.Sleep, MetricIds.Light, MetricIds.Deep, MetricIds.Rem, MetricIds.Awake, MetricIds.Stress];
+    public static readonly string[] HealthMetrics = [MetricIds.Hrv, MetricIds.RestingHr, MetricIds.Sleep, MetricIds.BodyBattery, MetricIds.Stress, MetricIds.Steps, MetricIds.Calories, MetricIds.CaloriesResting, MetricIds.RunCalories];
+    public static readonly string[] SleepStages = [MetricIds.Light, MetricIds.Deep, MetricIds.Rem, MetricIds.Awake];
     private static readonly string[] ShortWeekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
     public async Task<DailyInsightsResponse> Daily(DailyPage page, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var series = await analytics.Series(string.Join(',', page == DailyPage.Sleep ? SleepMetrics : HealthMetrics), from, to, Bucket.Day, ct);
+        var series = await analytics.Series([.. (page == DailyPage.Sleep ? SleepMetrics : HealthMetrics).Select(Metrics.Get)], from, to, Bucket.Day, ct);
         var readings = series.Series.ToDictionary(s => s.Metric.Id, s => s.Points);
         if (page == DailyPage.Sleep)
         {
             var sleep = new SleepInsights(
-                SleepWindows(readings["bedtime"], readings["wakeTime"]),
+                SleepWindows(readings[MetricIds.Bedtime], readings[MetricIds.WakeTime]),
                 Composition([.. SleepStages.Select(id => readings[id])]),
-                StressBeforeSleep(readings["stress"], readings["awake"]),
-                Distribution(readings["sleep"], BinWidth(Metrics.Get("sleep"))));
+                StressBeforeSleep(readings[MetricIds.Stress], readings[MetricIds.Awake]),
+                Distribution(readings[MetricIds.Sleep], BinWidth(Metrics.Get(MetricIds.Sleep))));
             return new(series.From, series.To, readings, sleep, null);
         }
         var health = new HealthInsights(
-            PairReadings(readings["hrv"], readings["restingHr"]),
-            PairReadings(readings["sleep"], readings["bodyBattery"]),
-            PairNextDay(readings["stress"], readings["bodyBattery"]),
-            WeekdayAverage(readings["steps"]),
-            CalorieSplit(readings["calories"], readings["caloriesResting"], readings["sleep"], readings["runCalories"]),
-            Distribution(readings["hrv"], BinWidth(Metrics.Get("hrv"))));
+            PairReadings(readings[MetricIds.Hrv], readings[MetricIds.RestingHr]),
+            PairReadings(readings[MetricIds.Sleep], readings[MetricIds.BodyBattery]),
+            PairNextDay(readings[MetricIds.Stress], readings[MetricIds.BodyBattery]),
+            WeekdayAverage(readings[MetricIds.Steps]),
+            CalorieSplit(readings[MetricIds.Calories], readings[MetricIds.CaloriesResting], readings[MetricIds.Sleep], readings[MetricIds.RunCalories]),
+            Distribution(readings[MetricIds.Hrv], BinWidth(Metrics.Get(MetricIds.Hrv))));
         return new(series.From, series.To, readings, null, health);
     }
 
     // One metric's distribution, and its pairs with a second metric on the same days.
     public async Task<ExplorerInsightsResponse> Explorer(string metrics, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var ids = metrics.Split(',').Distinct().ToList();
-        if (ids.Count is < 1 or > 2)
+        var definitions = Analytics.ParseMetrics(metrics);
+        if (definitions.Count > 2)
             throw new RequestValidationException("Select one or two metrics.");
-        var series = await analytics.Series(string.Join(',', ids), from, to, Bucket.Day, ct);
+        var series = await analytics.Series(definitions, from, to, Bucket.Day, ct);
         var first = series.Series[0];
         var second = series.Series.ElementAtOrDefault(1);
         return new(series.From, series.To, series.Series.ToDictionary(s => s.Metric.Id, s => s.Points),
@@ -63,7 +63,7 @@ public sealed class DailyInsights(Analytics analytics)
     {
         DisplayKind.Hours or DisplayKind.ClockTime or DisplayKind.ClockTimeFromNoon => 0.5,
         DisplayKind.Pace => 0.1,
-        _ when metric.Unit == "kg" => 0.1,
+        _ when metric.Id == MetricIds.Weight => 0.1,
         _ => 1,
     };
 

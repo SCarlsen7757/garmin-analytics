@@ -17,7 +17,7 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
         try
         {
             // A FIT file saved earlier is read again instead of downloading it a second time.
-            var bytes = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{run.Id}").Select(x => x.File).FirstOrDefaultAsync(ct);
+            var bytes = await db.Payloads.AsNoTracking().Where(x => x.Key == PayloadKeys.Fit(run.Id)).Select(x => x.File).FirstOrDefaultAsync(ct);
             if (bytes is null)
             {
                 // The activity record checks access before the download; its JSON is not kept.
@@ -29,7 +29,7 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
                     await Save(ct);
                     return;
                 }
-                await store.Payload("fit", $"fit/{run.Id}", "{}", bytes, 0, ct);
+                await store.Payload(PayloadKeys.FitSource, PayloadKeys.Fit(run.Id), "{}", bytes, 0, ct);
             }
             if (await Decode(bytes, run.Id, ct) is not { } decoded)
             {
@@ -70,7 +70,7 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         foreach (var run in runs)
         {
-            var file = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{run.Id}").Select(x => x.File).FirstOrDefaultAsync(ct);
+            var file = await db.Payloads.AsNoTracking().Where(x => x.Key == PayloadKeys.Fit(run.Id)).Select(x => x.File).FirstOrDefaultAsync(ct);
             try
             {
                 if (file is not null && await Decode(file, run.Id, ct) is { } decoded)
@@ -102,7 +102,7 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
             return false;
         foreach (var id in ids)
         {
-            var file = await db.Payloads.AsNoTracking().Where(x => x.Key == $"fit/{id}").Select(x => x.File).FirstOrDefaultAsync(ct);
+            var file = await db.Payloads.AsNoTracking().Where(x => x.Key == PayloadKeys.Fit(id)).Select(x => x.File).FirstOrDefaultAsync(ct);
             List<RouteFix> fixes = [];
             try
             {
@@ -137,7 +137,7 @@ public sealed class DetailImporter(AppDb db, GarminFetcher garmin, ImportStore s
             return FitReader.Read(input, id);
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, true);
         var entry = zip.Entries.FirstOrDefault(x => x.Name.EndsWith(".fit", StringComparison.OrdinalIgnoreCase));
-        if (entry is null || entry.Length > 50_000_000)
+        if (entry is null || entry.Length > GarminClient.MaxFileBytes)
             return null;
         using var fit = new MemoryStream();
         await using (var stream = entry.Open())

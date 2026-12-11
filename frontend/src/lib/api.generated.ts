@@ -314,6 +314,8 @@ export interface components {
         };
         /** @enum {unknown} */
         CapabilityStatus: "unknown" | "available" | "available-no-data" | "unavailable";
+        /** @enum {unknown} */
+        CheckpointState: "complete" | "in-progress" | "pending" | "retrying";
         DailyInsightsResponse: {
             /** Format: date */
             from: string;
@@ -366,7 +368,7 @@ export interface components {
         };
         ImportCheckpoint: {
             name: string;
-            status: string;
+            status: components["schemas"]["CheckpointState"];
             /** Format: double */
             progress: null | number;
             note: null | string;
@@ -535,6 +537,8 @@ export interface components {
             bucket: components["schemas"]["Bucket"];
             series: components["schemas"]["MetricSeries"][];
         };
+        /** @enum {unknown} */
+        ServiceState: "online" | "connected" | "unavailable";
         SleepComposition: {
             /** Format: int32 */
             count: number;
@@ -598,9 +602,9 @@ export interface components {
             capabilities: components["schemas"]["CapabilityDto"][];
         };
         SystemStatus: {
-            api: string;
-            database: string;
-            worker: string;
+            api: components["schemas"]["ServiceState"];
+            database: components["schemas"]["ServiceState"];
+            worker: components["schemas"]["WorkerState"];
             configured: boolean;
             /** Format: date-time */
             observedAt: string;
@@ -633,6 +637,8 @@ export interface components {
             /** Format: double */
             share: number;
         };
+        /** @enum {unknown} */
+        WorkerState: "online" | "starting" | "heartbeat-delayed" | "unconfigured" | "disabled";
     };
     responses: never;
     parameters: never;

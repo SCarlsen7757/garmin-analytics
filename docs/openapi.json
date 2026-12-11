@@ -853,6 +853,14 @@
           "unavailable"
         ]
       },
+      "CheckpointState": {
+        "enum": [
+          "complete",
+          "in-progress",
+          "pending",
+          "retrying"
+        ]
+      },
       "DailyInsightsResponse": {
         "required": [
           "from",
@@ -1063,7 +1071,7 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/CheckpointState"
           },
           "progress": {
             "type": [
@@ -1666,6 +1674,13 @@
           }
         }
       },
+      "ServiceState": {
+        "enum": [
+          "online",
+          "connected",
+          "unavailable"
+        ]
+      },
       "SleepComposition": {
         "required": [
           "count",
@@ -1917,13 +1932,13 @@
         "type": "object",
         "properties": {
           "api": {
-            "type": "string"
+            "$ref": "#/components/schemas/ServiceState"
           },
           "database": {
-            "type": "string"
+            "$ref": "#/components/schemas/ServiceState"
           },
           "worker": {
-            "type": "string"
+            "$ref": "#/components/schemas/WorkerState"
           },
           "configured": {
             "type": "boolean"
@@ -2026,6 +2041,15 @@
             "format": "double"
           }
         }
+      },
+      "WorkerState": {
+        "enum": [
+          "online",
+          "starting",
+          "heartbeat-delayed",
+          "unconfigured",
+          "disabled"
+        ]
       }
     }
   },

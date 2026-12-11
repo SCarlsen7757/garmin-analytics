@@ -13,6 +13,8 @@ public interface IGarminClient
 
 public sealed class GarminClient(HttpClient http, IOptions<GarminOptions> options, TimeProvider time, SystemTelemetry? telemetry = null) : IGarminClient
 {
+    // The largest activity file the client accepts, whether downloaded or unpacked from a ZIP archive.
+    public const int MaxFileBytes = 50_000_000;
     private string? token;
     private DateTimeOffset expires;
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -100,7 +102,7 @@ public sealed class GarminClient(HttpClient http, IOptions<GarminOptions> option
                 if (!res.IsSuccessStatusCode)
                     throw Failure(res);
                 var bytes = await res.Content.ReadAsByteArrayAsync(ct);
-                if (bytes.Length > 50_000_000)
+                if (bytes.Length > MaxFileBytes)
                     throw new GarminException(422, "Activity file exceeds the supported 50 MB size.");
                 return bytes;
             }

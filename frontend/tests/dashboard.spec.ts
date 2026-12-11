@@ -176,12 +176,12 @@ test("import progress shows in the banner between syncs and per source on System
         nextRetry: "2026-12-10T12:05:00Z",
         runtime: { ...fixture.runtime, garmin: { requests: 412, failures: 2, rateLimits: 1 } },
         checkpoints: [
-          { name: "Sleep", status: "in progress", progress: 0.5, note: null },
+          { name: "Sleep", status: "in-progress", progress: 0.5, note: null },
           { name: "HRV", status: "complete", progress: 1, note: null },
           { name: "Weight", status: "retrying", progress: 0.4, note: null },
           {
             name: "Activity files",
-            status: "in progress",
+            status: "in-progress",
             progress: 0.9,
             note: "3 without a readable file",
           },

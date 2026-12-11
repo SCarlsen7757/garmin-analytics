@@ -44,12 +44,12 @@ public sealed class DailySummarySource(GarminFetcher garmin, ImportStore store, 
     {
         if (!DateOnly.TryParse(row.Text("calendarDate"), out var date))
             return;
-        await store.Put(date, "restingHr", row.Number("heartRate", "restingValue"), ct);
-        await store.Put(date, "stress", row.Number("stress", "avgLevel"), ct);
-        await store.Put(date, "bodyBattery", row.Number("bodyBattery", "maxValue"), ct);
-        await store.Put(date, "steps", row.Number("movement", "steps", "value"), ct);
-        await store.Put(date, "calories", row.Number("calories", "burnedTotal"), ct);
-        await store.Put(date, "caloriesResting", row.Number("calories", "burnedResting"), ct);
+        await store.Put(date, MetricIds.RestingHr, row.Number("heartRate", "restingValue"), ct);
+        await store.Put(date, MetricIds.Stress, row.Number("stress", "avgLevel"), ct);
+        await store.Put(date, MetricIds.BodyBattery, row.Number("bodyBattery", "maxValue"), ct);
+        await store.Put(date, MetricIds.Steps, row.Number("movement", "steps", "value"), ct);
+        await store.Put(date, MetricIds.Calories, row.Number("calories", "burnedTotal"), ct);
+        await store.Put(date, MetricIds.CaloriesResting, row.Number("calories", "burnedResting"), ct);
     }
 }
 
@@ -57,5 +57,5 @@ public static class DailyRows
 {
     // The payload key of a row that describes one day, or null when the row has no valid date.
     public static string? Key(string source, JsonElement row, string dateField) =>
-        DateOnly.TryParseExact(row.Text(dateField), "yyyy-MM-dd", out var date) ? $"{source}/{date:yyyy-MM-dd}" : null;
+        DateOnly.TryParseExact(row.Text(dateField), "yyyy-MM-dd", out var date) ? PayloadKeys.Daily(source, date) : null;
 }

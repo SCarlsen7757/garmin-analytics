@@ -67,7 +67,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Activities.Add(new() { Id = 2, Sport = "cycling", Name = "Ride", Date = d, StartedAt = DateTimeOffset.UtcNow, DistanceKm = 40, DurationSeconds = 5400 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
-        var result = await new Analytics(db, Calendar(clock)).Series("distance,runs", d, d, Bucket.Day, TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, Calendar(clock)).Series(Analytics.ParseMetrics("distance,runs"), d, d, Bucket.Day, TestContext.Current.CancellationToken);
         Assert.Equal(10, result.Series[0].Points.Single().Value);
         Assert.Equal(1, result.Series[1].Points.Single().Value);
     }
@@ -324,11 +324,11 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await using var services = Services(new FakeClient());
         await using var scope = services.CreateAsyncScope();
         var status = await SystemEndpoints.Read(db, scope.ServiceProvider.GetRequiredService<ImportProgress>(), new ImportHistory(ImportHistory.Earliest), new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
-        Assert.Equal("connected", status.Database);
+        Assert.Equal(ServiceState.Connected, status.Database);
         Assert.Equal(6, status.Checkpoints.Count);
-        Assert.Equal("in progress", status.Checkpoints.Single(x => x.Name == "Sleep").Status);
+        Assert.Equal(CheckpointState.InProgress, status.Checkpoints.Single(x => x.Name == "Sleep").Status);
         Assert.Null(status.Checkpoints.Single(x => x.Name == "Activity files").Note);
-        Assert.Equal("pending", status.Checkpoints.Single(x => x.Name == "Activity files").Status);
+        Assert.Equal(CheckpointState.Pending, status.Checkpoints.Single(x => x.Name == "Activity files").Status);
         // One activity, its file still pending; sleep has reached September of this year out of history back to 2000.
         Assert.Equal(0, status.Checkpoints.Single(x => x.Name == "Activity files").Progress);
         Assert.InRange(status.Checkpoints.Single(x => x.Name == "Sleep").Progress!.Value, 0.001, 0.2);
@@ -400,7 +400,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         // and 17:30–01:30 in New York (UTC-4 in October).
         foreach (var (zone, bedtime, wake) in new[] { (LocalCalendar.DefaultZone, 11.5, 6.5), ("America/New_York", 5.5, 1.5) })
         {
-            var series = await new Analytics(db, Calendar(clock, zone)).Series("bedtime,wakeTime", d, d, Bucket.Day, TestContext.Current.CancellationToken);
+            var series = await new Analytics(db, Calendar(clock, zone)).Series(Analytics.ParseMetrics("bedtime,wakeTime"), d, d, Bucket.Day, TestContext.Current.CancellationToken);
             Assert.Equal(bedtime, series.Series[0].Points.Single().Value);
             Assert.Equal(wake, series.Series[1].Points.Single().Value);
             var overview = await new Analytics(db, Calendar(new FixedClock(new(2026, 10, 26, 12, 0, 0, TimeSpan.Zero)), zone)).Overview(TestContext.Current.CancellationToken);
@@ -470,7 +470,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Activities.Add(new() { Id = 501, Name = "Run", Date = d.AddDays(3), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
-        var result = await new Analytics(db, Calendar(clock)).Series("sleep,hrv,steps,distance", d, d.AddDays(13), Bucket.Week, TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, Calendar(clock)).Series(Analytics.ParseMetrics("sleep,hrv,steps,distance"), d, d.AddDays(13), Bucket.Week, TestContext.Current.CancellationToken);
         Assert.Equal(["sleep", "hrv", "steps", "distance"], result.Series.Select(s => s.Metric.Id));
         var week = result.Series.ToDictionary(s => s.Metric.Id, s => s.Points[0]);
         Assert.Equal(7.5, week["sleep"].Value);
@@ -602,7 +602,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         // System shows the failed source as retrying and when the next attempt is due.
         await using var scope = services.CreateAsyncScope();
         var status = await SystemEndpoints.Read(check, scope.ServiceProvider.GetRequiredService<ImportProgress>(), new ImportHistory(ImportHistory.Earliest), new SystemTelemetry(TimeProvider.System), Garmin, Options.Create(new AppOptions()), TimeProvider.System, TestContext.Current.CancellationToken);
-        Assert.Equal("retrying", status.Checkpoints.Single(x => x.Name == "HRV").Status);
+        Assert.Equal(CheckpointState.Retrying, status.Checkpoints.Single(x => x.Name == "HRV").Status);
         Assert.Equal(job.NotBefore, status.NextRetry);
     }
 
