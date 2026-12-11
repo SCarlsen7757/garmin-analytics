@@ -4,7 +4,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { startTransition, useId, useOptimistic, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
-import { api, unwrap, type Bucket } from "@/lib/api";
+import { type Bucket } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { dateLabel, range, today } from "@/lib/dates";
 import { timeOfDay } from "@/lib/format";
 import { filterQuery, readFilters, type Filters as FilterState } from "@/lib/filters";
@@ -73,8 +74,7 @@ function Shell({
   const config = useTimeZoneConfig();
   const timeZone = config.data?.timeZone;
   const overview = useQuery({
-    queryKey: ["overview"],
-    queryFn: () => unwrap(api.GET("/api/overview")),
+    ...queries.overview(),
     enabled: page !== "system",
   });
   const sync = useSync(page, timeZone, overview.isError);

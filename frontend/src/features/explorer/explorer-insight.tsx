@@ -1,7 +1,8 @@
 "use client";
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { api, unwrap, type Schema } from "@/lib/api";
+import { type Schema } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { displayLabel } from "@/lib/format";
 import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
@@ -19,16 +20,8 @@ export function ExplorerInsight({
 }) {
   const ids = metrics.map((metric) => metric.id).join(",");
   const result = useQuery({
-    queryKey: ["series", "explorer-insight", ids, selection.from, selection.to],
-    queryFn: async ({ signal }) => {
-      const insights = await unwrap(
-        api.GET("/api/insights/explorer", {
-          signal,
-          params: { query: { metrics: ids, from: selection.from, to: selection.to } },
-        }),
-      );
-      return { insights, data: insights.readings };
-    },
+    ...queries.explorerInsights({ metrics: ids, from: selection.from, to: selection.to }),
+    select: (insights) => ({ insights, data: insights.readings }),
     enabled: metrics.length > 0,
     placeholderData: keepPreviousData,
   });

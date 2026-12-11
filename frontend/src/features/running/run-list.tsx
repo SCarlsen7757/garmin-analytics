@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Footprints } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { dateLabel } from "@/lib/dates";
 import { displayLabel, timeOfDay, valueLabel } from "@/lib/format";
 import { useTimeZone } from "@/lib/time-zone";
@@ -14,17 +14,14 @@ import { RangeControl, WhenRangeValid } from "@/components/date-controls";
 
 export function useRuns(selection: Selection, offset: number, limit: number) {
   return useQuery({
-    queryKey: ["activities", selection.from, selection.to, offset, limit],
+    ...queries.activities({
+      from: selection.from,
+      to: selection.to,
+      sport: "running",
+      offset,
+      limit,
+    }),
     enabled: !!selection.from && !!selection.to,
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/api/activities", {
-          signal,
-          params: {
-            query: { from: selection.from, to: selection.to, sport: "running", offset, limit },
-          },
-        }),
-      ),
   });
 }
 export function RunsLink({ selection, href }: { selection: Selection; href: string }) {

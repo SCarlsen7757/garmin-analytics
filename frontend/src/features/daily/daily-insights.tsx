@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { dateLabel } from "@/lib/dates";
 import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
@@ -23,13 +23,8 @@ export function DailyInsights({
   selection: InsightSelection;
 }) {
   const result = useQuery({
-    queryKey: ["series", "daily-insights", page, selection.from, selection.to],
-    queryFn: async ({ signal }) => {
-      const insights = await unwrap(
-        api.GET("/api/insights/daily", { signal, params: { query: { ...selection, page } } }),
-      );
-      return { insights, data: insights.readings };
-    },
+    ...queries.dailyInsights({ from: selection.from, to: selection.to, page }),
+    select: (insights) => ({ insights, data: insights.readings }),
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {

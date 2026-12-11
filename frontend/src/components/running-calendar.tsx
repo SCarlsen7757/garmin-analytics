@@ -1,7 +1,7 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useLayoutEffect, useState } from "react";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { dateLabel, shift, weekStart } from "@/lib/dates";
 import { shortWeekdays, valueLabel } from "@/lib/format";
 import { moveInGrid } from "@/lib/grid-navigation";
@@ -88,21 +88,7 @@ export default function RunningCalendar({
     (_, i) => String(Number(end.slice(0, 4)) - i),
   );
   const result = useQuery({
-    queryKey: ["series", "running-calendar", metric, from, to],
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/api/series", {
-          signal,
-          params: {
-            query: {
-              metrics: metric,
-              from: from,
-              to,
-              bucket: "day",
-            },
-          },
-        }),
-      ),
+    ...queries.series({ metrics: metric, from, to, bucket: "day" }),
     placeholderData: keepPreviousData,
   });
   // Start at the latest week when the grid first appears and when the year changes, and leave the

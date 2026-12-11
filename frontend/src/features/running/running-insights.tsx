@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { displayLabel } from "@/lib/format";
 import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
@@ -24,9 +24,7 @@ export function RunningInsights({
 }) {
   // The backend pairs each run's readings and groups start times in the configured zone.
   const result = useQuery({
-    queryKey: ["series", "running-insights", selection.from, selection.to],
-    queryFn: ({ signal }) =>
-      unwrap(api.GET("/api/insights/running", { signal, params: { query: selection } })),
+    ...queries.runningInsights({ from: selection.from, to: selection.to }),
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {

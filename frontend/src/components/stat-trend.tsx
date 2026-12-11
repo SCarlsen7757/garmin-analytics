@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { shift } from "@/lib/dates";
 
 /**
@@ -23,23 +23,14 @@ export default function StatTrend({
   const gradientId = useId();
   const from = end ? shift(end, -27) : "";
   const result = useQuery({
-    queryKey: ["stat-trend", metric, from, end, rollingTotal],
+    ...queries.series({
+      metrics: metric,
+      from,
+      to: end ?? "",
+      bucket: "day",
+      ...(rollingTotal ? { rolling: rollingTotal, rollingKind: "sum" as const } : {}),
+    }),
     enabled: !!end,
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/api/series", {
-          signal,
-          params: {
-            query: {
-              metrics: metric,
-              from,
-              to: end,
-              bucket: "day",
-              ...(rollingTotal ? { rolling: rollingTotal, rollingKind: "sum" as const } : {}),
-            },
-          },
-        }),
-      ),
   });
   if (!end) return null;
   const series = result.data?.series[0];

@@ -1,9 +1,9 @@
 "use client";
 import { terrainSpline } from "@/lib/terrain-spline";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries } from "@tanstack/react-query";
 import { Info } from "lucide-react";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import type { DisplayKind } from "@/lib/api";
 import { displayLabel, showsUnit } from "@/lib/format";
 
@@ -205,22 +205,20 @@ export default function TerrainSummary({
   /** A control for the tile's top-right corner, beside the info button, such as the period select. */
   control?: React.ReactNode;
 }) {
-  const result = useQuery({
-    queryKey: ["series", "terrain", from, to],
-    queryFn: async ({ signal }) => {
-      const results = await Promise.all(
-        ["distance,runs", "duration,elevation"].map((metrics) =>
-          unwrap(
-            api.GET("/api/series", {
-              signal,
-              params: { query: { metrics, from, to, bucket: "week" } },
-            }),
-          ),
-        ),
-      );
-      return { series: results.flatMap((response) => response.series) };
-    },
-    placeholderData: keepPreviousData,
+  const result = useQueries({
+    queries: ["distance,runs", "duration,elevation"].map((metrics) => ({
+      ...queries.series({ metrics, from, to, bucket: "week" }),
+      placeholderData: keepPreviousData,
+    })),
+    combine: (results) => ({
+      data: results.every((r) => r.data)
+        ? { series: results.flatMap((r) => r.data?.series ?? []) }
+        : undefined,
+      isLoading: results.some((r) => r.isLoading),
+      isPlaceholderData: results.some((r) => r.isPlaceholderData),
+      isError: results.some((r) => r.isError),
+      refetch: () => results.forEach((r) => void r.refetch()),
+    }),
   });
   const distance = result.data?.series.find((s) => s.metric.id === "distance")?.points ?? [];
   return (

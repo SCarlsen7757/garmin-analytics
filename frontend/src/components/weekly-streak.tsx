@@ -2,7 +2,7 @@
 import { Fragment, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { dateLabel, shift, weekStart } from "@/lib/dates";
 import { moveInGrid } from "@/lib/grid-navigation";
 import { useFitColumns } from "@/lib/use-fit-columns";
@@ -22,9 +22,7 @@ export default function WeeklyStreak({ end }: { end: string }) {
   // fewer instead of scrolling. The backend counts the streak over the whole history.
   const columns = Math.min(MAX_WEEKS, Math.max(1, fit || MAX_WEEKS));
   const result = useQuery({
-    queryKey: ["series", "weekly-streak", columns, end],
-    queryFn: ({ signal }) =>
-      unwrap(api.GET("/api/insights/streak", { signal, params: { query: { weeks: columns } } })),
+    ...queries.streak(columns),
     // Wait for the measured column count, so the range is not fetched twice.
     enabled: fit > 0,
     placeholderData: keepPreviousData,

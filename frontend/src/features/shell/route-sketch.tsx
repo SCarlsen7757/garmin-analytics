@@ -1,7 +1,7 @@
 "use client";
 import { useId, useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { layoutPrint, maxRoutes, printTile } from "@/lib/route-layout";
 
 /**
@@ -12,8 +12,7 @@ import { layoutPrint, maxRoutes, printTile } from "@/lib/route-layout";
  */
 export function RouteSketch({ show }: { show: boolean }) {
   const routes = useQuery({
-    queryKey: ["routes", maxRoutes],
-    queryFn: () => unwrap(api.GET("/api/routes", { params: { query: { limit: maxRoutes } } })),
+    ...queries.routes(maxRoutes),
     enabled: show,
     // Keep the print in place while a sync refreshes it.
     placeholderData: keepPreviousData,
