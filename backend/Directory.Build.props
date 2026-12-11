@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared by every backend project. It lives in backend/ rather than the repository root so the Docker builds,
+       which copy only backend folders, still find it. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Report .editorconfig style rules during build, so the IDE, `dotnet build` and CI agree. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <!-- CI fails on any warning, while local inner-loop builds stay lenient. GitHub Actions sets CI=true. -->
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

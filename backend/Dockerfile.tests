@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0
 WORKDIR /src
-COPY global.json ./
+COPY global.json backend/Directory.Build.props backend/Directory.Packages.props ./
 COPY backend/GarminAnalytics.Api/ GarminAnalytics.Api/
 COPY backend/GarminAnalytics.Tests/ GarminAnalytics.Tests/
 RUN dotnet restore GarminAnalytics.Tests && dotnet build GarminAnalytics.Tests --no-restore

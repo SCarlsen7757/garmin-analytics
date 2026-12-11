@@ -128,7 +128,7 @@ npm run test:e2e
 
 To use frontend hot reload with the running stack, set `$env:BACKEND_URL='http://127.0.0.1:3000'` and run `npm run dev -- --port 3001` from the `frontend` directory.
 
-To run the backend directly, set `DATABASE_URL` to point to a development database. From the repository root, run `dotnet run --project backend/GarminAnalytics.Api --urls http://127.0.0.1:5080`.
+To run the backend directly, run `dotnet run --project backend/GarminAnalytics.Api` from the repository root. It listens on `http://127.0.0.1:5080` in the Development environment, where `appsettings.Development.json` points at a local `garmin` database with the Compose default password. Set `DATABASE_URL` to use another database. Outside Development, the backend refuses to start without `DATABASE_URL`.
 
 ### API contract
 
