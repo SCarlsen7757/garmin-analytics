@@ -18,16 +18,20 @@ export function scatter(
     inverseY = false,
     readings = points,
     headers = [xName, yName],
+    describe,
   }: {
     xFormat?: (value: number) => string;
     yFormat?: (value: number) => string;
     inverseY?: boolean;
     readings?: { date: string; name?: string; x?: number | null; y?: number | null }[];
     headers?: [string, string];
+    /** The tooltip for the point of a date, in place of its two values. */
+    describe?: (date: string) => string;
   } = {},
 ) {
   const theme = chartTheme();
   const option: Option = {
+    ...(describe ? { tooltip: { confine: true } } : {}),
     xAxis: {
       ...valueAxis(xName, theme),
       scale: true,
@@ -56,6 +60,7 @@ export function scatter(
         tooltip: {
           formatter: (params: unknown) => {
             const { value } = params as { value: [number, number, string, string] };
+            if (describe) return describe(value[2]);
             return `${value[3] ? value[3] + "\n" : ""}${dateLabel(value[2])}\n${xFormat(value[0])} ${xName}\n${yFormat(value[1])} ${yName}`;
           },
         },

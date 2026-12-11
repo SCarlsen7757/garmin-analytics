@@ -286,21 +286,13 @@ export function stressSleepChart(data: Daily, pairs: Schema<"NextDayPair">[]) {
       ...point,
       y: y == null ? y : y * 60,
     })),
-  });
-  const { option } = chart;
-  option.tooltip = {
-    confine: true,
-    formatter: (params: unknown) => {
-      const { value } = params as { value: [number, number, string] };
-      const pair = pairs.find((p) => p.date === value[2]);
+    // Each point pairs two dates, so the tooltip names both.
+    describe: (date) => {
+      const pair = pairs.find((p) => p.date === date);
       return pair
         ? `Stress day: ${dateLabel(pair.date)}\nAverage stress: ${number(pair.x)}\nGarmin sleep date: ${dateLabel(pair.nextDate)}\nAwake: ${number(pair.y)} minutes`
         : "";
     },
-  };
-  // The shared scatter helper supplies series tooltips, so override them for the two-date pairing.
-  (option.series as { tooltip?: unknown }[]).forEach((series) => {
-    series.tooltip = option.tooltip;
   });
   return {
     ...chart,

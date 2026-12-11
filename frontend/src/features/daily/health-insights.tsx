@@ -6,52 +6,19 @@ import { dateLabel } from "@/lib/dates";
 import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
 import { Option, number, valueAxis, readingPairs, Panel } from "@/components/insights/plot";
-import { scatter, histogram } from "@/components/insights/charts";
-import {
-  sleepTimeline,
-  sleepSpread,
-  stageRadar,
-  stressSleepChart,
-} from "@/features/daily/sleep-charts";
+import { scatter } from "@/components/insights/charts";
 import { calorieRadar } from "@/features/daily/health-charts";
+import { healthLayout as layout } from "@/features/daily/insight-layout";
 
-export function DailyInsights({
-  page,
-  selection,
-}: {
-  page: "sleep" | "health";
-  selection: InsightSelection;
-}) {
+export function HealthInsights({ selection }: { selection: InsightSelection }) {
   const result = useQuery({
-    ...queries.dailyInsights({ from: selection.from, to: selection.to, page }),
-    select: (insights) => ({ insights, data: insights.readings }),
+    ...queries.dailyInsights({ from: selection.from, to: selection.to, page: "health" }),
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {
     const theme = chartTheme();
-    const data = result.data?.data ?? {};
-    const insights = result.data?.insights;
-    const values = data[page === "sleep" ? "sleep" : "hrv"] ?? [];
-    const dist = histogram(
-      (page === "sleep" ? insights?.sleep : insights?.health)?.distribution ?? [],
-      values,
-      page === "sleep" ? "h" : "ms",
-      page === "sleep" ? "hours" : "number",
-      page === "sleep" ? "nights" : "days",
-      page === "sleep" ? theme.sleep : theme.blue,
-    );
-    const count = values.filter((p) => p.value != null && Number.isFinite(p.value)).length;
-    if (page === "sleep")
-      return {
-        first: sleepTimeline(data, insights?.sleep?.windows ?? []),
-        second: { ...dist, subtitle: `${count} nights` },
-      };
-    return { first: dist, second: dist };
-  }, [page, result.data]);
-  const health = useMemo(() => {
-    const theme = chartTheme();
-    const data = result.data?.data ?? {};
-    const insights = result.data?.insights.health;
+    const data = result.data?.readings ?? {};
+    const insights = result.data?.health;
     const readings = (id: string) => data[id] ?? [];
     // Resting HR falls as HRV rises, so these two should slope down, and a point off the cloud flags an unusual day.
     const hrvHr = insights?.hrvRestingHr ?? [];
@@ -68,21 +35,14 @@ export function DailyInsights({
       {
         headers: ["Average stress (score)", "Next-day Body Battery peak (score)"],
         readings: readingPairs(readings("stress"), readings("bodyBattery"), true),
+        // Each point pairs two dates, so the tooltip names both.
+        describe: (date) => {
+          const pair = stressBattery.find((p) => p.date === date);
+          return pair
+            ? `Stress day: ${dateLabel(pair.date)}\nAverage stress: ${number(pair.x)}\nBody Battery peak ${dateLabel(pair.nextDate)}: ${number(pair.y)}`
+            : "";
+        },
       },
-    );
-    const stressTooltip = {
-      confine: true,
-      formatter: (params: unknown) => {
-        const { value } = params as { value: [number, number, string] };
-        const pair = stressBattery.find((p) => p.date === value[2]);
-        return pair
-          ? `Stress day: ${dateLabel(pair.date)}\nAverage stress: ${number(pair.x)}\nBody Battery peak ${dateLabel(pair.nextDate)}: ${number(pair.y)}`
-          : "";
-      },
-    };
-    stressChart.option.tooltip = stressTooltip;
-    (stressChart.option.series as { tooltip?: unknown }[]).forEach(
-      (s) => (s.tooltip = stressTooltip),
     );
     const stepsOption: Option = {
       xAxis: {
@@ -142,55 +102,33 @@ export function DailyInsights({
       },
     };
   }, [result.data]);
-  const radar = useMemo(
-    () =>
-      stageRadar(result.data?.insights.sleep?.composition ?? { count: 0, hours: [], shares: [] }),
-    [result.data],
-  );
   const calories = useMemo(
-    () =>
-      calorieRadar(result.data?.insights.health?.calories ?? { count: 0, kcal: [], shares: [] }),
+    () => calorieRadar(result.data?.health?.calories ?? { count: 0, kcal: [], shares: [] }),
     [result.data],
   );
-  const spread = useMemo(() => sleepSpread(result.data?.data.sleep ?? []), [result.data]);
-  const stressSleep = useMemo(
-    () =>
-      stressSleepChart(
-        result.data?.data ?? {},
-        result.data?.insights.sleep?.stressBeforeSleep ?? [],
-      ),
-    [result.data],
-  );
-  if (page === "sleep")
-    return (
-      <>
-        <Panel title="Sleep windows" height={400} result={result} {...charts.first} />
-        <Panel title="Sleep duration by weekday" height={400} result={result} {...spread} />
-        <Panel title="Sleep stage composition" result={result} {...radar} />
-        <Panel title="Daytime stress vs following sleep" result={result} {...stressSleep} />
-        <div className="panel-wide">
-          <Panel title="Sleep duration distribution" result={result} {...charts.second} />
-        </div>
-      </>
-    );
   return (
     <>
-      <Panel title="HRV vs resting heart rate" height={280} result={result} {...health.hrvHr} />
+      <Panel
+        title="HRV vs resting heart rate"
+        {...layout.hrvHr}
+        result={result}
+        {...charts.hrvHr}
+      />
       <Panel
         title="Sleep vs Body Battery peak"
-        height={280}
+        {...layout.sleepBattery}
         result={result}
-        {...health.sleepBattery}
+        {...charts.sleepBattery}
       />
       <Panel
         title="Stress vs next-day Body Battery"
-        height={280}
+        {...layout.stressBattery}
         result={result}
-        {...health.stressBattery}
+        {...charts.stressBattery}
       />
-      <Panel title="Where calories are burned" height={280} result={result} {...calories} />
+      <Panel title="Where calories are burned" {...layout.calories} result={result} {...calories} />
       <div className="panel-wide">
-        <Panel title="Steps by weekday" height={280} result={result} {...health.steps} />
+        <Panel title="Steps by weekday" result={result} {...charts.steps} />
       </div>
     </>
   );

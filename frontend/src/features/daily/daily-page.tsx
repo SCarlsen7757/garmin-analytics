@@ -2,9 +2,13 @@
 import { lazy } from "react";
 import { useDashboard } from "@/features/shell/dashboard-context";
 
-const DailyInsights = lazy(() =>
-  import("./daily-insights").then((m) => ({ default: m.DailyInsights })),
+const SleepInsights = lazy(() =>
+  import("./sleep-insights").then((m) => ({ default: m.SleepInsights })),
 );
+const HealthInsights = lazy(() =>
+  import("./health-insights").then((m) => ({ default: m.HealthInsights })),
+);
+import { healthLayout, sleepLayout } from "./insight-layout";
 import { type Bucket } from "@/lib/api";
 import type { ChartType } from "@/components/chart";
 import RunningCalendar from "@/components/running-calendar";
@@ -139,10 +143,14 @@ export function DailyPage({ page }: { page: "sleep" | "health" }) {
           </div>
           <div className="two-col">
             <InsightGroup
-              heights={page === "sleep" ? [400, 400, 280, 280, 280] : [280, 280, 280, 280, 280]}
+              panels={Object.values(page === "sleep" ? sleepLayout : healthLayout)}
               selection={selection}
             >
-              <DailyInsights page={page} selection={selection} />
+              {page === "sleep" ? (
+                <SleepInsights selection={selection} />
+              ) : (
+                <HealthInsights selection={selection} />
+              )}
             </InsightGroup>
           </div>
         </section>
