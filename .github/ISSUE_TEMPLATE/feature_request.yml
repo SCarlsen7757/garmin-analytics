@@ -9,7 +9,7 @@ body:
       description: |
         What are you trying to see or do, and what gets in the way?
 
-        Feature requests are public. Use made-up values in examples and hide personal details in screenshots.
+        Feature requests are public. Use made-up values in examples and hide personal details in screenshots. The expanded sidebar is printed with your own running routes, so collapse it to the icon rail before you take a screenshot.
     validations:
       required: true
   - type: textarea

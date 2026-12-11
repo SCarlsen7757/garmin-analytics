@@ -15,7 +15,7 @@ body:
         - Heart rate, sleep, HRV, and weight readings reveal personal health information.
         - Dates, times, and sleep patterns can show when you're home, away, or asleep.
 
-        A description like “my most recent run is missing” is usually enough. If you include a screenshot, hide personal details first.
+        A description like “my most recent run is missing” is usually enough. If you include a screenshot, hide personal details first. The expanded sidebar is printed with your own running routes, so collapse it to the icon rail before you take the screenshot.
   - type: textarea
     id: what-happened
     attributes:
@@ -45,7 +45,10 @@ body:
     id: version
     attributes:
       label: Version
-      description: Enter the release tag you set in `APP_VERSION`, or the Git commit if you built from source.
+      description: |
+        Enter the release tag you set in `APP_VERSION`, or the Git commit if you built from source. If `APP_VERSION` is `latest`, this command prints the release you're running:
+
+        `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' ghcr.io/scarlsen7757/garmin-analytics-backend:latest`
       placeholder: v0.3.0
     validations:
       required: true
