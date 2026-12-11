@@ -114,11 +114,13 @@
     display: none;
   }
   .workspace {
-    container-type: inline-size;
     margin-left: 238px;
     width: calc(100% - 238px);
   }
+  /* The page lays itself out by main's width, which the collapsible sidebar decouples from the window's, so the
+     shell's own sizes switch on the viewport and everything inside main switches on this container. */
   main {
+    container: main / inline-size;
     max-width: 1510px;
     margin: auto;
     padding: 38px 46px 20px;

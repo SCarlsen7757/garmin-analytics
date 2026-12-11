@@ -248,7 +248,7 @@
       border: 1px dashed GrayText;
     }
   }
-  @media (width <= --theme(--breakpoint-phone)) {
+  @container main (width < --theme(--container-phone)) {
     .running-calendar {
       padding: 16px;
     }
@@ -291,7 +291,7 @@
     font-size: 0.6875rem;
     line-height: 1.35;
   }
-  @container (width <= --theme(--container-two-col)) {
+  @container main (width < --theme(--container-two-col)) {
     .run-summary {
       grid-template-columns: minmax(0, 1fr);
     }

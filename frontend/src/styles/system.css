@@ -150,7 +150,7 @@
     font-size: 0.75rem;
     margin: 16px 0;
   }
-  @media (width <= --theme(--breakpoint-phone)) {
+  @container main (width < --theme(--container-phone)) {
     .system-services {
       gap: 15px;
       padding: 16px;
