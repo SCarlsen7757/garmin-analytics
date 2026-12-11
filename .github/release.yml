@@ -10,6 +10,9 @@ changelog:
       labels: [enhancement]
     - title: Fixes
       labels: [bug]
+    # Changes users of the app don't see: refactors, tooling, CI and docs.
+    - title: Maintenance
+      labels: [maintenance, documentation, ci]
     - title: Dependencies
       labels: [dependencies]
     - title: Other changes
