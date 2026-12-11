@@ -14,7 +14,7 @@ public interface IPayloadMapper
 }
 
 // Maps stored payloads again after their mapper's version was raised, one batch per call, newest records first.
-public sealed class PayloadReprocessor(AppDb db, IEnumerable<IPayloadMapper> mappers, ImportStore store, ILogger<PayloadReprocessor>? logger = null)
+public sealed class PayloadReprocessor(AppDb db, IEnumerable<IPayloadMapper> mappers, ImportStore store, ILogger<PayloadReprocessor> logger)
 {
     public const int BatchSize = 500;
 
@@ -38,7 +38,7 @@ public sealed class PayloadReprocessor(AppDb db, IEnumerable<IPayloadMapper> map
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     // One record the mapper cannot read keeps what it had, so it never blocks the rest of the import.
-                    logger?.LogWarning("Could not map stored payload {Key} from {Source}: {ExceptionType}.", payload.Key, mapper.Name, e.GetType().Name);
+                    logger.LogWarning("Could not map stored payload {Key} from {Source}: {ExceptionType}.", payload.Key, mapper.Name, e.GetType().Name);
                 }
                 payload.MapperVersion = mapper.MapperVersion;
             }

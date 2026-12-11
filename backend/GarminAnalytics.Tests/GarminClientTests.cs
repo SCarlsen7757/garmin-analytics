@@ -1,32 +1,90 @@
 using System.Net;
 using GarminAnalytics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace GarminAnalytics.Tests;
 
 public class GarminClientTests
 {
-    private sealed class Clock : TimeProvider { public DateTimeOffset Now = DateTimeOffset.UtcNow; public override DateTimeOffset GetUtcNow() => Now; }
-    [Fact]
-    public async Task ExpiredTokensAreReplacedBeforeRequest()
-    {
-        var clock = new Clock();
-        var tokens = 0;
-        var http = new HttpClient(new Handler(req => { if (req.Method == HttpMethod.Post) { tokens++; return new(HttpStatusCode.OK) { Content = new StringContent("token") }; } return new(HttpStatusCode.OK) { Content = new StringContent("[]") }; })) { BaseAddress = new("https://personal.connectapi.garmin.com") };
-        var options = Options.Create(new GarminOptions { ApiKey = "fixture", RequestIntervalMs = 0 });
-        var client = new GarminClient(http, options, clock);
-        await client.Json("/test", TestContext.Current.CancellationToken);
-        clock.Now = clock.Now.AddDays(1);
-        await client.Json("/test", TestContext.Current.CancellationToken);
-        Assert.Equal(2, tokens);
-    }
+    private static readonly DateTimeOffset Start = new(2026, 10, 27, 12, 0, 0, TimeSpan.Zero);
+    private static HttpResponseMessage Token() => new(HttpStatusCode.OK) { Content = new StringContent("token") };
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(respond(request));
     }
-    private static GarminClient Client(Func<HttpRequestMessage, HttpResponseMessage> respond) => new(new HttpClient(new Handler(respond)) { BaseAddress = new("https://personal.connectapi.garmin.com") },
-        Options.Create(new GarminOptions { ApiKey = "fixture-only", RequestIntervalMs = 0 }), TimeProvider.System);
+    private static GarminClient Client(Func<HttpRequestMessage, HttpResponseMessage> respond, TimeProvider? time = null, int intervalMs = 0)
+    {
+        time ??= new FakeTimeProvider(Start);
+        return new(new HttpClient(new Handler(respond)) { BaseAddress = new("https://personal.connectapi.garmin.com") },
+            Options.Create(new GarminOptions { ApiKey = "fixture-only", RequestIntervalMs = intervalMs }), time, new SystemTelemetry(time));
+    }
+    // Lets a call reach its Task.Delay on the fake clock before the test advances it.
+    private static async Task Pending(Task call)
+    {
+        for (var i = 0; i < 100 && !call.IsCompleted; i++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.False(call.IsCompleted);
+    }
+    [Fact]
+    public async Task ExpiredTokensAreReplacedBeforeRequest()
+    {
+        var clock = new FakeTimeProvider(Start);
+        var tokens = 0;
+        var client = Client(req => { if (req.Method == HttpMethod.Post) { tokens++; return Token(); } return new(HttpStatusCode.OK) { Content = new StringContent("[]") }; }, clock);
+        await client.Json("/test", TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromDays(1));
+        await client.Json("/test", TestContext.Current.CancellationToken);
+        Assert.Equal(2, tokens);
+    }
+    [Fact]
+    public async Task RequestsAreSpacedByTheConfiguredInterval()
+    {
+        var clock = new FakeTimeProvider(Start);
+        var sent = new List<DateTimeOffset>();
+        var client = Client(req => { if (req.Method == HttpMethod.Post) return Token(); sent.Add(clock.GetUtcNow()); return new(HttpStatusCode.OK) { Content = new StringContent("[]") }; }, clock, intervalMs: 1000);
+        await client.Json("/first", TestContext.Current.CancellationToken);
+        var second = client.Json("/second", TestContext.Current.CancellationToken);
+        await Pending(second);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await second;
+        Assert.Equal([Start, Start.AddSeconds(1)], sent);
+    }
+    [Fact]
+    public async Task ServerErrorsAreRetriedWithBackoff()
+    {
+        var clock = new FakeTimeProvider(Start);
+        var attempts = 0;
+        var client = Client(req =>
+        {
+            if (req.Method == HttpMethod.Post)
+                return Token();
+            return ++attempts < 3 ? new(HttpStatusCode.BadGateway) : new(HttpStatusCode.OK) { Content = new StringContent("[]") };
+        }, clock);
+        var call = client.Json("/test", TestContext.Current.CancellationToken);
+        await Pending(call);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await Pending(call);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        Assert.NotNull(await call);
+        Assert.Equal(3, attempts);
+    }
+    [Fact]
+    public async Task OversizedFilesAreRejectedWhileBuffering()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(new FakeTimeProvider(Start));
+        services.AddSingleton<SystemTelemetry>();
+        services.AddOptions<GarminOptions>().Configure(o => { o.ApiKey = "fixture-only"; o.RequestIntervalMs = 0; });
+        services.AddGarminClient().ConfigurePrimaryHttpMessageHandler(() => new Handler(req => req.Method == HttpMethod.Post ? Token()
+            : new(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[GarminClient.MaxFileBytes + 1]) }));
+        await using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IGarminClient>();
+        var e = await Assert.ThrowsAsync<GarminException>(() => client.Download(1, TestContext.Current.CancellationToken));
+        Assert.Equal(422, e.Status);
+    }
     [Fact]
     public async Task PlainTextTokenIsCachedAndRenewedOn401()
     {

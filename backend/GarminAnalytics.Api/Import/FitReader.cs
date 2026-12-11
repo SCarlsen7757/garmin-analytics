@@ -2,6 +2,9 @@ using Dynastream.Fit;
 
 namespace GarminAnalytics;
 
+// One activity's decoded FIT file. Fixes are positions for route shapes only; they are not stored with the samples.
+public sealed record FitActivity(List<ActivityLap> Laps, List<ActivitySample> Samples, List<RouteFix> Fixes);
+
 public static class FitReader
 {
     // Bump when lap or sample fields are added so stored runs are re-read (see DetailImporter.RefreshDetails).
@@ -12,8 +15,7 @@ public static class FitReader
     // FIT marks a missing position with the invalid value 0x7FFFFFFF, which the SDK returns as a number.
     private static double? Degrees(int? semicircles) => semicircles is { } value and not int.MaxValue ? value * DegreesPerSemicircle : null;
 
-    // Positions are returned for route shapes only; they are not stored with the samples.
-    public static (List<ActivityLap> Laps, List<ActivitySample> Samples, List<RouteFix> Fixes) Read(Stream stream, long id)
+    public static FitActivity Read(Stream stream, long id)
     {
         var laps = new List<ActivityLap>();
         var samples = new List<ActivitySample>();
@@ -59,6 +61,6 @@ public static class FitReader
             });
         };
         decoder.Read(stream);
-        return (laps, samples, fixes);
+        return new(laps, samples, fixes);
     }
 }
