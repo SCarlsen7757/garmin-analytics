@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest a chart, metric, data source, or another way to improve Garmin Analytics.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: |
+        What are you trying to see or do, and what gets in the way?
+
+        Feature requests are public. Use made-up values in examples and hide personal details in screenshots. The expanded sidebar is printed with your own running routes, so collapse it to the icon rail before you take a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like this to work?
+  - type: dropdown
+    id: garmin-data
+    attributes:
+      label: Would the app need to import a new kind of Garmin data for this feature?
+      description: All Garmin data comes from the official Garmin Personal API.
+      options:
+        - "No"
+        - "Yes"
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What alternatives or workarounds have you considered?

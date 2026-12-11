@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Installation and configuration help
+    url: https://github.com/SCarlsen7757/garmin-analytics#install
+    about: See the README for setup steps and a list of configuration options.
