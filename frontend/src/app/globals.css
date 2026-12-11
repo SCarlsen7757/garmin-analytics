@@ -1872,7 +1872,7 @@ td,
 .streak-heading {
   align-items: flex-end;
 }
-.streak-heading > [role="status"] {
+.streak-heading > .cell-readout {
   margin-inline-start: auto;
 }
 .streak-summary {

@@ -11,6 +11,7 @@ import {
   timeOfDay,
   valueLabel,
   weekdays,
+  withUnit,
 } from "./format";
 
 describe("displayLabel", () => {
@@ -27,6 +28,20 @@ describe("displayLabel", () => {
     expect(valueLabel(10.26, "km")).toBe("10.3");
     expect(valueLabel(80.21, "kg")).toBe("80.2");
     expect(displayLabel(null, "pace")).toBe("—");
+  });
+});
+
+describe("withUnit", () => {
+  it("adds the unit only where the display kind does not show it", () => {
+    expect(withUnit(10.26, "number", "km")).toBe("10.3 km");
+    expect(withUnit(5.5, "pace", "min/km")).toBe("5:30 min/km");
+    expect(withUnit(7.5, "hours", "h")).toBe("7h 30m");
+    expect(withUnit(6.5, "clock-time", "h")).toBe("06:30");
+    expect(withUnit(11.5, "clock-time-from-noon", "h")).toBe("23:30");
+  });
+  it("adds nothing to a unitless or missing value", () => {
+    expect(withUnit(42, "number")).toBe("42");
+    expect(withUnit(null, "number", "km")).toBe("—");
   });
 });
 

@@ -168,7 +168,9 @@ export default function RunningCalendar({
     <section className="panel running-calendar">
       <div className="calendar-heading">
         <h2>{title}</h2>
-        <span role="status">{selectedLabel}</span>
+        {/* The selected day as text. Not a live region: a focused day already announces the same name, and hovering
+            would make a screen reader read out every day the pointer crosses. */}
+        <span className="cell-readout">{selectedLabel}</span>
         <select
           className="calendar-year"
           aria-label="Calendar year"
