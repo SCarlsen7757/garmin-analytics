@@ -41,7 +41,10 @@ builder.Services.AddOptions<RouteShapeOptions>()
 builder.Services.AddSingleton<IValidateOptions<RouteShapeOptions>, RouteShapeOptionsValidator>();
 builder.Services.AddSingleton<LocalCalendar>();
 builder.Services.AddSingleton<SystemTelemetry>();
-builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(builder.Configuration["DATABASE_URL"] ?? "Host=localhost;Database=garmin;Username=garmin;Password=local-development-change-me"));
+// DATABASE_URL in deployments; ConnectionStrings:Default from appsettings.Development.json for local runs.
+var database = builder.Configuration["DATABASE_URL"] ?? builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("Set DATABASE_URL to the PostgreSQL connection string.");
+builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(database));
 builder.Services.AddHttpClient("Garmin", (sp, c) =>
 {
     var garmin = sp.GetRequiredService<IOptions<GarminOptions>>().Value;
