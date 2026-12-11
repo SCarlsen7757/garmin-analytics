@@ -67,7 +67,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Activities.Add(new() { Id = 2, Sport = "cycling", Name = "Ride", Date = d, StartedAt = DateTimeOffset.UtcNow, DistanceKm = 40, DurationSeconds = 5400 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
-        var result = await new Analytics(db, Calendar(clock)).Series("distance,runs", d, d, Bucket.Day, Comparison.None, TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, Calendar(clock)).Series("distance,runs", d, d, Bucket.Day, TestContext.Current.CancellationToken);
         Assert.Equal(10, result.Series[0].Points.Single().Value);
         Assert.Equal(1, result.Series[1].Points.Single().Value);
     }
@@ -400,7 +400,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         // and 17:30–01:30 in New York (UTC-4 in October).
         foreach (var (zone, bedtime, wake) in new[] { (LocalCalendar.DefaultZone, 11.5, 6.5), ("America/New_York", 5.5, 1.5) })
         {
-            var series = await new Analytics(db, Calendar(clock, zone)).Series("bedtime,wakeTime", d, d, Bucket.Day, Comparison.None, TestContext.Current.CancellationToken);
+            var series = await new Analytics(db, Calendar(clock, zone)).Series("bedtime,wakeTime", d, d, Bucket.Day, TestContext.Current.CancellationToken);
             Assert.Equal(bedtime, series.Series[0].Points.Single().Value);
             Assert.Equal(wake, series.Series[1].Points.Single().Value);
             var overview = await new Analytics(db, Calendar(new FixedClock(new(2026, 10, 26, 12, 0, 0, TimeSpan.Zero)), zone)).Overview(TestContext.Current.CancellationToken);
@@ -470,7 +470,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Activities.Add(new() { Id = 501, Name = "Run", Date = d.AddDays(3), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
-        var result = await new Analytics(db, Calendar(clock)).Series("sleep,hrv,steps,distance", d, d.AddDays(13), Bucket.Week, Comparison.None, TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, Calendar(clock)).Series("sleep,hrv,steps,distance", d, d.AddDays(13), Bucket.Week, TestContext.Current.CancellationToken);
         Assert.Equal(["sleep", "hrv", "steps", "distance"], result.Series.Select(s => s.Metric.Id));
         var week = result.Series.ToDictionary(s => s.Metric.Id, s => s.Points[0]);
         Assert.Equal(7.5, week["sleep"].Value);

@@ -1,23 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { shift } from "../src/lib/dates";
 
-// The comparison period the backend uses, so mocked series line up with real ones.
-function comparisonDates(from: string, to: string, comparison: string) {
-  if (comparison === "none") return null;
-  if (comparison === "year") {
-    const priorYear = (date: string) => {
-      const d = new Date(date + "T12:00:00Z");
-      const month = d.getUTCMonth();
-      d.setUTCFullYear(d.getUTCFullYear() - 1);
-      if (d.getUTCMonth() !== month) d.setUTCDate(0);
-      return d.toISOString().slice(0, 10);
-    };
-    return { from: priorYear(from), to: priorYear(to) };
-  }
-  const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
-  return { from: shift(from, -days), to: shift(from, -1) };
-}
-
 // Runs as /api/insights/running describes them, with every tenth heart rate missing.
 function runningPeriod(date: string, count: number) {
   const runs = Array.from({ length: count }, (_, i) => ({
@@ -121,7 +104,6 @@ async function fixtures(page: Page) {
       requests.push(q);
       const from = q.get("from")!,
         to = q.get("to")!;
-      const comparison = comparisonDates(from, to, q.get("comparison") ?? "none");
       const weekdays = [
         "Monday",
         "Tuesday",
@@ -135,11 +117,8 @@ async function fixtures(page: Page) {
         json: {
           from,
           to,
-          comparisonFrom: comparison?.from ?? null,
-          comparisonTo: comparison?.to ?? null,
           timeZone: "UTC",
-          current: runningPeriod(from, 101),
-          comparison: comparison ? runningPeriod(comparison.from, 40) : runningPeriod(from, 0),
+          period: runningPeriod(from, 101),
           rhythm: weekdays.map((name, i) => ({
             name,
             seconds: i ? 0 : 181800,
@@ -158,7 +137,6 @@ async function fixtures(page: Page) {
       requests.push(q);
       const from = q.get("from")!,
         to = q.get("to")!;
-      const comparison = comparisonDates(from, to, q.get("comparison") ?? "none");
       const count = Math.floor((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
       const ids =
         q.get("page") === "sleep"
@@ -184,35 +162,24 @@ async function fixtures(page: Page) {
       const readings = Object.fromEntries(
         ids.map((id) => {
           const base = definitions[id]?.[2] ?? 1;
-          return [
-            id,
-            {
-              current: points(from, base),
-              comparison: comparison ? points(comparison.from, base) : [],
-            },
-          ];
+          return [id, points(from, base)];
         }),
       );
-      const recorded = readings[ids[0]].current.filter((p) => p.value != null);
+      const recorded = readings[ids[0]].filter((p) => p.value != null);
       const pairs = recorded.map((p, i) => ({ date: p.date, x: 40 + (i % 20), y: 50 + (i % 15) }));
       const nextDay = pairs.map((p) => ({ ...p, nextDate: shift(p.date, 1) }));
-      const bins = [
-        { from: 7, to: 7.5, current: recorded.length, comparison: comparison ? 30 : 0 },
-      ];
+      const bins = [{ from: 7, to: 7.5, count: recorded.length }];
       const windows = (start: string) =>
         recorded.map((_, i) => ({ date: shift(start, i), start: 23 + (i % 3) / 2, end: 31 }));
       return route.fulfill({
         json: {
           from,
           to,
-          comparisonFrom: comparison?.from ?? null,
-          comparisonTo: comparison?.to ?? null,
           readings,
           sleep:
             q.get("page") === "sleep"
               ? {
                   windows: windows(from),
-                  comparisonWindows: comparison ? windows(comparison.from) : [],
                   composition: {
                     count: recorded.length,
                     hours: [4, 1.5, 2, 0.5],
@@ -244,7 +211,6 @@ async function fixtures(page: Page) {
       requests.push(q);
       const from = q.get("from")!,
         to = q.get("to")!;
-      const comparison = comparisonDates(from, to, q.get("comparison") ?? "none");
       const count = Math.floor((new Date(to).getTime() - new Date(from).getTime()) / 86400000) + 1;
       const series = q
         .get("metrics")!
@@ -260,7 +226,6 @@ async function fixtures(page: Page) {
           return {
             metric: { id, label, unit },
             points: points(from),
-            comparison: comparison ? points(comparison.from) : [],
             // The readings stand in for the 7-day average the backend adds on request.
             rolling: q.get("rolling") ? points(from) : [],
           };
@@ -270,8 +235,6 @@ async function fixtures(page: Page) {
           from,
           to,
           bucket: q.get("bucket"),
-          comparisonFrom: comparison?.from ?? null,
-          comparisonTo: comparison?.to ?? null,
           series,
         },
       });
@@ -281,7 +244,7 @@ async function fixtures(page: Page) {
   return requests;
 }
 
-test("insights render across pages with comparisons and mobile layouts", async ({ page }) => {
+test("insights render across pages and mobile layouts", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -332,7 +295,9 @@ test("insights render across pages with comparisons and mobile layouts", async (
     // The backend answers for the whole period, so the browser no longer pages through activities.
     if (route === "running") {
       expect(requests.some((q) => q.get("limit") === "100")).toBeFalsy();
-      expect(requests.some((q) => q.has("comparison") && !q.has("metrics"))).toBeTruthy();
+      expect(
+        requests.some((q) => q.has("from") && !q.has("metrics") && !q.has("limit")),
+      ).toBeTruthy();
     }
     await expect(page.getByLabel("Comparison", { exact: true })).toHaveCount(0);
     await expect(page.locator(".insight-panel canvas")).toHaveCount(count);
@@ -370,8 +335,6 @@ test("new insights show empty and retry states without fabricating data", async 
       json: {
         from: q.get("from"),
         to: q.get("to"),
-        comparisonFrom: null,
-        comparisonTo: null,
         readings: {},
         sleep: null,
         health: {
@@ -416,10 +379,7 @@ test("health opens with a walking calendar of daily steps", async ({ page }) => 
   await expect(calendar.getByRole("status")).toContainText("8,000 steps");
   await expect(calendar.getByRole("button", { name: /No steps recorded$/ }).first()).toBeAttached();
   expect(
-    requests.some(
-      (q) =>
-        q.get("metrics") === "steps" && q.get("bucket") === "day" && q.get("comparison") === "none",
-    ),
+    requests.some((q) => q.get("metrics") === "steps" && q.get("bucket") === "day"),
   ).toBeTruthy();
   // The calendar keeps its own year above the date filters, which sit above the charts they change.
   const calendarTop = (await calendar.boundingBox())!.y;
@@ -443,12 +403,7 @@ test("sleep opens with a calendar of sleep score bands", async ({ page }) => {
   await expect(calendar.getByRole("button", { name: /No sleep score$/ }).first()).toBeAttached();
   await expect(calendar.locator(".calendar-key")).toHaveCount(0);
   expect(
-    requests.some(
-      (q) =>
-        q.get("metrics") === "sleepScore" &&
-        q.get("bucket") === "day" &&
-        q.get("comparison") === "none",
-    ),
+    requests.some((q) => q.get("metrics") === "sleepScore" && q.get("bucket") === "day"),
   ).toBeTruthy();
 });
 
@@ -509,10 +464,7 @@ test("running separates volume and trends and uses only the selected period", as
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   for (const id of ["distance", "runs", "duration", "elevation", "pace", "runHr"])
     expect(
-      requests.some(
-        (q) =>
-          q.get("metrics") === id && q.get("bucket") === "month" && q.get("comparison") === "none",
-      ),
+      requests.some((q) => q.get("metrics") === id && q.get("bucket") === "month"),
     ).toBeTruthy();
   expect(
     requests.some((q) => ["distance,runs", "pace,runHr"].includes(q.get("metrics") ?? "")),
@@ -533,9 +485,7 @@ test("running separates volume and trends and uses only the selected period", as
   await page.getByRole("link", { name: "Running", exact: true }).click();
   await expect(page.getByLabel("Comparison", { exact: true })).toHaveCount(0);
   await expect(volume.locator("canvas")).toHaveCount(4);
-  expect(
-    requests.filter((q) => q.has("metrics")).every((q) => q.get("comparison") === "none"),
-  ).toBeTruthy();
+  expect(requests.filter((q) => q.has("metrics")).every((q) => !q.has("comparison"))).toBeTruthy();
 });
 
 test("sleep and health split scales and keep nightly composition daily", async ({ page }) => {

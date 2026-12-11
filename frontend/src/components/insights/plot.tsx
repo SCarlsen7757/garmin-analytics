@@ -13,7 +13,6 @@ import {
   type TooltipComponentOption,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
-import { type Schema } from "@/lib/api";
 import { shift } from "@/lib/dates";
 import { displayLabel, formatNumber } from "@/lib/format";
 import { type Reading } from "@/lib/insight-data";
@@ -37,8 +36,7 @@ echarts.use([
 
 export type Option = echarts.EChartsCoreOption;
 export type PlotOption = Option | ((width: number) => Option);
-export type Groups<T> = { current: T[]; previous: T[] };
-export type Daily = Record<string, Groups<Reading>>;
+export type Daily = Record<string, Reading[]>;
 export type Theme = ReturnType<typeof chartTheme>;
 export const number = (v: number) => formatNumber(v);
 export const clock = (v: number) => displayLabel(v, "clock-time");
@@ -49,18 +47,13 @@ export const valueAxis = (name: string, { muted, grid, fontSize }: Theme) => ({
   axisLabel: { color: muted, fontSize: fontSize(10) },
   splitLine: { lineStyle: { color: grid, type: "dashed" } },
 });
-export function periodTables<T>(
-  { current, previous }: Groups<T>,
+export function readingTable<T>(
+  points: T[],
   columns: ChartTable["columns"],
   row: (point: T) => ChartTable["rows"][number],
   rowHeader = "Date",
-): ChartTable[] {
-  return [current, previous].map((points, index) => ({
-    name: previous.length ? (index ? "Comparison" : "Current") : undefined,
-    rowHeader,
-    columns,
-    rows: points.map(row),
-  }));
+): ChartTable {
+  return { rowHeader, columns, rows: points.map(row) };
 }
 export function readingPairs(first: Reading[], second: Reading[], nextDay = false) {
   const left = new Map(first.map(({ date, value }) => [date, value]));
@@ -71,12 +64,6 @@ export function readingPairs(first: Reading[], second: Reading[], nextDay = fals
     x: left.get(date),
     y: right.get(nextDay ? shift(date, 1) : date),
   }));
-}
-// The insight endpoints send each metric's readings; charts read them as current and previous periods.
-export function daily(readings: Record<string, Schema<"MetricReadings">>): Daily {
-  return Object.fromEntries(
-    Object.entries(readings).map(([id, r]) => [id, { current: r.current, previous: r.comparison }]),
-  );
 }
 // Stable ids let ECharts match old and new series/axes so a data change animates in place.
 export function withIds(option: Option): Option {
@@ -199,18 +186,4 @@ export function Panel({
       )}
     </section>
   );
-}
-export function periodLegend(compare: boolean, { muted, fontSize }: Theme) {
-  return compare
-    ? {
-        legend: {
-          data: ["Current", "Comparison"],
-          top: 0,
-          left: 0,
-          textStyle: { color: muted, fontSize: fontSize(11) },
-          itemWidth: 12,
-          itemHeight: 6,
-        },
-      }
-    : {};
 }

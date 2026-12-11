@@ -27,7 +27,7 @@ test("capture running page before and after", async ({ page }) => {
         const saved = new URL(savedKey, url.origin);
         if (saved.pathname !== url.pathname) continue;
         if (
-          ["from", "to", "bucket", "comparison"].some(
+          ["from", "to", "bucket"].some(
             (key) => saved.searchParams.get(key) !== url.searchParams.get(key),
           )
         )
@@ -72,8 +72,6 @@ test("capture running page before and after", async ({ page }) => {
       .getByRole("region", { name: "Pace & heart rate", exact: true })
       .screenshot({ path: path.join(root, `${stage}-trends.png`) });
   await page.getByLabel("Date range").selectOption("quarter");
-  if (stage === "before")
-    await page.getByLabel("Comparison", { exact: true }).selectOption("previous");
   await ready();
   await page.screenshot({ path: path.join(root, `${stage}-quarter.png`), fullPage: true });
   if (stage !== "before")
@@ -106,7 +104,6 @@ test("capture running page before and after", async ({ page }) => {
       .screenshot({ path: path.join(root, `${stage}-mobile-insight.png`) });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByLabel("Date range").selectOption("year");
-  if (stage === "before") await page.getByLabel("Comparison", { exact: true }).selectOption("none");
   await ready();
   await page.screenshot({ path: path.join(root, `${stage}-year.png`), fullPage: true });
   if (stage === "before") await writeFile(path.join(root, "readings.json"), JSON.stringify(stored));

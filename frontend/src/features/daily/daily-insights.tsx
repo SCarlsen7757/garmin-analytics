@@ -5,15 +5,7 @@ import { api, unwrap } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
 import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
-import {
-  Option,
-  Daily,
-  number,
-  valueAxis,
-  readingPairs,
-  daily,
-  Panel,
-} from "@/components/insights/plot";
+import { Option, number, valueAxis, readingPairs, Panel } from "@/components/insights/plot";
 import { scatter, histogram } from "@/components/insights/charts";
 import {
   sleepTimeline,
@@ -23,10 +15,6 @@ import {
 } from "@/features/daily/sleep-charts";
 import { calorieRadar } from "@/features/daily/health-charts";
 
-// Module level so the React Compiler does not mistake the `current` period for a ref.
-export function currentReadings(data: Daily | undefined, id: string) {
-  return data?.[id]?.current ?? [];
-}
 export function DailyInsights({
   page,
   selection,
@@ -35,19 +23,12 @@ export function DailyInsights({
   selection: InsightSelection;
 }) {
   const result = useQuery({
-    queryKey: [
-      "series",
-      "daily-insights",
-      page,
-      selection.from,
-      selection.to,
-      selection.comparison,
-    ],
+    queryKey: ["series", "daily-insights", page, selection.from, selection.to],
     queryFn: async ({ signal }) => {
       const insights = await unwrap(
         api.GET("/api/insights/daily", { signal, params: { query: { ...selection, page } } }),
       );
-      return { insights, data: daily(insights.readings) };
+      return { insights, data: insights.readings };
     },
     placeholderData: keepPreviousData,
   });
@@ -55,8 +36,7 @@ export function DailyInsights({
     const theme = chartTheme();
     const data = result.data?.data ?? {};
     const insights = result.data?.insights;
-    const groups = (id: string) => data[id] ?? { current: [], previous: [] };
-    const values = groups(page === "sleep" ? "sleep" : "hrv");
+    const values = data[page === "sleep" ? "sleep" : "hrv"] ?? [];
     const dist = histogram(
       (page === "sleep" ? insights?.sleep : insights?.health)?.distribution ?? [],
       values,
@@ -65,13 +45,10 @@ export function DailyInsights({
       page === "sleep" ? "nights" : "days",
       page === "sleep" ? theme.sleep : theme.blue,
     );
-    const count = values.current.filter((p) => p.value != null && Number.isFinite(p.value)).length;
+    const count = values.filter((p) => p.value != null && Number.isFinite(p.value)).length;
     if (page === "sleep")
       return {
-        first: sleepTimeline(data, {
-          current: insights?.sleep?.windows ?? [],
-          previous: insights?.sleep?.comparisonWindows ?? [],
-        }),
+        first: sleepTimeline(data, insights?.sleep?.windows ?? []),
         second: { ...dist, subtitle: `${count} nights` },
       };
     return { first: dist, second: dist };
@@ -80,7 +57,7 @@ export function DailyInsights({
     const theme = chartTheme();
     const data = result.data?.data ?? {};
     const insights = result.data?.insights.health;
-    const current = (id: string) => data[id]?.current ?? [];
+    const readings = (id: string) => data[id] ?? [];
     // Resting HR falls as HRV rises, so these two should slope down, and a point off the cloud flags an unusual day.
     const hrvHr = insights?.hrvRestingHr ?? [];
     // Garmin dates a night by the morning it ends, so same-date sleep feeds that day's Body Battery peak.
@@ -89,16 +66,13 @@ export function DailyInsights({
     const stressBattery = insights?.stressNextDayBattery ?? [];
     const steps = insights?.steps ?? [];
     const stressChart = scatter(
-      { current: stressBattery, previous: [] },
+      stressBattery,
       "Average stress",
       "Next-day Body Battery peak",
       theme.warn,
       {
         headers: ["Average stress (score)", "Next-day Body Battery peak (score)"],
-        readings: {
-          current: readingPairs(current("stress"), current("bodyBattery"), true),
-          previous: [],
-        },
+        readings: readingPairs(readings("stress"), readings("bodyBattery"), true),
       },
     );
     const stressTooltip = {
@@ -142,31 +116,16 @@ export function DailyInsights({
     };
     return {
       hrvHr: {
-        ...scatter(
-          { current: hrvHr, previous: [] },
-          "Overnight HRV (ms)",
-          "Resting HR (bpm)",
-          theme.blue,
-          {
-            readings: { current: readingPairs(current("hrv"), current("restingHr")), previous: [] },
-          },
-        ),
+        ...scatter(hrvHr, "Overnight HRV (ms)", "Resting HR (bpm)", theme.blue, {
+          readings: readingPairs(readings("hrv"), readings("restingHr")),
+        }),
         subtitle: `${hrvHr.length} paired days`,
       },
       sleepBattery: {
-        ...scatter(
-          { current: sleepBattery, previous: [] },
-          "Sleep (h)",
-          "Body Battery peak",
-          theme.sleep,
-          {
-            headers: ["Sleep (h)", "Body Battery peak (score)"],
-            readings: {
-              current: readingPairs(current("sleep"), current("bodyBattery")),
-              previous: [],
-            },
-          },
-        ),
+        ...scatter(sleepBattery, "Sleep (h)", "Body Battery peak", theme.sleep, {
+          headers: ["Sleep (h)", "Body Battery peak (score)"],
+          readings: readingPairs(readings("sleep"), readings("bodyBattery")),
+        }),
         subtitle: `${sleepBattery.length} paired days`,
       },
       stressBattery: {
@@ -198,10 +157,7 @@ export function DailyInsights({
       calorieRadar(result.data?.insights.health?.calories ?? { count: 0, kcal: [], shares: [] }),
     [result.data],
   );
-  const spread = useMemo(
-    () => sleepSpread(currentReadings(result.data?.data, "sleep")),
-    [result.data],
-  );
+  const spread = useMemo(() => sleepSpread(result.data?.data.sleep ?? []), [result.data]);
   const stressSleep = useMemo(
     () =>
       stressSleepChart(

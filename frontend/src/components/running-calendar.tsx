@@ -99,7 +99,6 @@ export default function RunningCalendar({
               from: from,
               to,
               bucket: "day",
-              comparison: "none",
             },
           },
         }),

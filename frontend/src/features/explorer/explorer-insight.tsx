@@ -5,7 +5,7 @@ import { api, unwrap, type Schema } from "@/lib/api";
 import { displayLabel } from "@/lib/format";
 import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
-import { number, readingPairs, daily, Panel } from "@/components/insights/plot";
+import { number, readingPairs, Panel } from "@/components/insights/plot";
 import { scatter, histogram } from "@/components/insights/charts";
 
 export function ExplorerInsight({
@@ -27,7 +27,7 @@ export function ExplorerInsight({
           params: { query: { metrics: ids, from: selection.from, to: selection.to } },
         }),
       );
-      return { insights, data: daily(insights.readings) };
+      return { insights, data: insights.readings };
     },
     enabled: metrics.length > 0,
     placeholderData: keepPreviousData,
@@ -37,7 +37,7 @@ export function ExplorerInsight({
     const first = metrics[0];
     if (!first) return null;
     const data = result.data?.data ?? {};
-    const readings = data[first.id]?.current ?? [];
+    const readings = data[first.id] ?? [];
     if (view === "distribution") {
       const values = readings.filter((p) => p.value != null && Number.isFinite(p.value));
       return {
@@ -45,7 +45,7 @@ export function ExplorerInsight({
         subtitle: `${values.length} days`,
         ...histogram(
           result.data?.insights.distribution ?? [],
-          { current: readings, previous: [] },
+          readings,
           first.unit,
           first.displayKind,
           "days",
@@ -60,7 +60,7 @@ export function ExplorerInsight({
       title: `${first.label} vs ${second.label}`,
       subtitle: `${pairs.length} paired days`,
       ...scatter(
-        { current: pairs, previous: [] },
+        pairs,
         `${first.label} (${first.unit})`,
         `${second.label} (${second.unit})`,
         theme.primary,
@@ -74,10 +74,7 @@ export function ExplorerInsight({
               ? number(value)
               : displayLabel(value, second.displayKind),
           inverseY: second.id === "pace",
-          readings: {
-            current: readingPairs(readings, data[second.id]?.current ?? []),
-            previous: [],
-          },
+          readings: readingPairs(readings, data[second.id] ?? []),
         },
       ),
     };

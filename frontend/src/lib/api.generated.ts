@@ -319,12 +319,8 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
-            /** Format: date */
-            comparisonFrom: null | string;
-            /** Format: date */
-            comparisonTo: null | string;
             readings: {
-                [key: string]: components["schemas"]["MetricReadings"];
+                [key: string]: components["schemas"]["Point"][];
             };
             sleep: null | components["schemas"]["SleepInsights"];
             health: null | components["schemas"]["HealthInsights"];
@@ -347,9 +343,7 @@ export interface components {
             /** Format: double */
             to: number;
             /** Format: int32 */
-            current: number;
-            /** Format: int32 */
-            comparison: number;
+            count: number;
         };
         ExplorerInsightsResponse: {
             /** Format: date */
@@ -357,7 +351,7 @@ export interface components {
             /** Format: date */
             to: string;
             readings: {
-                [key: string]: components["schemas"]["MetricReadings"];
+                [key: string]: components["schemas"]["Point"][];
             };
             pairs: components["schemas"]["DailyPair"][];
             distribution: components["schemas"]["DistributionBin"][];
@@ -403,14 +397,9 @@ export interface components {
         };
         /** @enum {unknown} */
         MetricGroup: "running" | "sleep" | "health";
-        MetricReadings: {
-            current: components["schemas"]["Point"][];
-            comparison: components["schemas"]["Point"][];
-        };
         MetricSeries: {
             metric: components["schemas"]["MetricDefinition"];
             points: components["schemas"]["Point"][];
-            comparison: components["schemas"]["Point"][];
             rolling: components["schemas"]["Point"][];
         };
         NextDayPair: {
@@ -480,13 +469,8 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
-            /** Format: date */
-            comparisonFrom: null | string;
-            /** Format: date */
-            comparisonTo: null | string;
             timeZone: string;
-            current: components["schemas"]["RunningPeriod"];
-            comparison: components["schemas"]["RunningPeriod"];
+            period: components["schemas"]["RunningPeriod"];
             rhythm: components["schemas"]["WeekdayShare"][];
             startWindows: components["schemas"]["StartWindow"][];
         };
@@ -549,10 +533,6 @@ export interface components {
             /** Format: date */
             to: string;
             bucket: components["schemas"]["Bucket"];
-            /** Format: date */
-            comparisonFrom: null | string;
-            /** Format: date */
-            comparisonTo: null | string;
             series: components["schemas"]["MetricSeries"][];
         };
         SleepComposition: {
@@ -563,7 +543,6 @@ export interface components {
         };
         SleepInsights: {
             windows: components["schemas"]["SleepSpan"][];
-            comparisonWindows: components["schemas"]["SleepSpan"][];
             composition: components["schemas"]["SleepComposition"];
             stressBeforeSleep: components["schemas"]["NextDayPair"][];
             distribution: components["schemas"]["DistributionBin"][];
@@ -750,7 +729,6 @@ export interface operations {
                 from: string;
                 to: string;
                 bucket?: "day" | "week" | "month";
-                comparison?: "none" | "previous" | "year";
                 rolling?: number;
                 rollingKind?: "mean" | "sum";
             };
@@ -785,7 +763,6 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
-                comparison?: "none" | "previous" | "year";
             };
             header?: never;
             path?: never;
@@ -850,7 +827,6 @@ export interface operations {
                 page: "sleep" | "health";
                 from: string;
                 to: string;
-                comparison?: "none" | "previous" | "year";
             };
             header?: never;
             path?: never;

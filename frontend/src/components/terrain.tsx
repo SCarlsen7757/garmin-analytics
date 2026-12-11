@@ -213,7 +213,7 @@ export default function TerrainSummary({
           unwrap(
             api.GET("/api/series", {
               signal,
-              params: { query: { metrics, from, to, bucket: "week", comparison: "none" } },
+              params: { query: { metrics, from, to, bucket: "week" } },
             }),
           ),
         ),

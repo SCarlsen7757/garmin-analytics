@@ -151,18 +151,6 @@
             }
           },
           {
-            "name": "comparison",
-            "in": "query",
-            "schema": {
-              "enum": [
-                "none",
-                "previous",
-                "year"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "name": "rolling",
             "in": "query",
             "schema": {
@@ -229,18 +217,6 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
-          },
-          {
-            "name": "comparison",
-            "in": "query",
-            "schema": {
-              "enum": [
-                "none",
-                "previous",
-                "year"
-              ],
-              "type": "string"
             }
           }
         ],
@@ -344,18 +320,6 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
-          },
-          {
-            "name": "comparison",
-            "in": "query",
-            "schema": {
-              "enum": [
-                "none",
-                "previous",
-                "year"
-              ],
-              "type": "string"
             }
           }
         ],
@@ -893,8 +857,6 @@
         "required": [
           "from",
           "to",
-          "comparisonFrom",
-          "comparisonTo",
           "readings",
           "sleep",
           "health"
@@ -909,24 +871,13 @@
             "type": "string",
             "format": "date"
           },
-          "comparisonFrom": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "comparisonTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
           "readings": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/components/schemas/MetricReadings"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Point"
+              }
             }
           },
           "sleep": {
@@ -994,8 +945,7 @@
         "required": [
           "from",
           "to",
-          "current",
-          "comparison"
+          "count"
         ],
         "type": "object",
         "properties": {
@@ -1007,11 +957,7 @@
             "type": "number",
             "format": "double"
           },
-          "current": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "comparison": {
+          "count": {
             "type": "integer",
             "format": "int32"
           }
@@ -1038,7 +984,10 @@
           "readings": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/components/schemas/MetricReadings"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Point"
+              }
             }
           },
           "pairs": {
@@ -1229,32 +1178,10 @@
           "health"
         ]
       },
-      "MetricReadings": {
-        "required": [
-          "current",
-          "comparison"
-        ],
-        "type": "object",
-        "properties": {
-          "current": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Point"
-            }
-          },
-          "comparison": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Point"
-            }
-          }
-        }
-      },
       "MetricSeries": {
         "required": [
           "metric",
           "points",
-          "comparison",
           "rolling"
         ],
         "type": "object",
@@ -1263,12 +1190,6 @@
             "$ref": "#/components/schemas/MetricDefinition"
           },
           "points": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Point"
-            }
-          },
-          "comparison": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Point"
@@ -1487,11 +1408,8 @@
         "required": [
           "from",
           "to",
-          "comparisonFrom",
-          "comparisonTo",
           "timeZone",
-          "current",
-          "comparison",
+          "period",
           "rhythm",
           "startWindows"
         ],
@@ -1505,27 +1423,10 @@
             "type": "string",
             "format": "date"
           },
-          "comparisonFrom": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "comparisonTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
           "timeZone": {
             "type": "string"
           },
-          "current": {
-            "$ref": "#/components/schemas/RunningPeriod"
-          },
-          "comparison": {
+          "period": {
             "$ref": "#/components/schemas/RunningPeriod"
           },
           "rhythm": {
@@ -1742,8 +1643,6 @@
           "from",
           "to",
           "bucket",
-          "comparisonFrom",
-          "comparisonTo",
           "series"
         ],
         "type": "object",
@@ -1758,20 +1657,6 @@
           },
           "bucket": {
             "$ref": "#/components/schemas/Bucket"
-          },
-          "comparisonFrom": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "comparisonTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
           },
           "series": {
             "type": "array",
@@ -1812,7 +1697,6 @@
       "SleepInsights": {
         "required": [
           "windows",
-          "comparisonWindows",
           "composition",
           "stressBeforeSleep",
           "distribution"
@@ -1820,12 +1704,6 @@
         "type": "object",
         "properties": {
           "windows": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SleepSpan"
-            }
-          },
-          "comparisonWindows": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SleepSpan"

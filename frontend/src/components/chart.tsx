@@ -34,7 +34,6 @@ export type ChartSeries = {
   display?: DisplayKind;
   points: { date: string; value?: number | null; recordedAt?: string | null }[];
   pointLabel?: string;
-  comparison?: boolean;
   axis?: number;
   // Daily readings drawn faintly behind a rolling-average trend line.
   raw?: boolean;
@@ -212,15 +211,11 @@ export default function Chart({
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    const units = [...new Set(series.filter((s) => !s.comparison).map((s) => s.unit))];
+    const units = [...new Set(series.map((s) => s.unit))];
     const axisDisplay = (unit: string) => series.find((s) => s.unit === unit)?.display ?? "number";
     const labels = series[0]?.points.map((p) => p.date) ?? [];
     const stacked = type === "stacked-bar";
-    const barGroups = stacked
-      ? series.some((s) => s.comparison)
-        ? 2
-        : 1
-      : series.filter((s) => !s.comparison).length;
+    const barGroups = stacked ? 1 : series.length;
     const plotWidth = () => chart.getWidth() - 48 - (units.length > 1 ? 55 : 20);
     const spacing = (count: number) => barSpacing(plotWidth(), count, barGroups);
     // A new period starts fully zoomed out, while a refresh of the same period keeps the zoom.
@@ -325,7 +320,7 @@ export default function Chart({
           backgroundColor: theme.cssColor("--chart-zoom-background"),
           fillerColor: echarts.color.modifyAlpha(theme.primary, 0x20 / 255),
           dataBackground: {
-            lineStyle: { color: theme.comparison },
+            lineStyle: { color: theme.neutral },
             areaStyle: { color: theme.axis },
           },
           selectedDataBackground: {
@@ -343,8 +338,7 @@ export default function Chart({
         const gaps = type === "line" && !s.raw ? gapSegments(values) : [];
         // Ids follow the series and points are named by date, so ECharts morphs each series into
         // its own new data rather than into whichever series or point shares its index.
-        const seriesKey = (o: ChartSeries) =>
-          `${o.metricId ?? o.name}${o.comparison ? ":comparison" : ""}${o.raw ? ":raw" : ""}`;
+        const seriesKey = (o: ChartSeries) => `${o.metricId ?? o.name}${o.raw ? ":raw" : ""}`;
         const key = seriesKey(s);
         const repeat = series.slice(0, index).filter((o) => seriesKey(o) === key);
         const id = `series:${key}${repeat.length ? `:${repeat.length}` : ""}`;
@@ -357,8 +351,8 @@ export default function Chart({
           {
             id,
             name: s.name,
-            type: stacked ? "bar" : s.comparison ? "line" : type,
-            stack: stacked ? (s.comparison ? "comparison" : "current") : undefined,
+            type: stacked ? "bar" : type,
+            stack: stacked ? "total" : undefined,
             yAxisIndex: Math.max(0, units.indexOf(s.unit)),
             data: named(values),
             encode: timeAxis ? { x: 0, y: 1, tooltip: 1 } : undefined,
@@ -371,14 +365,12 @@ export default function Chart({
             smoothMonotone: "x",
             lineStyle: {
               color,
-              width: s.raw ? 1 : s.comparison ? 1.5 : 2.5,
-              type: s.comparison ? "dashed" : "solid",
-              opacity: s.raw ? 0.4 : s.comparison ? 0.55 : 1,
+              width: s.raw ? 1 : 2.5,
+              opacity: s.raw ? 0.4 : 1,
             },
             itemStyle: {
-              opacity: stacked && s.comparison ? 0.4 : 1,
               color:
-                s.comparison || s.raw || stacked || type === "bar"
+                s.raw || stacked || type === "bar"
                   ? color
                   : new echarts.graphic.LinearGradient(0, 0, 0, 1, [
                       { offset: 0, color },
@@ -387,7 +379,7 @@ export default function Chart({
               borderRadius: stacked ? 0 : [3, 3, 0, 0],
             },
             areaStyle:
-              type === "line" && !s.comparison && linePresentation === "area"
+              type === "line" && linePresentation === "area"
                 ? {
                     origin: inverseValueAxis ? "end" : "auto",
                     color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -417,10 +409,9 @@ export default function Chart({
             showSymbol: false,
             silent: true,
             lineStyle: {
-              color: theme.comparison,
+              color: theme.neutral,
               width: 1.5,
               type: "dotted",
-              opacity: s.comparison ? 0.55 : 1,
             },
             tooltip: { show: false },
             emphasis: { disabled: true },

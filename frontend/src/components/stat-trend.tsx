@@ -35,7 +35,6 @@ export default function StatTrend({
               from,
               to: end,
               bucket: "day",
-              comparison: "none",
               ...(rollingTotal ? { rolling: rollingTotal, rollingKind: "sum" as const } : {}),
             },
           },

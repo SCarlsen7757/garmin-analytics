@@ -24,7 +24,7 @@ export function RunningInsights({
 }) {
   // The backend pairs each run's readings and groups start times in the configured zone.
   const result = useQuery({
-    queryKey: ["series", "running-insights", selection.from, selection.to, selection.comparison],
+    queryKey: ["series", "running-insights", selection.from, selection.to],
     queryFn: ({ signal }) =>
       unwrap(api.GET("/api/insights/running", { signal, params: { query: selection } })),
     placeholderData: keepPreviousData,
@@ -32,16 +32,12 @@ export function RunningInsights({
   const charts = useMemo(() => {
     const theme = chartTheme();
     const insights = result.data;
-    const empty = { runs: [], heartRate: [], distance: [], climbing: [] };
-    const [current, previous] = [insights?.current ?? empty, insights?.comparison ?? empty];
-    const data = { current: current.runs, previous: previous.runs };
-    const groups = { current: current.heartRate, previous: previous.heartRate };
-    const observations = (map: (run: RunPoint) => { x?: number | null; y?: number | null }) => ({
-      current: data.current.map((run) => ({ date: run.date, name: run.name, ...map(run) })),
-      previous: data.previous.map((run) => ({ date: run.date, name: run.name, ...map(run) })),
-    });
+    const period = insights?.period ?? { runs: [], heartRate: [], distance: [], climbing: [] };
+    const runs = period.runs;
+    const observations = (map: (run: RunPoint) => { x?: number | null; y?: number | null }) =>
+      runs.map((run) => ({ date: run.date, name: run.name, ...map(run) }));
     const paceRelationship = (measure: "distance" | "climbing", unit: string, color: string) => {
-      const paired = { current: current[measure], previous: previous[measure] };
+      const paired = period[measure];
       return {
         ...scatter(paired, unit, "min/km", color, {
           yFormat: (v) => displayLabel(v, "pace"),
@@ -55,19 +51,19 @@ export function RunningInsights({
             y: run.pace,
           })),
         }),
-        subtitle: `${paired.current.length} runs`,
+        subtitle: `${paired.length} runs`,
       };
     };
-    const lengths = data.current.filter((r) => r.distanceKm != null);
+    const lengths = runs.filter((r) => r.distanceKm != null);
     return {
-      paceSubtitle: `${groups.current.length} runs`,
+      paceSubtitle: `${period.heartRate.length} runs`,
       lengthSubtitle: `${lengths.length} runs`,
-      scatter: scatter(groups, "min/km", "bpm", theme.primary, {
+      scatter: scatter(period.heartRate, "min/km", "bpm", theme.primary, {
         xFormat: (v) => displayLabel(v, "pace"),
         headers: ["Pace (min/km)", "Heart rate (bpm)"],
         readings: observations((run) => ({ x: run.pace, y: run.averageHr })),
       }),
-      distance: lengthSpread(data),
+      distance: lengthSpread(runs),
       distancePace: paceRelationship("distance", "km", theme.blue),
       climbingPace: paceRelationship("climbing", "m ascent/km", theme.warn),
       rhythm: rhythmChart(insights?.rhythm ?? []),

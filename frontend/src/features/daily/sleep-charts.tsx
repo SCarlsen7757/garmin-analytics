@@ -9,57 +9,41 @@ import { chartTheme } from "@/lib/chart-theme";
 import {
   Option,
   PlotOption,
-  Groups,
   Daily,
   number,
   clock,
   valueAxis,
-  periodTables,
+  readingTable,
   readingPairs,
-  periodLegend,
 } from "@/components/insights/plot";
 import { scatter } from "@/components/insights/charts";
 
-export function sleepTimeline(data: Daily, windows: Groups<Schema<"SleepSpan">>) {
+export function sleepTimeline(data: Daily, windows: Schema<"SleepSpan">[]) {
   const theme = chartTheme();
-  const bed = data.bedtime ?? { current: [], previous: [] };
-  const wake = data.wakeTime ?? { current: [], previous: [] };
-  const groups = [windows.current, windows.previous];
-  const compare = bed.previous.length > 0;
-  // Align comparison nights by their position in the API's daily buckets.
-  const index = [bed.current, bed.previous].map(
-    (points) => new Map(points.map((p, i) => [p.date, i])),
-  );
-  const render =
-    (group: number): NonNullable<CustomSeriesOption["renderItem"]> =>
-    (params, api) => {
-      const row = Number(api.value(2));
-      const left = api.coord([api.value(0), row]);
-      const right = api.coord([api.value(1), row]);
-      const size = api.size!([0, 1]) as number[];
-      const height = Math.min(16, size[1] * (compare ? 0.34 : 0.65));
-      const offset = compare ? (group ? 1 : -1) * size[1] * 0.19 : 0;
-      const bounds = params.coordSys as unknown as {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      };
-      const shape = echarts.graphic.clipRectByRect(
-        { x: left[0], y: left[1] - height / 2 + offset, width: right[0] - left[0], height },
-        bounds,
-      );
-      return shape
-        ? {
-            type: "rect",
-            shape,
-            style: { fill: group ? theme.comparison : theme.sleep, opacity: group ? 0.5 : 0.9 },
-          }
-        : null;
+  const bed = data.bedtime ?? [];
+  const wake = data.wakeTime ?? [];
+  // Place each night on the row of its date in the API's daily buckets.
+  const index = new Map(bed.map((p, i) => [p.date, i]));
+  const render: NonNullable<CustomSeriesOption["renderItem"]> = (params, api) => {
+    const row = Number(api.value(2));
+    const left = api.coord([api.value(0), row]);
+    const right = api.coord([api.value(1), row]);
+    const size = api.size!([0, 1]) as number[];
+    const height = Math.min(16, size[1] * 0.65);
+    const bounds = params.coordSys as unknown as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
     };
-  const maxTime = Math.max(36, ...groups.flat().map((p) => p.end));
+    const shape = echarts.graphic.clipRectByRect(
+      { x: left[0], y: left[1] - height / 2, width: right[0] - left[0], height },
+      bounds,
+    );
+    return shape ? { type: "rect", shape, style: { fill: theme.sleep, opacity: 0.9 } } : null;
+  };
+  const maxTime = Math.max(36, ...windows.map((p) => p.end));
   const option: Option = {
-    ...periodLegend(compare, theme),
     grid: { left: 50, right: 48, top: 20, bottom: 25 },
     xAxis: {
       ...valueAxis("", theme),
@@ -76,7 +60,7 @@ export function sleepTimeline(data: Daily, windows: Groups<Schema<"SleepSpan">>)
     yAxis: {
       type: "category",
       inverse: true,
-      data: bed.current.map((p) => p.date),
+      data: bed.map((p) => p.date),
       axisTick: { show: false },
       axisLine: { show: false },
       axisLabel: {
@@ -93,8 +77,8 @@ export function sleepTimeline(data: Daily, windows: Groups<Schema<"SleepSpan">>)
         width: 14,
         showDetail: false,
         filterMode: "weakFilter",
-        startValue: Math.max(0, bed.current.length - 28),
-        endValue: Math.max(0, bed.current.length - 1),
+        startValue: Math.max(0, bed.length - 28),
+        endValue: Math.max(0, bed.length - 1),
         borderColor: "transparent",
         fillerColor: echarts.color.modifyAlpha(theme.sleep, 0x30 / 255),
         handleStyle: { color: theme.sleep },
@@ -103,44 +87,44 @@ export function sleepTimeline(data: Daily, windows: Groups<Schema<"SleepSpan">>)
         type: "inside",
         yAxisIndex: 0,
         filterMode: "weakFilter",
-        startValue: Math.max(0, bed.current.length - 28),
-        endValue: Math.max(0, bed.current.length - 1),
+        startValue: Math.max(0, bed.length - 28),
+        endValue: Math.max(0, bed.length - 1),
       },
     ],
-    series: groups.map((points, group) => ({
-      name: group ? "Comparison" : "Current",
-      type: "custom",
-      itemStyle: { color: group ? theme.comparison : theme.sleep },
-      renderItem: render(group),
-      encode: { x: [0, 1], y: 2 },
-      data: points.map((p) => [p.start, p.end, index[group].get(p.date), p.date]),
-      tooltip: {
-        formatter: (params: unknown) => {
-          const { value } = params as { value: [number, number, number, string] };
-          return `${dateLabel(value[3])}\n${clock(value[0])} – ${clock(value[1])}`;
+    series: [
+      {
+        type: "custom",
+        itemStyle: { color: theme.sleep },
+        renderItem: render,
+        encode: { x: [0, 1], y: 2 },
+        data: windows.map((p) => [p.start, p.end, index.get(p.date), p.date]),
+        tooltip: {
+          formatter: (params: unknown) => {
+            const { value } = params as { value: [number, number, number, string] };
+            return `${dateLabel(value[3])}\n${clock(value[0])} – ${clock(value[1])}`;
+          },
         },
       },
-    })),
+    ],
   };
   return {
     option,
-    hasData: groups.some((group) => group.length > 0),
-    subtitle: `${groups[0].length} nights`,
-    tables: periodTables(
-      {
-        current: readingPairs(bed.current, wake.current),
-        previous: readingPairs(bed.previous, wake.previous),
-      },
-      [
-        {
-          label: "Bedtime (local time)",
-          format: (value) => displayLabel(value, "clock-time-from-noon"),
-        },
-        { label: "Wake time (local time)", format: clock },
-      ],
-      ({ date, x, y }) => ({ date, label: dateLabel(date), values: [x, y] }),
-    ),
-    summary: `${groups[0].length} current nights with a bedtime and wake time. Dates are the mornings attributed by Garmin.`,
+    hasData: windows.length > 0,
+    subtitle: `${windows.length} nights`,
+    tables: [
+      readingTable(
+        readingPairs(bed, wake),
+        [
+          {
+            label: "Bedtime (local time)",
+            format: (value) => displayLabel(value, "clock-time-from-noon"),
+          },
+          { label: "Wake time (local time)", format: clock },
+        ],
+        ({ date, x, y }) => ({ date, label: dateLabel(date), values: [x, y] }),
+      ),
+    ],
+    summary: `${windows.length} nights with a bedtime and wake time. Dates are the mornings attributed by Garmin.`,
   };
 }
 export function sleepSpread(readings: Reading[]) {
@@ -219,11 +203,13 @@ export function sleepSpread(readings: Reading[]) {
     option,
     hasData: nights.length > 0,
     subtitle: `${nights.length} nights`,
-    tables: periodTables(
-      { current: readings, previous: [] },
-      [{ label: "Sleep duration (h)" }],
-      ({ date, value }) => ({ date, label: dateLabel(date), values: [value] }),
-    ),
+    tables: [
+      readingTable(readings, [{ label: "Sleep duration (h)" }], ({ date, value }) => ({
+        date,
+        label: dateLabel(date),
+        values: [value],
+      })),
+    ],
     summary: `${nights.length} nights of recorded sleep duration grouped by weekday.`,
   };
 }
@@ -290,27 +276,17 @@ export function stageRadar(composition: Schema<"SleepComposition">) {
     summary: `Average shares of light, deep, REM and awake time across ${composition.count} nights with all stages recorded.`,
   };
 }
-// Module level so the React Compiler does not mistake the `current` period for a ref.
 export function stressSleepChart(data: Daily, pairs: Schema<"NextDayPair">[]) {
   const theme = chartTheme();
-  const stress = data.stress?.current ?? [];
-  const awake = data.awake?.current ?? [];
-  const chart = scatter(
-    { current: pairs, previous: [] },
-    "Daytime stress",
-    "Awake (minutes)",
-    theme.warn,
-    {
-      headers: ["Daytime stress (score)", "Awake the following night (minutes)"],
-      readings: {
-        current: readingPairs(stress, awake, true).map(({ y, ...point }) => ({
-          ...point,
-          y: y == null ? y : y * 60,
-        })),
-        previous: [],
-      },
-    },
-  );
+  const stress = data.stress ?? [];
+  const awake = data.awake ?? [];
+  const chart = scatter(pairs, "Daytime stress", "Awake (minutes)", theme.warn, {
+    headers: ["Daytime stress (score)", "Awake the following night (minutes)"],
+    readings: readingPairs(stress, awake, true).map(({ y, ...point }) => ({
+      ...point,
+      y: y == null ? y : y * 60,
+    })),
+  });
   const { option } = chart;
   option.tooltip = {
     confine: true,

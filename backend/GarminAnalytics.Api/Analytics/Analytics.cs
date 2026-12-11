@@ -13,7 +13,7 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
             throw new RequestValidationException("Invalid date range (2000 onwards, through today).");
     }
     public const int MaxRollingDays = 28;
-    public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, Bucket bucket, Comparison comparison, CancellationToken ct, int? rolling = null, RollingKind? rollingKind = null)
+    public async Task<SeriesResponse> Series(string ids, DateOnly from, DateOnly to, Bucket bucket, CancellationToken ct, int? rolling = null, RollingKind? rollingKind = null)
     {
         ValidateRange(from, to, Today);
         if (rolling is { } days && (bucket != Bucket.Day || days is < 2 or > MaxRollingDays))
@@ -26,25 +26,19 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
         if (rollingKind == RollingKind.Sum && definitions.Any(m => m.Aggregation != Aggregation.Sum))
             throw new RequestValidationException("A rolling total needs metrics that are summed.");
         _ = Metrics.BucketStart(from, bucket);
-        var compare = Metrics.ComparisonRange(from, to, comparison);
         // A rolling window reads the days before the range too, so its first days cover a full window.
         var rollingFrom = from.AddDays(-((rolling ?? 1) - 1));
-        var earliest = compare is { } range && range.From < rollingFrom ? range.From : rollingFrom;
         // Load only what the requested metrics read: their stored readings, sleep windows, and activities of their sports.
         var storedIds = definitions.Where(m => m.Stored).Select(m => m.Id).ToList();
-        var readings = storedIds.Count == 0 ? [] : await db.Metrics.AsNoTracking().Where(x => storedIds.Contains(x.Metric) && x.Date >= earliest && x.Date <= to).ToListAsync(ct);
+        var readings = storedIds.Count == 0 ? [] : await db.Metrics.AsNoTracking().Where(x => storedIds.Contains(x.Metric) && x.Date >= rollingFrom && x.Date <= to).ToListAsync(ct);
         if (definitions.Any(m => m.FromSleepWindow is not null))
-            readings.AddRange(Metrics.FromSleepWindows(definitions, await db.SleepWindows.AsNoTracking().Where(x => x.Date >= earliest && x.Date <= to).ToListAsync(ct), calendar));
+            readings.AddRange(Metrics.FromSleepWindows(definitions, await db.SleepWindows.AsNoTracking().Where(x => x.Date >= rollingFrom && x.Date <= to).ToListAsync(ct), calendar));
         var sports = definitions.Where(m => m.FromActivities is not null).Select(m => m.Sport).Distinct().ToList();
-        var runs = sports.Count == 0 ? [] : await db.Activities.AsNoTracking().Where(x => sports.Contains(x.Sport) && x.Date >= earliest && x.Date <= to).ToListAsync(ct);
+        var runs = sports.Count == 0 ? [] : await db.Activities.AsNoTracking().Where(x => sports.Contains(x.Sport) && x.Date >= rollingFrom && x.Date <= to).ToListAsync(ct);
         var byMetric = readings.ToLookup(x => x.Metric);
-        return new(from, to, bucket, compare?.From, compare?.To, definitions.Select(m =>
-        {
-            var points = Metrics.Aggregate(m, from, to, bucket, byMetric[m.Id], runs);
-            return new MetricSeries(m, points,
-                compare is { } c ? Metrics.Aggregate(m, c.From, c.To, bucket, byMetric[m.Id], runs) : [],
-                rolling is { } window ? Rolling(Metrics.Aggregate(m, rollingFrom, to, bucket, byMetric[m.Id], runs), window, rollingKind ?? RollingKind.Mean) : []);
-        }).ToList());
+        return new(from, to, bucket, definitions.Select(m => new MetricSeries(m,
+            Metrics.Aggregate(m, from, to, bucket, byMetric[m.Id], runs),
+            rolling is { } window ? Rolling(Metrics.Aggregate(m, rollingFrom, to, bucket, byMetric[m.Id], runs), window, rollingKind ?? RollingKind.Mean) : [])).ToList());
     }
     // Reduces each trailing window over the history before the range, then keeps only the range's own days.
     static List<Point> Rolling(List<Point> points, int window, RollingKind kind) =>

@@ -117,7 +117,6 @@ function Shell({
   const selection: Selection = {
     ...(invalidStart || invalidEnd ? emptyDates : dates),
     bucket,
-    comparison: "none",
   };
   const controlId = useId();
   const [overviewPeriod, setOverviewPeriod] = useState("fourWeeks");
