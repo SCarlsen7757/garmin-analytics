@@ -52,6 +52,9 @@ public sealed class DailyInsights(Analytics analytics)
             Distribution(first.Points, BinWidth(first.Metric)));
     }
 
+    // Each day's reading; a day the API sent twice keeps its first.
+    private static Dictionary<DateOnly, double?> ByDate(IEnumerable<Point> points) => points.GroupBy(p => p.Date).ToDictionary(g => g.Key, g => g.First().Value);
+
     private static bool Usable(double? value, out double v)
     {
         v = value ?? double.NaN;
@@ -69,7 +72,7 @@ public sealed class DailyInsights(Analytics analytics)
 
     public static List<DailyPair> PairReadings(IReadOnlyList<Point> first, IReadOnlyList<Point> second)
     {
-        var other = second.GroupBy(p => p.Date).ToDictionary(g => g.Key, g => g.First().Value);
+        var other = ByDate(second);
         return [.. first.Where(p => Usable(p.Value, out _) && Usable(other.GetValueOrDefault(p.Date), out _))
             .Select(p => new DailyPair(p.Date, p.Value!.Value, other[p.Date]!.Value))];
     }
@@ -77,7 +80,7 @@ public sealed class DailyInsights(Analytics analytics)
     // A reading paired with the second metric on the following day, such as today's stress and tomorrow's recovery.
     public static List<NextDayPair> PairNextDay(IReadOnlyList<Point> first, IReadOnlyList<Point> second)
     {
-        var following = second.GroupBy(p => p.Date).ToDictionary(g => g.Key, g => g.First().Value);
+        var following = ByDate(second);
         return [.. first.Where(p => Usable(p.Value, out _) && Usable(following.GetValueOrDefault(p.Date.AddDays(1)), out _))
             .Select(p => new NextDayPair(p.Date, p.Date.AddDays(1), p.Value!.Value, following[p.Date.AddDays(1)]!.Value))];
     }
@@ -85,7 +88,7 @@ public sealed class DailyInsights(Analytics analytics)
     // Daytime stress against minutes awake the night Garmin dates the following day.
     public static List<NextDayPair> StressBeforeSleep(IReadOnlyList<Point> stress, IReadOnlyList<Point> awake)
     {
-        var following = awake.GroupBy(p => p.Date).ToDictionary(g => g.Key, g => g.First().Value);
+        var following = ByDate(awake);
         return [.. stress.Where(p => Usable(p.Value, out var s) && s is >= 0 and <= 100
                 && Usable(following.GetValueOrDefault(p.Date.AddDays(1)), out var hours) && hours >= 0)
             .Select(p => new NextDayPair(p.Date, p.Date.AddDays(1), p.Value!.Value, following[p.Date.AddDays(1)]!.Value * 60))];
@@ -94,7 +97,7 @@ public sealed class DailyInsights(Analytics analytics)
     // Average stage hours and shares over nights where every stage was recorded.
     public static SleepComposition Composition(IReadOnlyList<List<Point>> stages)
     {
-        var maps = stages.Select(s => s.GroupBy(p => p.Date).ToDictionary(g => g.Key, g => g.First().Value)).ToList();
+        var maps = stages.Select(ByDate).ToList();
         var nights = (stages.FirstOrDefault() ?? []).Select(point => maps.Select(m => m.GetValueOrDefault(point.Date)).ToList())
             .Where(values => values.All(v => Usable(v, out var x) && x >= 0))
             .Select(values => values.Select(v => v!.Value).ToList())
@@ -113,7 +116,7 @@ public sealed class DailyInsights(Analytics analytics)
         {
             if (!Usable(p.Value, out var v) || v < 0)
                 continue;
-            var day = ((int)p.Date.DayOfWeek + 6) % 7;
+            var day = p.Date.MondayIndex;
             totals[day] += v;
             counts[day]++;
         }
@@ -125,8 +128,7 @@ public sealed class DailyInsights(Analytics analytics)
     // is daily living: resting burn while awake plus everyday movement.
     public static CalorieSplit CalorieSplit(IReadOnlyList<Point> total, IReadOnlyList<Point> resting, IReadOnlyList<Point> sleep, IReadOnlyList<Point> runs)
     {
-        static Dictionary<DateOnly, double?> Lookup(IEnumerable<Point> points) => points.GroupBy(p => p.Date).ToDictionary(g => g.Key, g => g.First().Value);
-        var (restingBy, sleepBy, runsBy) = (Lookup(resting), Lookup(sleep), Lookup(runs));
+        var (restingBy, sleepBy, runsBy) = (ByDate(resting), ByDate(sleep), ByDate(runs));
         var days = new List<double[]>();
         foreach (var p in total)
         {

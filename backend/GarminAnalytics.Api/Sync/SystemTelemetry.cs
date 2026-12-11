@@ -8,7 +8,7 @@ public sealed record RuntimeMetrics(DateTimeOffset StartedAt, double UptimeSecon
 // Only operational metadata is retained: never URLs, credentials or response bodies.
 public sealed class SystemTelemetry(TimeProvider time)
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly DateTimeOffset started = time.GetUtcNow();
     private DateTimeOffset? heartbeat;
     private long requests, failures, rateLimits;

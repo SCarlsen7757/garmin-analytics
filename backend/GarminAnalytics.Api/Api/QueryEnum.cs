@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.OpenApi;
 
@@ -25,10 +26,9 @@ public static class QueryEnumSchemas
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(QueryEnum<>))
         {
-            var names = (IEnumerable<string>)typeof(KebabCaseEnum<>).MakeGenericType(type.GetGenericArguments()).GetProperty(nameof(KebabCaseEnum<>.All))!.GetValue(null)!;
             schema.Type = Microsoft.OpenApi.JsonSchemaType.String;
             schema.Format = null;
-            schema.Enum = [.. names.Select(x => (JsonNode)JsonValue.Create(x))];
+            schema.Enum = [.. Enum.GetNames(type.GetGenericArguments()[0]).Select(x => (JsonNode)JsonValue.Create(JsonNamingPolicy.KebabCaseLower.ConvertName(x)))];
         }
         return Task.CompletedTask;
     });

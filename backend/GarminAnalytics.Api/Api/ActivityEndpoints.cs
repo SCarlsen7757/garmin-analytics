@@ -36,7 +36,7 @@ public static class ActivityEndpoints
         var samples = await db.ActivitySamples.AsNoTracking().Where(x => x.ActivityId == id).OrderBy(x => x.Index)
             .Select(x => new SampleDto(x.Timestamp, x.DistanceKm, x.HeartRate, x.Pace, x.ElevationM, x.Cadence)).ToListAsync(ct);
         var step = Math.Max(1, (int)Math.Ceiling(samples.Count / (double)MaxSamples));
-        var route = await RouteEndpoints.Shapes(db, routes.Value).Where(x => x.Id == id).FirstOrDefaultAsync(ct);
-        return TypedResults.Ok(new ActivityDetail(Metrics.Summary(run), laps, samples.Where((_, i) => i % step == 0 || i == samples.Count - 1).ToList(), RouteEndpoints.Shape(route)));
+        var route = await RouteQueries.Shapes(db, routes.Value).Where(x => x.Id == id).FirstOrDefaultAsync(ct);
+        return TypedResults.Ok(new ActivityDetail(Metrics.Summary(run), laps, samples.Where((_, i) => i % step == 0 || i == samples.Count - 1).ToList(), RouteQueries.Shape(route)));
     }
 }

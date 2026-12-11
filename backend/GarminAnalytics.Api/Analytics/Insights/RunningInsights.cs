@@ -51,7 +51,7 @@ public sealed class RunningInsights(AppDb db, LocalCalendar calendar)
         var counts = new int[7];
         foreach (var run in runs.Where(r => double.IsFinite(r.DurationSeconds) && r.DurationSeconds > 0))
         {
-            var day = ((int)run.Date.DayOfWeek + 6) % 7;
+            var day = run.Date.MondayIndex;
             seconds[day] += run.DurationSeconds;
             counts[day]++;
         }
