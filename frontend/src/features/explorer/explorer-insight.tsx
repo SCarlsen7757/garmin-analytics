@@ -4,9 +4,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type Schema } from "@/lib/api";
 import { queries } from "@/lib/queries";
 import { displayLabel } from "@/lib/format";
-import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
-import { number, readingPairs, Panel } from "@/components/insights/plot";
+import { Panel } from "@/components/insights/plot";
+import { number, readingPairs } from "@/components/insights/options";
 import { scatter, histogram } from "@/components/insights/charts";
 
 export function ExplorerInsight({
@@ -26,7 +26,6 @@ export function ExplorerInsight({
     placeholderData: keepPreviousData,
   });
   const chart = useMemo(() => {
-    const theme = chartTheme();
     const first = metrics[0];
     if (!first) return null;
     const data = result.data?.data ?? {};
@@ -42,7 +41,7 @@ export function ExplorerInsight({
           first.unit,
           first.displayKind,
           "days",
-          theme.blue,
+          "blue",
         ),
       };
     }
@@ -56,7 +55,7 @@ export function ExplorerInsight({
         pairs,
         `${first.label} (${first.unit})`,
         `${second.label} (${second.unit})`,
-        theme.primary,
+        "primary",
         {
           xFormat: (value) =>
             first.displayKind === "number" || first.displayKind === "hours"

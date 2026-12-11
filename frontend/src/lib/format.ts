@@ -1,4 +1,4 @@
-import type { DisplayKind } from "./api";
+import type { Bucket, DisplayKind } from "./api";
 import { dateLabel, daysBetween, monthLabel } from "./dates";
 
 // Every user-facing number, duration and time of day is formatted here, in British English.
@@ -17,6 +17,27 @@ export const shortWeekdays = weekdays.map((day) => day.slice(0, 3));
 // A share from 0 to 1 as a whole percentage, rounded down so unfinished work never reads 100%.
 export function percentLabel(share: number) {
   return `${Math.floor(Math.min(Math.max(share, 0), 1) * 100)}%`;
+}
+
+// A percentage from 0 to 100 with one decimal, such as a chart's share of a total: "42.5%".
+export function percentageLabel(percent: number) {
+  return `${percent.toFixed(1)}%`;
+}
+
+// A count with its noun: "1 run", "2 runs".
+export function countLabel(count: number, singular: string, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+// How often a grouping of readings occurs, to open a chart's subtitle: "Daily", "Weekly" or "Monthly".
+export function bucketLabel(bucket: Bucket) {
+  return { day: "Daily", week: "Weekly", month: "Monthly" }[bucket];
+}
+
+// The month of a column in a strip of weeks, shown only where it differs from the previous column's
+// month, so each label marks where a month starts.
+export function newMonthLabel(date: string, previous: string) {
+  return date.slice(0, 7) !== previous.slice(0, 7) ? monthLabel(date) : "";
 }
 
 export function formatNumber(value: number, maximumFractionDigits = 2) {

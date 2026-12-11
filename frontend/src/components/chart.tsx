@@ -12,6 +12,7 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 import { barSpacing, gapSegments, metricColor } from "@/lib/chart-data";
 import { chartTheme } from "@/lib/chart-theme";
+import { baseOption } from "@/lib/chart-options";
 import type { DisplayKind } from "@/lib/api";
 import {
   dateAxisLabeler,
@@ -114,11 +115,11 @@ export default function Chart({
     const timeAxis =
       type === "line" && labels.length > 0 && labels.every((l) => /^\d{4}-\d{2}-\d{2}/.test(l));
     const theme = chartTheme();
+    const base = baseOption(theme, prefersReducedMotion(), "axis");
     const options = {
-      animation: !prefersReducedMotion(),
-      animationDuration: prefersReducedMotion() ? 0 : 300,
+      ...base,
+      animationDuration: base.animation ? 300 : 0,
       color: [theme.primary, theme.sleep, theme.warn, theme.blue],
-      aria: { enabled: true, label: { enabled: false } },
       grid: { left: 48, right: units.length > 1 ? 55 : 20, top: 40, bottom: 57 },
       legend: {
         type: stacked ? "scroll" : "plain",
@@ -133,9 +134,7 @@ export default function Chart({
         textStyle: { color: theme.muted, fontFamily: "inherit", fontSize: theme.fontSize(11) },
       },
       tooltip: {
-        ...theme.tooltip,
-        trigger: "axis",
-        renderMode: "richText",
+        ...base.tooltip,
         valueFormatter: (v: number) => (typeof v === "number" ? v.toFixed(1) : "No reading"),
       },
       xAxis: timeAxis

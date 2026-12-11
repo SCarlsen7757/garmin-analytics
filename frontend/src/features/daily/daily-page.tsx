@@ -10,6 +10,7 @@ const HealthInsights = lazy(() =>
 );
 import { healthLayout, sleepLayout } from "./insight-layout";
 import { type Bucket } from "@/lib/api";
+import { bucketLabel } from "@/lib/format";
 import type { ChartType } from "@/components/chart";
 import RunningCalendar from "@/components/running-calendar";
 import { SeriesPanel } from "@/components/series-panel";
@@ -80,7 +81,7 @@ export const pageGroups: Record<
 export function measurementSubtitle(id: string, bucket: Bucket, rolling = false) {
   if (id === "light,deep,rem") return "";
   if (rolling && bucket === "day") return "Daily readings and 7-day average";
-  const period = bucket === "day" ? "Daily" : bucket === "week" ? "Weekly" : "Monthly";
+  const period = bucketLabel(bucket);
   if (id === "steps") return `${period} total steps`;
   if (bucket !== "day")
     return `${period} mean of ${id === "bodyBattery" ? "daily peaks" : "available observations"}`;

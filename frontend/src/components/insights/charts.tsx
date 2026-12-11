@@ -3,14 +3,19 @@ import type { DisplayKind } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
 import { displayLabel } from "@/lib/format";
 import { type Reading, type Pair } from "@/lib/insight-data";
-import { chartTheme } from "@/lib/chart-theme";
-import { Option, number, valueAxis, readingTable } from "@/components/insights/plot";
+import {
+  type PlotOption,
+  type ThemeColor,
+  number,
+  valueAxis,
+  readingTable,
+} from "@/components/insights/options";
 
 export function scatter(
   points: Pair[],
   xName: string,
   yName: string,
-  color: string,
+  color: ThemeColor,
   {
     xFormat = number,
     yFormat = number,
@@ -28,8 +33,7 @@ export function scatter(
     describe?: (date: string) => string;
   } = {},
 ) {
-  const theme = chartTheme();
-  const option: Option = {
+  const option: PlotOption = (theme) => ({
     ...(describe ? { tooltip: { confine: true } } : {}),
     xAxis: {
       ...valueAxis(xName, theme),
@@ -54,7 +58,7 @@ export function scatter(
       {
         type: "scatter",
         symbolSize: 7,
-        itemStyle: { color, opacity: 0.8 },
+        itemStyle: { color: theme[color], opacity: 0.8 },
         data: points.map((p) => [p.x, p.y, p.date, p.name ?? ""]),
         tooltip: {
           formatter: (params: unknown) => {
@@ -65,7 +69,7 @@ export function scatter(
         },
       },
     ],
-  };
+  });
   const count = points.length;
   return {
     option,
@@ -94,13 +98,12 @@ export function histogram(
   unit: string,
   display: DisplayKind,
   countUnit: string,
-  color: string,
+  color: ThemeColor,
 ) {
-  const theme = chartTheme();
   const format = (value: number) =>
     display === "number" || display === "hours" ? number(value) : displayLabel(value, display);
   const range = ({ from, to }: (typeof bins)[number]) => `${format(from)}–${format(to)}`;
-  const option: Option = {
+  const option: PlotOption = (theme) => ({
     xAxis: {
       type: "category",
       name: unit,
@@ -116,7 +119,7 @@ export function histogram(
         type: "bar",
         barCategoryGap: "12%",
         data: bins.map((b) => b.count),
-        itemStyle: { color, borderRadius: [2, 2, 0, 0] },
+        itemStyle: { color: theme[color], borderRadius: [2, 2, 0, 0] },
         tooltip: {
           formatter: (params: unknown) => {
             const p = params as { dataIndex: number; value: number };
@@ -126,7 +129,7 @@ export function histogram(
         },
       },
     ],
-  };
+  });
   return {
     option,
     hasData: bins.length > 0,

@@ -4,6 +4,7 @@ import { lazy, Suspense, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type Schema } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
+import { bucketLabel } from "@/lib/format";
 import { LoadingPanel } from "@/components/loading-panel";
 import type { Selection } from "@/lib/selection";
 import { SeriesPanel } from "@/components/series-panel";
@@ -133,7 +134,7 @@ export function Explorer({ selection }: { selection: Selection }) {
                 title={metric.label}
                 ids={metric.id}
                 selection={selection}
-                subtitle={`${selection.bucket === "day" ? "Daily" : selection.bucket === "week" ? "Weekly" : "Monthly"} ${metric.aggregation === "sum" ? "total" : metric.aggregation === "max" ? "maximum" : metric.aggregation === "weighted" ? "weighted average" : "mean of available observations"}`}
+                subtitle={`${bucketLabel(selection.bucket)} ${metric.aggregation === "sum" ? "total" : metric.aggregation === "max" ? "maximum" : metric.aggregation === "weighted" ? "weighted average" : "mean of available observations"}`}
                 type={
                   type === "auto"
                     ? metric.aggregation === "sum" || metric.aggregation === "max"

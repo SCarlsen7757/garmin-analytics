@@ -1,50 +1,46 @@
 import { type Schema } from "@/lib/api";
-import { chartTheme } from "@/lib/chart-theme";
-import { PlotOption, number } from "@/components/insights/plot";
+import { percentageLabel } from "@/lib/format";
+import {
+  type PlotOption,
+  sized,
+  number,
+  valueAxis,
+  clockwise,
+  radarSetup,
+} from "@/components/insights/options";
 
 export function calorieRadar(split: Schema<"CalorieSplit">) {
-  const theme = chartTheme();
   const labels = ["Sleep", "Daily living", "Activities"];
-  const color = theme.health;
   const peak = Math.min(100, Math.ceil((Math.max(...split.shares) + 5) / 10) * 10);
-  // ECharts lays axes counter-clockwise, so keep the labels in reading order clockwise.
-  const order = [0, 2, 1];
-  const option: PlotOption = (width) => ({
-    radar: {
-      center: ["50%", "52%"],
-      radius: Math.min(100, (width - 100) / 2),
-      startAngle: 90,
-      splitNumber: 4,
-      indicator: order.map((i) => ({ name: labels[i], min: 0, max: peak })),
-      axisName: { color: theme.muted, fontSize: theme.fontSize(11) },
-      axisNameGap: 10,
-      axisLine: { lineStyle: { color: theme.axis } },
-      splitLine: { lineStyle: { color: theme.grid } },
-      splitArea: { show: false },
-      axisLabel: { show: false },
-    },
-    tooltip: {
-      confine: true,
-      formatter: () =>
-        labels
-          .map(
+  const order = clockwise([0, 1, 2]);
+  const option = sized((theme, width) => {
+    const color = theme.health;
+    return {
+      ...radarSetup(theme, width, {
+        indicator: order.map((i) => ({ name: labels[i], min: 0, max: peak })),
+        tooltip: () =>
+          labels.map(
             (label, i) =>
-              `${label}: ${number(Math.round(split.kcal[i]))} kcal · ${split.shares[i].toFixed(1)}%`,
-          )
-          .join("\n"),
-    },
-    series: [
-      {
-        type: "radar",
-        name: "Share of calories burned",
-        symbol: "circle",
-        symbolSize: 5,
-        lineStyle: { color, width: 2 },
-        itemStyle: { color },
-        areaStyle: { color, opacity: 0.18 },
-        data: [{ name: "Share of calories burned", value: order.map((i) => split.shares[i]) }],
-      },
-    ],
+              `${label}: ${number(Math.round(split.kcal[i]))} kcal · ${percentageLabel(split.shares[i])}`,
+          ),
+        centerY: "52%",
+        maxRadius: 100,
+        padding: 100,
+        axisLabels: false,
+      }),
+      series: [
+        {
+          type: "radar",
+          name: "Share of calories burned",
+          symbol: "circle",
+          symbolSize: 5,
+          lineStyle: { color, width: 2 },
+          itemStyle: { color },
+          areaStyle: { color, opacity: 0.18 },
+          data: [{ name: "Share of calories burned", value: order.map((i) => split.shares[i]) }],
+        },
+      ],
+    };
   });
   return {
     option,
@@ -61,5 +57,46 @@ export function calorieRadar(split: Schema<"CalorieSplit">) {
       },
     ],
     summary: `Average energy use across ${split.count} days, divided into sleep, daily living and activities.`,
+  };
+}
+export function stepsByWeekday(steps: Schema<"WeekdayAverage">[]) {
+  const days = steps.reduce((sum, day) => sum + day.count, 0);
+  const option: PlotOption = (theme) => ({
+    xAxis: {
+      type: "category",
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: theme.axis } },
+      axisLabel: { color: theme.muted, fontSize: theme.fontSize(10) },
+      data: steps.map((day) => day.name),
+    },
+    yAxis: { ...valueAxis("steps / day", theme), min: 0 },
+    series: [
+      {
+        type: "bar",
+        barCategoryGap: "35%",
+        data: steps.map((day) => day.mean),
+        itemStyle: { color: theme.blue, borderRadius: [2, 2, 0, 0] },
+        tooltip: {
+          formatter: (params: unknown) => {
+            const { dataIndex } = params as { dataIndex: number };
+            const day = steps[dataIndex];
+            return `${day.name}: ${day.mean == null ? "No reading" : `${number(Math.round(day.mean))} steps/day on average`}\n${day.count} days`;
+          },
+        },
+      },
+    ],
+  });
+  return {
+    option,
+    hasData: steps.some((day) => day.count > 0),
+    subtitle: `${days} days`,
+    tables: [
+      {
+        rowHeader: "Weekday",
+        columns: [{ label: "Average steps (steps/day)" }, { label: "Recorded days (days)" }],
+        rows: steps.map((day) => ({ label: day.name, values: [day.mean, day.count] })),
+      },
+    ],
+    summary: `Average recorded steps by weekday across ${days} days.`,
   };
 }
