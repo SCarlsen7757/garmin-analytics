@@ -63,9 +63,9 @@ public sealed class SleepSource(GarminFetcher garmin, ImportStore store, ImportH
     {
         if (!DateOnly.TryParse(row.Text(DateField), out var date))
             return;
-        foreach (var (metric, field) in new[] { ("sleep", "sleepTimeSeconds"), ("deep", "deepSleepSeconds"), ("light", "lightSleepSeconds"), ("rem", "remSleepSeconds"), ("awake", "awakeSleepSeconds") })
+        foreach (var (metric, field) in new[] { (MetricIds.Sleep, "sleepTimeSeconds"), (MetricIds.Deep, "deepSleepSeconds"), (MetricIds.Light, "lightSleepSeconds"), (MetricIds.Rem, "remSleepSeconds"), (MetricIds.Awake, "awakeSleepSeconds") })
             await Store.Put(date, metric, row.Number(field) / 3600, ct);
-        await Store.Put(date, "sleepScore", row.Number("sleepScores", "overall", "value"), ct);
+        await Store.Put(date, MetricIds.SleepScore, row.Number("sleepScores", "overall", "value"), ct);
         await Store.SleepWindow(date, row.Timestamp("sleepStartTimestampGMT"), row.Timestamp("sleepEndTimestampGMT"), ct);
     }
 }
@@ -82,7 +82,7 @@ public sealed class HrvSource(GarminFetcher garmin, ImportStore store, ImportHis
     public override async Task MapAsync(JsonElement row, CancellationToken ct)
     {
         if (DateOnly.TryParse(row.Text(DateField), out var date))
-            await Store.Put(date, "hrv", row.Number("lastNightAvg"), ct);
+            await Store.Put(date, MetricIds.Hrv, row.Number("lastNightAvg"), ct);
     }
 }
 
@@ -98,7 +98,7 @@ public sealed class WeightSource(GarminFetcher garmin, ImportStore store, Import
     public override async Task MapAsync(JsonElement row, CancellationToken ct)
     {
         if (DateOnly.TryParse(row.Text(DateField), out var date))
-            await Store.Put(date, "weight", WeightKg(row.Number("latestWeight", "weight")), ct);
+            await Store.Put(date, MetricIds.Weight, WeightKg(row.Number("latestWeight", "weight")), ct);
     }
 
     // Live Personal API responses use grams despite Swagger describing kilograms.

@@ -18,6 +18,18 @@ const capabilityLabels: Record<string, string> = {
   runDetails: "Activity details",
 };
 
+type ServiceStatus = Schema<"ServiceState"> | Schema<"WorkerState">;
+const serviceLabels: Record<ServiceStatus, string> = {
+  online: "online",
+  connected: "connected",
+  unavailable: "unavailable",
+  starting: "starting",
+  "heartbeat-delayed": "heartbeat delayed",
+  unconfigured: "unconfigured",
+  disabled: "disabled",
+};
+const healthy = (status: ServiceStatus) => status === "online" || status === "connected";
+
 export default function SystemPage() {
   const timeZone = useTimeZone();
   const query = useQuery({
@@ -47,19 +59,20 @@ export default function SystemPage() {
   const capabilities = [...(sync.data?.capabilities ?? [])].sort(
     (a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name),
   );
-  const healthy = (status: string) => ["online", "connected"].includes(status);
   return (
     <>
       <ul className="system-services" role="list" aria-label="Service health">
-        {[
-          ["API", s.api],
-          ["Database", s.database],
-          ["Worker", s.worker],
-        ].map(([name, status]) => (
+        {(
+          [
+            ["API", s.api],
+            ["Database", s.database],
+            ["Worker", s.worker],
+          ] as const
+        ).map(([name, status]) => (
           <li className="system-service" key={name}>
             <span className={`status-dot ${healthy(status) ? "online" : ""}`} />
             <strong>{name}</strong>
-            <span>{status}</span>
+            <span>{serviceLabels[status]}</span>
           </li>
         ))}
         <li className="system-service">
@@ -122,7 +135,11 @@ export default function SystemPage() {
                   <th scope="row">All sources</th>
                   <td>
                     <SourceProgress
-                      status={s.checkpoints.every((c) => c.status === "complete") ? "complete" : ""}
+                      status={
+                        s.checkpoints.every((c) => c.status === "complete")
+                          ? "complete"
+                          : "in-progress"
+                      }
                       progress={s.importProgress}
                       label="All Garmin history imported"
                     />
@@ -223,7 +240,7 @@ function SourceProgress({
   progress,
   label,
 }: {
-  status: string;
+  status: Schema<"CheckpointState">;
   progress: number | null | undefined;
   label: string;
 }) {

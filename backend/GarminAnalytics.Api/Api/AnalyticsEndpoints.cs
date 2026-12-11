@@ -9,7 +9,7 @@ public static class AnalyticsEndpoints
         api.MapGet("/config", (LocalCalendar calendar) => new AppConfig(calendar.IanaId)).WithName("GetConfig");
         api.MapGet("/overview", async (Analytics a, CancellationToken ct) => await a.Overview(ct)).WithName("GetOverview");
         api.MapGet("/series", async (string metrics, DateOnly from, DateOnly to, Analytics a, CancellationToken ct, QueryEnum<Bucket>? bucket = null, int? rolling = null, QueryEnum<RollingKind>? rollingKind = null) =>
-            await a.Series(metrics, from, to, bucket?.Value ?? Bucket.Week, ct, rolling, rollingKind?.Value)).WithName("GetSeries").ProducesProblem(StatusCodes.Status400BadRequest);
+            await a.Series(Analytics.ParseMetrics(metrics), from, to, bucket?.Value ?? Bucket.Week, ct, rolling, rollingKind?.Value)).WithName("GetSeries").ProducesProblem(StatusCodes.Status400BadRequest);
         var insights = app.MapGroup("/api/insights").WithTags("Insights");
         insights.MapGet("/running", async (DateOnly from, DateOnly to, RunningInsights r, CancellationToken ct) =>
             await r.Running(from, to, ct)).WithName("GetRunningInsights").ProducesProblem(StatusCodes.Status400BadRequest);

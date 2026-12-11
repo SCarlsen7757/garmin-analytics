@@ -61,42 +61,42 @@ public sealed record MetricDefinition(string Id, string Label, string Unit, Metr
 public static class Metrics
 {
     public static readonly MetricDefinition[] All = [
-        Running("distance", "Running distance", "km", Aggregation.Sum, rs => rs.Sum(x => x.DistanceKm)),
-        Running("duration", "Time on feet", "h", Aggregation.Sum, rs => rs.Sum(x => x.DurationSeconds) / 3600, DisplayKind.Hours),
-        Running("elevation", "Elevation gain", "m", Aggregation.Sum, rs => rs.Any(x => x.ElevationM.HasValue) ? rs.Sum(x => x.ElevationM ?? 0) : null),
-        Running("runs", "Run frequency", "runs", Aggregation.Sum, rs => rs.Count),
-        Running("longest", "Longest run", "km", Aggregation.Max, rs => rs.Max(x => x.DistanceKm)),
+        Running(MetricIds.Distance, "Running distance", "km", Aggregation.Sum, rs => rs.Sum(x => x.DistanceKm)),
+        Running(MetricIds.Duration, "Time on feet", "h", Aggregation.Sum, rs => rs.Sum(x => x.DurationSeconds) / 3600, DisplayKind.Hours),
+        Running(MetricIds.Elevation, "Elevation gain", "m", Aggregation.Sum, rs => rs.Any(x => x.ElevationM.HasValue) ? rs.Sum(x => x.ElevationM ?? 0) : null),
+        Running(MetricIds.Runs, "Run frequency", "runs", Aggregation.Sum, rs => rs.Count),
+        Running(MetricIds.Longest, "Longest run", "km", Aggregation.Max, rs => rs.Max(x => x.DistanceKm)),
         // Distance-weighted: total time over total distance.
-        Running("pace", "Running pace", "min/km", Aggregation.Weighted, rs => Pace(rs.Sum(x => x.DistanceKm), rs.Sum(x => x.DurationSeconds)), DisplayKind.Pace),
+        Running(MetricIds.Pace, "Running pace", "min/km", Aggregation.Weighted, rs => Pace(rs.Sum(x => x.DistanceKm), rs.Sum(x => x.DurationSeconds)), DisplayKind.Pace),
         // Duration-weighted, over runs with heart rate data.
-        Running("runHr", "Running heart rate", "bpm", Aggregation.Weighted, rs =>
+        Running(MetricIds.RunHr, "Running heart rate", "bpm", Aggregation.Weighted, rs =>
         {
             var hr = rs.Where(x => x.AverageHr.HasValue && x.DurationSeconds > 0).ToList();
             return hr.Count > 0 ? hr.Sum(x => x.AverageHr!.Value * x.DurationSeconds) / hr.Sum(x => x.DurationSeconds) : null;
         }),
-        new("sleep", "Sleep duration", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
-        new("sleepScore", "Sleep score", "score", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Number),
-        new("deep", "Deep sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
-        new("light", "Light sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
-        new("rem", "REM sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
-        new("awake", "Awake during sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
-        new("bedtime", "Bedtime (hours after noon)", "h after noon", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.ClockTimeFromNoon)
+        new(MetricIds.Sleep, "Sleep duration", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
+        new(MetricIds.SleepScore, "Sleep score", "score", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Number),
+        new(MetricIds.Deep, "Deep sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
+        new(MetricIds.Light, "Light sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
+        new(MetricIds.Rem, "REM sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
+        new(MetricIds.Awake, "Awake during sleep", "h", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.Hours),
+        new(MetricIds.Bedtime, "Bedtime (hours after noon)", "h after noon", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.ClockTimeFromNoon)
         {
             FromSleepWindow = (w, calendar) => w.StartUtc is { } start ? (calendar.ToLocal(start).TimeOfDay.TotalHours + 12) % 24 : null
         },
-        new("wakeTime", "Wake time", "hour of day", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.ClockTime)
+        new(MetricIds.WakeTime, "Wake time", "hour of day", MetricGroup.Sleep, Aggregation.Mean, DisplayKind.ClockTime)
         {
             FromSleepWindow = (w, calendar) => w.EndUtc is { } end ? calendar.ToLocal(end).TimeOfDay.TotalHours : null
         },
-        new("restingHr", "Resting heart rate", "bpm", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
-        new("hrv", "Overnight HRV", "ms", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
-        new("stress", "Average stress", "score", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
-        new("bodyBattery", "Body Battery peak", "score", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
-        new("steps", "Steps", "steps", MetricGroup.Health, Aggregation.Sum, DisplayKind.Number),
-        new("weight", "Weight", "kg", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
-        new("calories", "Calories burned", "kcal", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
-        new("caloriesResting", "Resting calories", "kcal", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
-        Running("runCalories", "Calories from runs", "kcal", Aggregation.Sum, rs => rs.Any(x => x.Calories.HasValue) ? rs.Sum(x => x.Calories ?? 0) : null)
+        new(MetricIds.RestingHr, "Resting heart rate", "bpm", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
+        new(MetricIds.Hrv, "Overnight HRV", "ms", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
+        new(MetricIds.Stress, "Average stress", "score", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
+        new(MetricIds.BodyBattery, "Body Battery peak", "score", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
+        new(MetricIds.Steps, "Steps", "steps", MetricGroup.Health, Aggregation.Sum, DisplayKind.Number),
+        new(MetricIds.Weight, "Weight", "kg", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
+        new(MetricIds.Calories, "Calories burned", "kcal", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
+        new(MetricIds.CaloriesResting, "Resting calories", "kcal", MetricGroup.Health, Aggregation.Mean, DisplayKind.Number),
+        Running(MetricIds.RunCalories, "Calories from runs", "kcal", Aggregation.Sum, rs => rs.Any(x => x.Calories.HasValue) ? rs.Sum(x => x.Calories ?? 0) : null)
     ];
 
     private static MetricDefinition Running(string id, string label, string unit, Aggregation aggregation, Func<IReadOnlyList<Activity>, double?> reduce, DisplayKind display = DisplayKind.Number) =>

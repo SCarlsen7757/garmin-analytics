@@ -63,7 +63,7 @@ public sealed class ActivityListSource(string sport, GarminFetcher garmin, Impor
     }
 
     private Task Store(IEnumerable<JsonElement> rows, CancellationToken ct) =>
-        store.Rows(this, rows, row => Id(row) is { } id && row.Timestamp("startTimeGMT") is not null ? $"activity/{id}" : null, ct);
+        store.Rows(this, rows, row => Id(row) is { } id && row.Timestamp("startTimeGMT") is not null ? PayloadKeys.Activity(id) : null, ct);
 
     // The activity's own local date, or its start converted to the configured zone when Garmin sends no local time.
     private DateOnly? LocalDate(JsonElement row)
