@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { isRunId } from "@/lib/views";
 
 const maxBodyBytes = 1024;
 const timeoutMs = 30_000;
@@ -21,7 +22,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     !allowed.includes(path[0]) ||
     path.length > 2 ||
     (path.length === 2 &&
-      !(path[0] === "activities" && /^\d+$/.test(path[1])) &&
+      !(path[0] === "activities" && isRunId(path[1])) &&
       !(path[0] === "insights" && ["running", "streak", "daily", "explorer"].includes(path[1]))) ||
     (path[0] === "insights" && path.length !== 2)
   )

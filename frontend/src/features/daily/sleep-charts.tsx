@@ -1,7 +1,7 @@
 import * as echarts from "echarts/core";
 import { type CustomSeriesOption } from "echarts/charts";
 import { type Schema } from "@/lib/api";
-import { dateLabel } from "@/lib/dates";
+import { dateLabel, isValidDate, mondayIndex } from "@/lib/dates";
 import { displayLabel, shortWeekdays } from "@/lib/format";
 import { beeswarmOffsets, type Reading } from "@/lib/insight-data";
 import { chartTheme } from "@/lib/chart-theme";
@@ -131,14 +131,9 @@ export function sleepSpread(readings: Reading[]) {
   const days = shortWeekdays;
   const nights = readings.filter(
     (p): p is Reading & { value: number } =>
-      p.value != null &&
-      Number.isFinite(p.value) &&
-      p.value > 0 &&
-      Number.isFinite(new Date(`${p.date}T12:00:00Z`).getTime()),
+      p.value != null && Number.isFinite(p.value) && p.value > 0 && isValidDate(p.date),
   );
-  const groups = days.map((_, weekday) =>
-    nights.filter((p) => (new Date(`${p.date}T12:00:00Z`).getUTCDay() + 6) % 7 === weekday),
-  );
+  const groups = days.map((_, weekday) => nights.filter((p) => mondayIndex(p.date) === weekday));
   const maximum = Math.max(10, Math.ceil(Math.max(0, ...nights.map((p) => p.value))));
   const option: PlotOption = (width) => {
     const laneHeight = (400 - 20 - 45) / 7;

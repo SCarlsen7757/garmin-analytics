@@ -1,5 +1,5 @@
 import type { Bucket } from "@/lib/api";
-import { range } from "@/lib/dates";
+import { isValidDate, range, shift } from "@/lib/dates";
 import { emptyDates } from "@/lib/selection";
 
 export const rangePresets = [
@@ -57,9 +57,9 @@ export function filterGroup(page: string) {
       : undefined;
 }
 
+// A real "YYYY-MM-DD" date: not "2026-02-30", which Date would roll over into March.
 export function isCalendarDate(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isValidDate(value) && shift(value, 0) === value;
 }
 
 /**

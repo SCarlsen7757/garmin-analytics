@@ -2,7 +2,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useLayoutEffect, useState } from "react";
 import { queries } from "@/lib/queries";
-import { dateLabel, shift, weekStart } from "@/lib/dates";
+import { dateLabel, daysBetween, monthLabel, shift, weekStart } from "@/lib/dates";
 import { shortWeekdays, valueLabel } from "@/lib/format";
 import { moveInGrid } from "@/lib/grid-navigation";
 import { Button } from "@/components/ui/button";
@@ -78,11 +78,7 @@ export default function RunningCalendar({
   const from = year ? `${year}-01-01` : shift(end, -364);
   const to = lastDay < end ? lastDay : end;
   const start = weekStart(from);
-  const columns =
-    (new Date(`${weekStart(lastDay)}T12:00:00Z`).getTime() -
-      new Date(`${start}T12:00:00Z`).getTime()) /
-      (7 * 86400000) +
-    1;
+  const columns = daysBetween(start, weekStart(lastDay)) / 7 + 1;
   const years = Array.from(
     { length: Number(end.slice(0, 4)) - Number((earliest ?? end).slice(0, 4)) + 1 },
     (_, i) => String(Number(end.slice(0, 4)) - i),
@@ -230,17 +226,14 @@ export default function RunningCalendar({
                 const middle = shift(monday, 3);
                 const month = middle.slice(0, 7);
                 const previousMonth = shift(monday, -4).slice(0, 7);
-                const monthLabel =
+                const newMonth =
                   week > 0 && month !== previousMonth && middle <= lastDay
-                    ? new Date(middle + "T12:00:00Z").toLocaleDateString("en-GB", {
-                        month: "short",
-                        timeZone: "UTC",
-                      })
+                    ? monthLabel(middle)
                     : "";
                 return (
                   <div className="calendar-week" key={monday}>
                     <span className="calendar-month-label" aria-hidden="true">
-                      {monthLabel}
+                      {newMonth}
                     </span>
                     {Array.from({ length: 7 }, (_, day) => {
                       const date = shift(monday, day);

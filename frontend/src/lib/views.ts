@@ -8,6 +8,8 @@ export const navViewTitles = {
 } as const;
 
 export const runListId = "runs";
+/** A run's id in a URL: Garmin's numeric activity id. */
+export const isRunId = (id: string) => /^\d+$/.test(id);
 
 export function getViewTitle(page: string, activityId?: string): string {
   if (page === "running" && activityId) {
@@ -24,7 +26,7 @@ export function parseView(pathname: string): { page: string; activityId?: string
   if (rest.length) return { page: "not-found" };
   if (activityId === undefined)
     return Object.hasOwn(navViewTitles, page) ? { page } : { page: "not-found" };
-  return page === "running" && (activityId === runListId || /^\d+$/.test(activityId))
+  return page === "running" && (activityId === runListId || isRunId(activityId))
     ? { page, activityId }
     : { page: "not-found" };
 }

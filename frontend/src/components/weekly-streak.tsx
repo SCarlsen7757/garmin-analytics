@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
 import { queries } from "@/lib/queries";
-import { dateLabel, shift, weekStart } from "@/lib/dates";
+import { dateLabel, monthLabel, shift, weekStart } from "@/lib/dates";
 import { moveInGrid } from "@/lib/grid-navigation";
 import { useFitColumns } from "@/lib/use-fit-columns";
 import { Button } from "@/components/ui/button";
@@ -37,14 +37,9 @@ export default function WeeklyStreak({ end }: { end: string }) {
   };
   const weeks = Array.from({ length: columns }, (_, i) => {
     const date = shift(visibleStart, i * 7);
-    const monthLabel =
-      i === 0 || date.slice(0, 7) !== shift(date, -7).slice(0, 7)
-        ? new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", {
-            month: "short",
-            timeZone: "UTC",
-          })
-        : "";
-    return { date, monthLabel };
+    const newMonth =
+      i === 0 || date.slice(0, 7) !== shift(date, -7).slice(0, 7) ? monthLabel(date) : "";
+    return { date, newMonth };
   });
   const tabDate = active >= visibleStart && active <= current ? active : current;
   const gridTemplateColumns = `repeat(${columns}, minmax(${MIN_CELL}px, 1fr))`;
@@ -97,10 +92,10 @@ export default function WeeklyStreak({ end }: { end: string }) {
             onKeyDown={(event) => moveInGrid(event, { ArrowLeft: -1, ArrowRight: 1 })}
           >
             <div className="calendar-week">
-              {weeks.map(({ date, monthLabel }) => (
+              {weeks.map(({ date, newMonth }) => (
                 <Fragment key={date}>
                   <span className="calendar-month-label" aria-hidden="true">
-                    {monthLabel}
+                    {newMonth}
                   </span>
                   <div className="calendar-cell">
                     <button
