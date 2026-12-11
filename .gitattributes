@@ -1,0 +1,3 @@
+# Store text with LF and check it out with LF on every platform, whatever core.autocrlf says,
+# so formatters, Docker builds and CI see the same bytes.
+* text=auto eol=lf
