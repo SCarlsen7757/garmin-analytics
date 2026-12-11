@@ -23,7 +23,10 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     path.length > 2 ||
     (path.length === 2 &&
       !(path[0] === "activities" && isRunId(path[1])) &&
-      !(path[0] === "insights" && ["running", "streak", "daily", "explorer"].includes(path[1]))) ||
+      !(
+        path[0] === "insights" &&
+        ["running", "streak", "sleep", "health", "explorer"].includes(path[1])
+      )) ||
     (path[0] === "insights" && path.length !== 2)
   )
     return new Response(null, { status: 404 });
