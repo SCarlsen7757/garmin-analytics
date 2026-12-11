@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import * as echarts from "echarts/core";
 import { barSpacing } from "@/lib/chart-data";
 import { Button } from "./ui/button";
@@ -18,10 +18,7 @@ export function useECharts(
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const refitRef = useRef<() => void>(() => {});
-  const disposed = useRef(onDispose);
-  useEffect(() => {
-    disposed.current = onDispose;
-  });
+  const disposed = useEffectEvent(() => onDispose?.());
   useEffect(() => {
     if (!ref.current || !active) return;
     const chart = echarts.init(ref.current);
@@ -36,7 +33,7 @@ export function useECharts(
       observer.disconnect();
       chart.dispose();
       chartRef.current = null;
-      disposed.current?.();
+      disposed();
     };
   }, [active, refitOnZoom]);
   return { ref, chartRef, refitRef } as {

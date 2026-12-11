@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { displayLabel } from "@/lib/format";
 import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
@@ -17,16 +17,14 @@ import {
 
 export function RunningInsights({
   selection,
-  view = "all",
+  view,
 }: {
   selection: InsightSelection;
-  view?: RunningView;
+  view: RunningView;
 }) {
   // The backend pairs each run's readings and groups start times in the configured zone.
   const result = useQuery({
-    queryKey: ["series", "running-insights", selection.from, selection.to],
-    queryFn: ({ signal }) =>
-      unwrap(api.GET("/api/insights/running", { signal, params: { query: selection } })),
+    ...queries.runningInsights({ from: selection.from, to: selection.to }),
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {
@@ -72,29 +70,25 @@ export function RunningInsights({
   }, [result.data]);
   return (
     <>
-      {view !== "run-lengths" && view !== "patterns" && (
-        <Panel
-          title="Pace vs heart rate"
-          subtitle={charts.paceSubtitle}
-          result={result}
-          {...charts.scatter}
-        />
-      )}
-      {view !== "pace" && view !== "patterns" && (
-        <Panel
-          title="Run length spread"
-          subtitle={charts.lengthSubtitle}
-          result={result}
-          {...charts.distance}
-        />
-      )}
-      {(view === "all" || view === "individual") && (
+      {view === "individual" && (
         <>
+          <Panel
+            title="Pace vs heart rate"
+            subtitle={charts.paceSubtitle}
+            result={result}
+            {...charts.scatter}
+          />
+          <Panel
+            title="Run length spread"
+            subtitle={charts.lengthSubtitle}
+            result={result}
+            {...charts.distance}
+          />
           <Panel title="Distance vs pace" result={result} {...charts.distancePace} />
           <Panel title="Climbing per kilometre vs pace" result={result} {...charts.climbingPace} />
         </>
       )}
-      {(view === "all" || view === "patterns") && (
+      {view === "patterns" && (
         <>
           <Panel title="Weekly running rhythm" result={result} {...charts.rhythm} />
           <Panel title="When you start running" result={result} {...charts.startTime} />

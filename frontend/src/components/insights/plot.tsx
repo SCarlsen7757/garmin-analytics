@@ -17,7 +17,7 @@ import { shift } from "@/lib/dates";
 import { displayLabel, formatNumber } from "@/lib/format";
 import { type Reading } from "@/lib/insight-data";
 import { chartTheme } from "@/lib/chart-theme";
-import { ChartFigure, type ChartTable } from "@/components/chart";
+import { ChartFigure, type ChartTable } from "@/components/chart-figure";
 import { ChartError, fitBars, prefersReducedMotion, useECharts } from "@/components/echart";
 echarts.use([
   BarChart,

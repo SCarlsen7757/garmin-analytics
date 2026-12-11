@@ -1,4 +1,6 @@
 import type { Bucket } from "@/lib/api";
+import { isValidDate, range, shift } from "@/lib/dates";
+import { emptyDates } from "@/lib/selection";
 
 export const rangePresets = [
   ["week", "This week"],
@@ -9,18 +11,21 @@ export const rangePresets = [
   ["all", "All history"],
   ["custom", "Custom range"],
 ] as const;
+export type Preset = (typeof rangePresets)[number][0];
 const buckets: readonly string[] = ["day", "week", "month"];
-const defaultPreset = "quarter";
+const defaultPreset: Preset = "quarter";
+const isPreset = (value: string | null): value is Preset =>
+  rangePresets.some(([id]) => id === value);
 
 /** The date filters a page keeps in its URL: a range preset, the dates of a custom range, and the grouping. */
-export type Filters = { preset: string; from: string; to: string; bucket: Bucket };
+export type Filters = { preset: Preset; from: string; to: string; bucket: Bucket };
 
 export function readFilters(
   params: { get(name: string): string | null },
   defaultBucket: Bucket,
 ): Filters {
   const range = params.get("range");
-  const preset = rangePresets.some(([id]) => id === range) ? range! : defaultPreset;
+  const preset = isPreset(range) ? range : defaultPreset;
   const bucket = params.get("bucket");
   return {
     preset,
@@ -41,4 +46,60 @@ export function filterQuery(filters: Filters, defaultBucket: Bucket) {
   if (filters.bucket !== defaultBucket) query.set("bucket", filters.bucket);
   const text = query.toString();
   return text ? `?${text}` : "";
+}
+
+/** Sleep, Health and Explorer share their filters; Running and the run list share theirs. */
+export function filterGroup(page: string) {
+  return page === "running"
+    ? "running"
+    : ["sleep", "health", "explorer"].includes(page)
+      ? "daily"
+      : undefined;
+}
+
+// A real "YYYY-MM-DD" date: not "2026-02-30", which Date would roll over into March.
+export function isCalendarDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isValidDate(value) && shift(value, 0) === value;
+}
+
+/**
+ * The dates a page shows for its filters. A preset needs today (`end`) to resolve; a custom range keeps the dates
+ * as typed, and `valid` is empty while either is not a date or they are reversed, so charts wait for a fix.
+ */
+export function resolveRange(filters: Filters, end?: string, earliest?: string | null) {
+  const dates =
+    filters.preset === "custom"
+      ? { from: filters.from, to: filters.to }
+      : end
+        ? range(filters.preset, end, earliest)
+        : emptyDates;
+  const hasStart = isCalendarDate(dates.from);
+  const hasEnd = isCalendarDate(dates.to);
+  const reversed = hasStart && hasEnd && dates.from > dates.to;
+  const invalidStart = filters.preset === "custom" && (!hasStart || reversed);
+  const invalidEnd = filters.preset === "custom" && (!hasEnd || reversed);
+  return {
+    dates,
+    invalidStart,
+    invalidEnd,
+    valid: invalidStart || invalidEnd ? emptyDates : dates,
+  };
+}
+
+/** The Overview's own period, kept in its URL like the other pages' filters. */
+export const overviewPeriods = rangePresets.filter(([id]) =>
+  ["fourWeeks", "quarter", "year"].includes(id),
+);
+export type OverviewPeriod = "fourWeeks" | "quarter" | "year";
+const defaultOverviewPeriod: OverviewPeriod = "fourWeeks";
+
+export function readOverviewPeriod(params: { get(name: string): string | null }): OverviewPeriod {
+  const value = params.get("range");
+  return overviewPeriods.some(([id]) => id === value)
+    ? (value as OverviewPeriod)
+    : defaultOverviewPeriod;
+}
+
+export function overviewQuery(period: OverviewPeriod) {
+  return period === defaultOverviewPeriod ? "" : `?range=${period}`;
 }

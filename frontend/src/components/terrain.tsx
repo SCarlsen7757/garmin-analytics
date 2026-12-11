@@ -1,10 +1,10 @@
 "use client";
 import { terrainSpline } from "@/lib/terrain-spline";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { Info } from "lucide-react";
-import { api, unwrap } from "@/lib/api";
-import type { DisplayKind } from "@/lib/api";
+import { queries } from "@/lib/queries";
+import type { DisplayKind, Schema } from "@/lib/api";
 import { displayLabel, showsUnit } from "@/lib/format";
 
 type Point = { date: string; value?: number | null };
@@ -79,11 +79,6 @@ export function terrainPaths(grid: number[][]) {
     paths.push(terrainSpline(segments));
   }
   return paths;
-}
-
-export function terrainContours(points: Point[]) {
-  const { grid, peaks } = terrainField(points);
-  return { paths: terrainPaths(grid), peaks };
 }
 
 const MORPH_MS = 700;
@@ -192,6 +187,20 @@ function TerrainInfo() {
   );
 }
 
+// The tile's two series requests as one result. A stable function, so TanStack Query reuses the combined result
+// while neither request changes.
+function bothSeries(results: UseQueryResult<Schema<"SeriesResponse">>[]) {
+  return {
+    data: results.every((r) => r.data)
+      ? { series: results.flatMap((r) => r.data?.series ?? []) }
+      : undefined,
+    isLoading: results.some((r) => r.isLoading),
+    isPlaceholderData: results.some((r) => r.isPlaceholderData),
+    isError: results.some((r) => r.isError),
+    refetch: () => results.forEach((r) => void r.refetch()),
+  };
+}
+
 export default function TerrainSummary({
   from,
   to,
@@ -205,22 +214,12 @@ export default function TerrainSummary({
   /** A control for the tile's top-right corner, beside the info button, such as the period select. */
   control?: React.ReactNode;
 }) {
-  const result = useQuery({
-    queryKey: ["series", "terrain", from, to],
-    queryFn: async ({ signal }) => {
-      const results = await Promise.all(
-        ["distance,runs", "duration,elevation"].map((metrics) =>
-          unwrap(
-            api.GET("/api/series", {
-              signal,
-              params: { query: { metrics, from, to, bucket: "week" } },
-            }),
-          ),
-        ),
-      );
-      return { series: results.flatMap((response) => response.series) };
-    },
-    placeholderData: keepPreviousData,
+  const result = useQueries({
+    queries: ["distance,runs", "duration,elevation"].map((metrics) => ({
+      ...queries.series({ metrics, from, to, bucket: "week" }),
+      placeholderData: keepPreviousData,
+    })),
+    combine: bothSeries,
   });
   const distance = result.data?.series.find((s) => s.metric.id === "distance")?.points ?? [];
   return (

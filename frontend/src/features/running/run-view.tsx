@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useId } from "react";
-import { Footprints, Heart, TrendingUp } from "lucide-react";
+import { ChevronLeft, Footprints, Heart, TrendingUp } from "lucide-react";
 import { type DisplayKind } from "@/lib/api";
-import { displayLabel, durationLabel, valueLabel } from "@/lib/format";
+import { dateLabel } from "@/lib/dates";
+import { displayLabel, durationLabel, timeOfDay, valueLabel } from "@/lib/format";
+import { useDashboard } from "@/features/shell/dashboard-context";
 import type { ChartSeries } from "@/components/chart";
 import { Chart } from "@/components/dynamic-chart";
-import { Stat } from "@/features/overview/home";
+import { Stat } from "@/components/stat";
 import { useRun } from "@/features/running/use-run";
 import { routePath, type RouteShape } from "@/lib/route-layout";
 
@@ -66,14 +68,37 @@ function RunOutline({ route }: { route: RouteShape }) {
     </figure>
   );
 }
+// The run's name and when it started, with the way back to the Running page and its last filters.
+function RunHeading({ run }: { run?: { name: string; date: string; startedAt: string } }) {
+  const { runningHref, timeZone } = useDashboard();
+  return (
+    <div className="page-heading">
+      <Link className="header-back" href={runningHref} aria-label="Running" title="Running">
+        <ChevronLeft size={18} />
+      </Link>
+      <div className="page-heading-title">
+        <h1 className="header-title">{run?.name ?? "Run details"}</h1>
+        {run && (
+          <p className="header-subtitle">
+            {dateLabel(run.date)} · {timeOfDay(run.startedAt, timeZone)}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function RunView({ id }: { id: string }) {
   const run = useRun(id);
   const captionId = useId();
   if (run.isError)
     return (
-      <div className="notice">
-        This run could not be loaded. <Link href="/running">Running</Link>
-      </div>
+      <>
+        <RunHeading />
+        <div className="notice">
+          This run could not be loaded. <Link href="/running">Running</Link>
+        </div>
+      </>
     );
   const data = run.data;
   const r = data?.activity;
@@ -121,6 +146,7 @@ export function RunView({ id }: { id: string }) {
   const outline = data?.route ?? undefined;
   return (
     <>
+      <RunHeading run={r} />
       <div className={outline ? "run-summary" : undefined}>
         <div className="stat-grid">
           <Stat

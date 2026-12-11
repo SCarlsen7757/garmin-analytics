@@ -1,7 +1,8 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { api, unwrap, type Schema } from "@/lib/api";
+import { type Schema } from "@/lib/api";
+import { queries, requestSync } from "@/lib/queries";
 import { useTimeZone, zoneLabel } from "@/lib/time-zone";
 import { elapsedLabel, formatNumber, timestampLabel } from "@/lib/format";
 import { ImportProgress } from "@/components/import-progress";
@@ -32,16 +33,8 @@ const healthy = (status: ServiceStatus) => status === "online" || status === "co
 
 export default function SystemPage() {
   const timeZone = useTimeZone();
-  const query = useQuery({
-    queryKey: ["system"],
-    queryFn: () => unwrap(api.GET("/api/system")),
-    refetchInterval: 5000,
-  });
-  const sync = useQuery({
-    queryKey: ["sync"],
-    queryFn: () => unwrap(api.GET("/api/sync")),
-    refetchInterval: 10000,
-  });
+  const query = useQuery(queries.system());
+  const sync = useQuery(queries.sync());
   if (query.isError && !query.data)
     return (
       <div className="notice" role="alert">
@@ -207,10 +200,7 @@ export default function SystemPage() {
  */
 function SyncNow({ status }: { status?: Schema<"SyncStatus"> }) {
   const client = useQueryClient();
-  const sync = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/sync", { body: { ifStale: false } })),
-    onSettled: () => client.invalidateQueries({ queryKey: ["sync"] }),
-  });
+  const sync = useMutation(requestSync(client));
   const busy = sync.isPending || !!status?.busy;
   const configured = !!status?.configured;
   return (
@@ -223,7 +213,7 @@ function SyncNow({ status }: { status?: Schema<"SyncStatus"> }) {
       <Button
         variant="outline"
         size="sm"
-        onClick={() => sync.mutate()}
+        onClick={() => sync.mutate(false)}
         disabled={busy || !configured}
         title={configured ? undefined : "Add your Garmin API key to sync"}
       >

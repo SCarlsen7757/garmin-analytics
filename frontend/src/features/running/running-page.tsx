@@ -89,7 +89,7 @@ export function RunningPage() {
               <p>Each dot is one run in the selected period, regardless of the grouping above.</p>
             </div>
             <div className="two-col">
-              <InsightGroup heights={[280, 280, 280, 280]} selection={selection}>
+              <InsightGroup panels={4} selection={selection}>
                 <RunningInsights selection={selection} view="individual" />
               </InsightGroup>
             </div>
@@ -100,7 +100,7 @@ export function RunningPage() {
               <p>Weekday and start-time patterns across all runs in the selected date range.</p>
             </div>
             <div className="two-col">
-              <InsightGroup heights={[280, 280]} selection={selection}>
+              <InsightGroup panels={2} selection={selection}>
                 <RunningInsights selection={selection} view="patterns" />
               </InsightGroup>
             </div>

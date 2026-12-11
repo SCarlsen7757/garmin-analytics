@@ -1,5 +1,5 @@
 import type { DisplayKind } from "./api";
-import { dateLabel } from "./dates";
+import { dateLabel, daysBetween, monthLabel } from "./dates";
 
 // Every user-facing number, duration and time of day is formatted here, in British English.
 
@@ -101,7 +101,6 @@ export function timestampLabel(value: string | null | undefined, timeZone?: stri
 }
 
 const isoDate = /^\d{4}-\d{2}-\d{2}/;
-const dayMs = 24 * 60 * 60 * 1000;
 
 // Whether dated labels run for more than a year (the one-year period stays within it), so month
 // and day alone would repeat across years.
@@ -115,7 +114,7 @@ export function spansYears(dates: string[]) {
     if (!last || day > last) last = day;
   }
   if (!first || !last) return false;
-  return Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`) > 366 * dayMs;
+  return daysBetween(first, last) > 366;
 }
 
 // Labels for a category axis of dates. Up to a year they read "03-14", as before. Longer axes
@@ -127,13 +126,7 @@ export function dateAxisLabeler(labels: string[]) {
   return (label: string) => {
     if (!isoDate.test(label)) return label;
     if (!long) return label.slice(5, 10);
-    return monthly
-      ? new Date(`${label.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", {
-          month: "short",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : dateLabel(label);
+    return monthly ? monthLabel(label, true) : dateLabel(label);
   };
 }
 

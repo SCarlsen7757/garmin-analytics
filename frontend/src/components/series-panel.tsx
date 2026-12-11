@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
-import { api, unwrap } from "@/lib/api";
+import { queries } from "@/lib/queries";
 import { ChartError } from "@/components/echart";
 import type { ChartSeries, ChartType } from "@/components/chart";
 import { completeStacks } from "@/lib/chart-data";
@@ -46,15 +46,8 @@ export function SeriesPanel({
   // The backend adds the 7-day average, which needs daily readings on a line chart.
   const smooth = rolling && selection.bucket === "day" && type === "line";
   const result = useQuery({
-    queryKey: ["series", ids, selection, smooth],
+    ...queries.series({ metrics: ids, ...selection, ...(smooth ? { rolling: 7 } : {}) }),
     enabled: !!selection.from && !!selection.to,
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/api/series", {
-          signal,
-          params: { query: { metrics: ids, ...selection, ...(smooth ? { rolling: 7 } : {}) } },
-        }),
-      ),
     // Keep the current chart on screen while a new period loads so it can animate across.
     placeholderData: keepPreviousData,
   });

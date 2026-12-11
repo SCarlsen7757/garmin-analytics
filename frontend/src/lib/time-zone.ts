@@ -1,13 +1,8 @@
-"use client";
 import { useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "./api";
+import { queries } from "./queries";
 
 export function useTimeZoneConfig() {
-  return useQuery({
-    queryKey: ["config"],
-    queryFn: () => unwrap(api.GET("/api/config")),
-    staleTime: Infinity,
-  });
+  return useQuery(queries.config());
 }
 
 /* The backend's TZ decides calendar days, so clock times are shown in that zone too.

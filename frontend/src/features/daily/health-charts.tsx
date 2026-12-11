@@ -1,4 +1,3 @@
-"use client";
 import { type Schema } from "@/lib/api";
 import { chartTheme } from "@/lib/chart-theme";
 import { PlotOption, number } from "@/components/insights/plot";

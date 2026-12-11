@@ -1,5 +1,3 @@
-"use client";
-
 export function LoadingPanel({
   height = 280,
   wide = false,

@@ -2,56 +2,14 @@
 import { useId } from "react";
 import { useDashboard } from "@/features/shell/dashboard-context";
 import { Activity, Footprints, Heart, Moon } from "lucide-react";
-import { type DisplayKind, type Schema } from "@/lib/api";
+import { type Schema } from "@/lib/api";
 import { range } from "@/lib/dates";
-import { displayLabel, showsUnit } from "@/lib/format";
 import WeeklyStreak from "@/components/weekly-streak";
 import TerrainSummary from "@/components/terrain";
-import StatTrend from "@/components/stat-trend";
+import { Stat } from "@/components/stat";
 import { emptyDates } from "@/lib/selection";
-import { rangePresets } from "@/lib/filters";
+import { overviewPeriods, rangePresets, type OverviewPeriod } from "@/lib/filters";
 import { SeriesPanel } from "@/components/series-panel";
-
-export function Stat({
-  label,
-  value,
-  unit,
-  display = "number",
-  note,
-  icon: Icon = Activity,
-  tone = "green",
-  trend,
-}: {
-  label: string;
-  value?: number | null;
-  unit: string;
-  display?: DisplayKind;
-  note?: string;
-  icon?: typeof Activity;
-  tone?: string;
-  trend?: { metric: string; end?: string; rollingTotal?: number };
-}) {
-  return (
-    <div className="stat-card">
-      {trend && <StatTrend {...trend} tone={tone} />}
-      <span className={`stat-icon ${tone}`} aria-hidden="true">
-        <Icon size={20} />
-      </span>
-      {/* The value shows above its label, while the DOM keeps the label first. */}
-      <div className="stat-body">
-        <div className="stat-label">{label}</div>
-        <div className="stat-value">
-          {displayLabel(value, display, unit)}
-          {showsUnit(display) && <small>{unit}</small>}
-        </div>
-        {note && <div className="stat-note">{note}</div>}
-      </div>
-    </div>
-  );
-}
-const overviewPeriods = rangePresets.filter(([id]) =>
-  ["fourWeeks", "quarter", "year"].includes(id),
-);
 
 export function Home({
   overview,
@@ -59,8 +17,8 @@ export function Home({
   onPeriod,
 }: {
   overview?: Schema<"Overview">;
-  period: string;
-  onPeriod: (period: string) => void;
+  period: OverviewPeriod;
+  onPeriod: (period: OverviewPeriod) => void;
 }) {
   const controlId = useId();
   const latest = overview?.latest;
@@ -73,7 +31,11 @@ export function Home({
       <label className="visually-hidden" htmlFor={`${controlId}-period`}>
         Overview period
       </label>
-      <select id={`${controlId}-period`} value={period} onChange={(e) => onPeriod(e.target.value)}>
+      <select
+        id={`${controlId}-period`}
+        value={period}
+        onChange={(e) => onPeriod(e.target.value as OverviewPeriod)}
+      >
         {overviewPeriods.map(([value, label]) => (
           <option key={value} value={value}>
             {label}
