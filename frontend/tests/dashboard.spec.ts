@@ -115,7 +115,7 @@ test("an import in progress refreshes charts about once a minute", async ({ page
     expect(refreshed[i] - refreshed[i - 1]).toBeGreaterThanOrEqual(6);
 });
 
-test("import progress shows in the header between syncs and per source on System", async ({
+test("import progress shows in the banner between syncs and per source on System", async ({
   page,
   request,
 }) => {
@@ -142,9 +142,17 @@ test("import progress shows in the header between syncs and per source on System
         }),
   );
   await page.goto("/");
-  const health = page.getByRole("status").filter({ hasText: "Importing your Garmin history" });
-  await expect(health).toContainText("Importing history back to 1 Jan 2015.");
-  await expect(health).toContainText("42%");
+  // The announcer speaks the condition once; the banner shows it with the progress.
+  const announced = page.getByRole("status").filter({ hasText: "Importing your Garmin history" });
+  await expect(announced).toContainText("Importing history back to 1 Jan 2015.");
+  const banner = page.locator('.status-banner[data-severity="info"]');
+  await expect(banner).toContainText("Importing history back to 1 Jan 2015.");
+  await expect(banner).toContainText("Unavailable from Garmin: weight.");
+  await expect(banner).toContainText("42%");
+  await expect(banner.getByRole("link", { name: "See data availability" })).toHaveAttribute(
+    "href",
+    "/system#data-availability",
+  );
   await expect(page.getByRole("progressbar", { name: "Garmin history imported" })).toHaveAttribute(
     "value",
     "0.426",
@@ -409,4 +417,95 @@ test("API rejects invalid ranges and cross-site mutations", async ({ request }) 
     ).status(),
   ).toBe(403);
   expect((await request.post("/api/sync", { data: { ifStale: true } })).status()).toBe(200);
+});
+
+const healthySync = () => ({
+  configured: true,
+  lastSuccess: new Date().toISOString(),
+  phase: "Idle",
+  error: null,
+  busy: false,
+  historyComplete: true,
+  historyStart: "2015-01-01",
+  progress: null,
+  backfill: [],
+  capabilities: [],
+});
+
+test("an unreachable service raises an error banner whose Retry reads the status again", async ({
+  page,
+}) => {
+  let failing = true;
+  let gets = 0;
+  await page.route("**/api/sync", (route) => {
+    if (route.request().method() !== "GET") return route.fulfill({ status: 202, json: {} });
+    gets++;
+    return failing
+      ? route.fulfill({ status: 503, json: { detail: "Unavailable" } })
+      : route.fulfill({ json: healthySync() });
+  });
+  await page.goto("/");
+  const banner = page.locator('.status-banner[data-severity="error"]');
+  await expect(banner).toContainText("Can't reach the analytics service", { timeout: 15000 });
+  await expect(page.getByRole("alert").filter({ hasText: "Can't reach" })).toHaveCount(1);
+  await expect(page.locator(".page-topbar .status-banner")).toHaveCount(0);
+  failing = false;
+  const before = gets;
+  await banner.getByRole("button", { name: "Retry" }).click();
+  await expect.poll(() => gets).toBeGreaterThan(before);
+  await expect(page.locator(".status-banner")).toHaveCount(0);
+});
+
+test("a failed sync job offers Retry sync, which requests a sync now", async ({ page }) => {
+  const posts: unknown[] = [];
+  await page.route("**/api/sync", (route) => {
+    if (route.request().method() !== "GET") {
+      posts.push(route.request().postDataJSON());
+      return route.fulfill({ status: 202, json: {} });
+    }
+    return route.fulfill({
+      json: { ...healthySync(), error: "Garmin rejected the API key. ".repeat(6).trim() },
+    });
+  });
+  await page.goto("/");
+  const banner = page.locator('.status-banner[data-severity="error"]');
+  await expect(banner).toContainText("Garmin sync failed");
+  await expect(page.getByRole("button", { name: "Sync failed" })).toHaveAttribute(
+    "aria-describedby",
+    /status-banner/,
+  );
+  await banner.getByRole("button", { name: "Retry sync" }).click();
+  await expect.poll(() => posts).toContainEqual({ ifStale: false });
+  // Long messages wrap inside the banner on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(banner).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+});
+
+test("warnings send a missing Garmin connection to System and offer a sync for stale data", async ({
+  page,
+}) => {
+  let sync = { ...healthySync(), configured: false };
+  await page.route("**/api/sync", (route) =>
+    route.request().method() !== "GET"
+      ? route.fulfill({ status: 202, json: {} })
+      : route.fulfill({ json: sync }),
+  );
+  await page.goto("/");
+  const banner = page.locator('.status-banner[data-severity="warning"]');
+  await expect(banner).toContainText("Garmin is not connected");
+  await expect(banner.getByRole("link", { name: "Open System" })).toHaveAttribute(
+    "href",
+    "/system",
+  );
+  sync = { ...healthySync(), lastSuccess: new Date(Date.now() - 30 * 3600_000).toISOString() };
+  await page.reload();
+  await expect(banner).toContainText("Data may be out of date");
+  // The header's Sync now button is the fix, so the banner repeats no button and describes that one.
+  await expect(banner.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sync now" })).toHaveAccessibleDescription(
+    /Data may be out of date/,
+  );
 });

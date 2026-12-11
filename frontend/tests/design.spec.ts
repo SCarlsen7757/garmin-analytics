@@ -483,3 +483,55 @@ test("gradient elevation and segmented grouped columns render with screenshots",
   ).toBeTruthy();
   expect(errors).toEqual([]);
 });
+
+test("status banners stand out by severity on desktop and mobile", async ({ page }) => {
+  const base = {
+    configured: true,
+    lastSuccess: new Date().toISOString(),
+    phase: "Idle",
+    error: null,
+    busy: false,
+    historyComplete: true,
+    historyStart: "2015-01-01",
+    progress: null,
+    backfill: [],
+    capabilities: [],
+  };
+  const severities = {
+    info: { ...base, historyComplete: false, progress: 0.426 },
+    warning: { ...base, lastSuccess: new Date(Date.now() - 30 * 3600_000).toISOString() },
+    error: { ...base, error: "Garmin rejected the API key." },
+  };
+  let sync: object = base;
+  await page.route("**/api/sync", (route) =>
+    route.request().method() !== "GET"
+      ? route.fulfill({ status: 202, json: {} })
+      : route.fulfill({ json: sync }),
+  );
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const [severity, status] of Object.entries(severities)) {
+      sync = status;
+      await page.goto("/");
+      const banner = page.locator(`.status-banner[data-severity="${severity}"]`);
+      await expect(banner).toBeVisible();
+      // A solid band across the workspace, under the header and outside the page's width limit.
+      await expect(banner).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(page.locator("main .status-banner")).toHaveCount(0);
+      const [band, workspace] = await Promise.all([
+        banner.boundingBox(),
+        page.locator(".workspace").boundingBox(),
+      ]);
+      expect(Math.abs(band!.width - workspace!.width)).toBeLessThan(2);
+      await expect(banner.locator(".status-banner-kicker")).toHaveText(
+        ({ info: "Live", warning: "Attention", error: "Alert" } as Record<string, string>)[
+          severity
+        ],
+      );
+      await banner.screenshot({ path: `test-results/status-banner-${severity}-${width}.png` });
+    }
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+});

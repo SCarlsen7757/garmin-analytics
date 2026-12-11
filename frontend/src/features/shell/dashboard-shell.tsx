@@ -4,7 +4,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { startTransition, useId, useOptimistic, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { api, unwrap, type Bucket } from "@/lib/api";
 import { dateLabel, range, today } from "@/lib/dates";
 import { timeOfDay } from "@/lib/format";
@@ -17,7 +16,8 @@ import { DashboardContext } from "./dashboard-context";
 import { Filters } from "./filters";
 import { RouteSketch } from "./route-sketch";
 import { nav, Sidebar, useSidebar, type SidebarState } from "./sidebar";
-import { SyncButton, SyncHealth, useSync } from "./sync";
+import { BannerAnnouncer, StatusBanner } from "./status-banner";
+import { SyncButton, useSync } from "./sync";
 
 function isCalendarDate(value: string) {
   const date = new Date(`${value}T00:00:00Z`);
@@ -74,13 +74,13 @@ function Shell({
     useSidebar(initialSidebar);
   const config = useTimeZoneConfig();
   const timeZone = config.data?.timeZone;
-  const sync = useSync(page, timeZone);
-  const { status } = sync;
   const overview = useQuery({
     queryKey: ["overview"],
     queryFn: () => unwrap(api.GET("/api/overview")),
     enabled: page !== "system",
   });
+  const sync = useSync(page, timeZone, overview.isError);
+  const { status, banner } = sync;
   const current = nav.find((n) => n.id === page);
   // The URL holds the filters, so links, reloads and the back button keep them.
   const defaultBucket: Bucket = page === "running" ? "week" : "day";
@@ -124,7 +124,7 @@ function Shell({
   const controlId = useId();
   const dateErrorId = `${controlId}-range-error`;
   const [overviewPeriod, setOverviewPeriod] = useState("fourWeeks");
-  const syncHealthId = `${controlId}-sync-health`;
+  const bannerTitleId = `${controlId}-status-banner`;
   // Pages that read the selection wait for a valid range.
   const needsRange = !!current && page !== "system" && page !== "overview" && !runId;
   // The sidebar's route print reads running data, so System, which reads none, has no print.
@@ -190,7 +190,7 @@ function Shell({
                   </select>
                 </div>
               )}
-              <SyncButton sync={sync} healthId={syncHealthId} />
+              <SyncButton sync={sync} describedBy={bannerTitleId} />
             </div>
           ) : (
             <div className="topbar-right">
@@ -203,7 +203,6 @@ function Shell({
               </span>
             </div>
           )}
-          {page !== "system" && current && <SyncHealth sync={sync} id={syncHealthId} />}
           {showsFilters && (
             <Filters
               controlId={controlId}
@@ -225,24 +224,20 @@ function Shell({
             />
           )}
         </header>
+        <BannerAnnouncer banner={banner} />
+        {/* A band across the whole workspace under the header, outside the page's width limit. */}
+        {banner && (
+          <StatusBanner
+            banner={banner}
+            titleId={bannerTitleId}
+            onRetry={() => {
+              status.refetch();
+              if (overview.isError) overview.refetch();
+            }}
+            onSync={() => sync.sync.mutate(false)}
+          />
+        )}
         <main className="page-main" id="content" tabIndex={-1}>
-          {page !== "system" &&
-            (status.isError || overview.isError || sync.sync.isError || status.data?.error) && (
-              <div role="alert" className="notice">
-                {status.data?.error ??
-                  "The analytics service could not be reached. Your stored data is safe, try again shortly."}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    status.refetch();
-                    overview.refetch();
-                  }}
-                >
-                  Retry
-                </Button>
-              </div>
-            )}
           {needsRange && invalidRange ? (
             <div className="notice" id={dateErrorId} role="alert">
               Choose a valid start and end date.
