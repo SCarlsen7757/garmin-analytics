@@ -97,7 +97,7 @@ public sealed class ImportProgress(AppDb db, IEnumerable<IImportSource> sources,
         var names = Sources.Select(x => x.Name).ToList();
         var query = db.SourceCheckpoints.Where(x => names.Contains(x.Source));
         var stored = await (track ? query : query.AsNoTracking()).ToDictionaryAsync(x => x.Source, ct);
-        var result = new List<SourceProgress>();
+        List<SourceProgress> result = [with(capacity: Sources.Count)];
         foreach (var source in Sources)
         {
             if (!stored.TryGetValue(source.Name, out var checkpoint))
@@ -114,5 +114,5 @@ public sealed class ImportProgress(AppDb db, IEnumerable<IImportSource> sources,
 
     // The whole import's progress: the mean of the sources that can tell theirs, so each kind of data counts equally.
     public static double? Overall(IReadOnlyList<SourceProgress> sources) =>
-        sources.Where(x => x.Progress is not null).Select(x => x.Progress!.Value).ToList() is { Count: > 0 } known ? known.Average() : null;
+        sources.Select(x => x.Progress).OfType<double>().ToList() is { Count: > 0 } known ? known.Average() : null;
 }

@@ -4,7 +4,7 @@ namespace GarminAnalytics;
 
 public static class JsonFields
 {
-    public static JsonElement Field(this JsonElement e, params string[] path)
+    public static JsonElement Field(this JsonElement e, params ReadOnlySpan<string> path)
     {
         foreach (var p in path)
         {
@@ -13,12 +13,12 @@ public static class JsonFields
         }
         return e;
     }
-    public static string? Text(this JsonElement e, params string[] path)
+    public static string? Text(this JsonElement e, params ReadOnlySpan<string> path)
     {
         var v = e.Field(path);
         return v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     }
-    public static double? Number(this JsonElement e, params string[] path)
+    public static double? Number(this JsonElement e, params ReadOnlySpan<string> path)
     {
         var v = e.Field(path);
         return v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n) && double.IsFinite(n) && n >= 0 ? n : null;

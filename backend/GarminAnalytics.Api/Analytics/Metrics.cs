@@ -115,7 +115,7 @@ public static class Metrics
     public static DateOnly BucketStart(DateOnly date, Bucket bucket) => bucket switch
     {
         Bucket.Day => date,
-        Bucket.Week => date.AddDays(-(((int)date.DayOfWeek + 6) % 7)),
+        Bucket.Week => date.WeekStart,
         Bucket.Month => new(date.Year, date.Month, 1),
         _ => throw new RequestValidationException("Bucket must be day, week, or month.")
     };
@@ -123,18 +123,17 @@ public static class Metrics
     // Trailing mean over the last window buckets. It needs minimum real readings, so a lone value after a long gap
     // does not pose as a trend, and missing readings stay out of the mean rather than counting as zero.
     public static List<Point> RollingMean(IReadOnlyList<Point> points, int window, int minimum = 3) =>
-        [.. points.Select((point, index) =>
-        {
-            var values = points.Skip(Math.Max(0, index - window + 1)).Take(Math.Min(window, index + 1)).Select(p => p.Value).OfType<double>().Where(double.IsFinite).ToList();
-            return new Point(point.Date, values.Count >= minimum ? values.Average() : null, values.Count);
-        })];
+        Trailing(points, window, values => values.Count >= minimum ? values.Average() : null);
     // Trailing total over the last window buckets, for summed metrics. A window without any reading stays a null gap
     // rather than a zero, as an empty running week does.
     public static List<Point> RollingSum(IReadOnlyList<Point> points, int window) =>
+        Trailing(points, window, values => values.Count > 0 ? values.Sum() : null);
+    // Reduces the real readings of each point's trailing window, the point included; the count is how many there were.
+    private static List<Point> Trailing(IReadOnlyList<Point> points, int window, Func<List<double>, double?> reduce) =>
         [.. points.Select((point, index) =>
         {
-            var values = points.Skip(Math.Max(0, index - window + 1)).Take(Math.Min(window, index + 1)).Select(p => p.Value).OfType<double>().Where(double.IsFinite).ToList();
-            return new Point(point.Date, values.Count > 0 ? values.Sum() : null, values.Count);
+            List<double> values = [.. points.Skip(Math.Max(0, index - window + 1)).Take(Math.Min(window, index + 1)).Select(p => p.Value).OfType<double>().Where(double.IsFinite)];
+            return new Point(point.Date, reduce(values), values.Count);
         })];
     public static ActivitySummary Summary(Activity r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
     public static List<Point> Aggregate(MetricDefinition metric, DateOnly from, DateOnly to, Bucket bucket, IEnumerable<DailyMetric> readings, IEnumerable<Activity> activities)

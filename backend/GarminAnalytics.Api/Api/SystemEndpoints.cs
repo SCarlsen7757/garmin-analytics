@@ -70,7 +70,7 @@ public static class SystemEndpoints
         var state = await db.SyncStates.AsNoTracking().FirstOrDefaultAsync(ct);
         var nextRetry = await db.Jobs.Where(x => x.CompletedAt == null && x.Status == JobStatus.Queued && x.Attempts > 0).MinAsync(x => (DateTimeOffset?)x.NotBefore, ct);
         var sources = await progress.Read(track: false, ct);
-        var checkpoints = new List<ImportCheckpoint>();
+        List<ImportCheckpoint> checkpoints = [with(capacity: sources.Count)];
         foreach (var x in sources)
             checkpoints.Add(new(x.Source.Label,
                 !x.HasWork ? CheckpointState.Complete
