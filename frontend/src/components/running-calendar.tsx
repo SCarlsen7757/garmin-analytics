@@ -2,8 +2,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useLayoutEffect, useState } from "react";
 import { queries } from "@/lib/queries";
-import { dateLabel, daysBetween, monthLabel, shift, weekStart } from "@/lib/dates";
-import { shortWeekdays, valueLabel } from "@/lib/format";
+import { dateLabel, daysBetween, shift, weekStart } from "@/lib/dates";
+import { newMonthLabel, shortWeekdays, valueLabel } from "@/lib/format";
 import { moveInGrid } from "@/lib/grid-navigation";
 import { Button } from "@/components/ui/button";
 
@@ -224,12 +224,9 @@ export default function RunningCalendar({
               {Array.from({ length: columns }, (_, week) => {
                 const monday = shift(start, week * 7);
                 const middle = shift(monday, 3);
-                const month = middle.slice(0, 7);
-                const previousMonth = shift(monday, -4).slice(0, 7);
+                // Each week takes the month of its Thursday, compared with the previous week's.
                 const newMonth =
-                  week > 0 && month !== previousMonth && middle <= lastDay
-                    ? monthLabel(middle)
-                    : "";
+                  week > 0 && middle <= lastDay ? newMonthLabel(middle, shift(monday, -4)) : "";
                 return (
                   <div className="calendar-week" key={monday}>
                     <span className="calendar-month-label" aria-hidden="true">

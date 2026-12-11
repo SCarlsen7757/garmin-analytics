@@ -2,109 +2,111 @@ import * as echarts from "echarts/core";
 import { type CustomSeriesOption } from "echarts/charts";
 import { type Schema } from "@/lib/api";
 import { dateLabel, isValidDate, mondayIndex } from "@/lib/dates";
-import { displayLabel, shortWeekdays } from "@/lib/format";
+import { displayLabel, percentageLabel, shortWeekdays } from "@/lib/format";
 import { beeswarmOffsets, type Reading } from "@/lib/insight-data";
-import { chartTheme } from "@/lib/chart-theme";
 import {
-  Option,
-  PlotOption,
-  Daily,
+  type PlotOption,
+  type Daily,
+  sized,
   number,
   clock,
   valueAxis,
   readingTable,
   readingPairs,
-} from "@/components/insights/plot";
+  clockwise,
+  radarSetup,
+} from "@/components/insights/options";
 import { scatter } from "@/components/insights/charts";
 
 export function sleepTimeline(data: Daily, windows: Schema<"SleepSpan">[]) {
-  const theme = chartTheme();
   const bed = data.bedtime ?? [];
   const wake = data.wakeTime ?? [];
   // Place each night on the row of its date in the API's daily buckets.
   const index = new Map(bed.map((p, i) => [p.date, i]));
-  const render: NonNullable<CustomSeriesOption["renderItem"]> = (params, api) => {
-    const row = Number(api.value(2));
-    const left = api.coord([api.value(0), row]);
-    const right = api.coord([api.value(1), row]);
-    const size = api.size!([0, 1]) as number[];
-    const height = Math.min(16, size[1] * 0.65);
-    const bounds = params.coordSys as unknown as {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    };
-    const shape = echarts.graphic.clipRectByRect(
-      { x: left[0], y: left[1] - height / 2, width: right[0] - left[0], height },
-      bounds,
-    );
-    return shape ? { type: "rect", shape, style: { fill: theme.sleep, opacity: 0.9 } } : null;
-  };
   const maxTime = Math.max(36, ...windows.map((p) => p.end));
-  const option: Option = {
-    grid: { left: 50, right: 48, top: 20, bottom: 25 },
-    xAxis: {
-      ...valueAxis("", theme),
-      min: 12,
-      max: maxTime,
-      interval: maxTime > 36 ? 6 : 4,
-      axisLabel: {
-        color: theme.muted,
-        fontSize: theme.fontSize(10),
-        formatter: clock,
-        hideOverlap: true,
-      },
-    },
-    yAxis: {
-      type: "category",
-      inverse: true,
-      data: bed.map((p) => p.date),
-      axisTick: { show: false },
-      axisLine: { show: false },
-      axisLabel: {
-        color: theme.muted,
-        fontSize: theme.fontSize(10),
-        formatter: (date: string) => date.slice(5),
-      },
-    },
-    dataZoom: [
-      {
-        type: "slider",
-        yAxisIndex: 0,
-        right: 4,
-        width: 14,
-        showDetail: false,
-        filterMode: "weakFilter",
-        startValue: Math.max(0, bed.length - 28),
-        endValue: Math.max(0, bed.length - 1),
-        borderColor: "transparent",
-        fillerColor: echarts.color.modifyAlpha(theme.sleep, 0x30 / 255),
-        handleStyle: { color: theme.sleep },
-      },
-      {
-        type: "inside",
-        yAxisIndex: 0,
-        filterMode: "weakFilter",
-        startValue: Math.max(0, bed.length - 28),
-        endValue: Math.max(0, bed.length - 1),
-      },
-    ],
-    series: [
-      {
-        type: "custom",
-        itemStyle: { color: theme.sleep },
-        renderItem: render,
-        encode: { x: [0, 1], y: 2 },
-        data: windows.map((p) => [p.start, p.end, index.get(p.date), p.date]),
-        tooltip: {
-          formatter: (params: unknown) => {
-            const { value } = params as { value: [number, number, number, string] };
-            return `${dateLabel(value[3])}\n${clock(value[0])} – ${clock(value[1])}`;
-          },
+  const option: PlotOption = (theme) => {
+    const render: NonNullable<CustomSeriesOption["renderItem"]> = (params, api) => {
+      const row = Number(api.value(2));
+      const left = api.coord([api.value(0), row]);
+      const right = api.coord([api.value(1), row]);
+      const size = api.size!([0, 1]) as number[];
+      const height = Math.min(16, size[1] * 0.65);
+      const bounds = params.coordSys as unknown as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+      const shape = echarts.graphic.clipRectByRect(
+        { x: left[0], y: left[1] - height / 2, width: right[0] - left[0], height },
+        bounds,
+      );
+      return shape ? { type: "rect", shape, style: { fill: theme.sleep, opacity: 0.9 } } : null;
+    };
+    return {
+      grid: { left: 50, right: 48, top: 20, bottom: 25 },
+      xAxis: {
+        ...valueAxis("", theme),
+        min: 12,
+        max: maxTime,
+        interval: maxTime > 36 ? 6 : 4,
+        axisLabel: {
+          color: theme.muted,
+          fontSize: theme.fontSize(10),
+          formatter: clock,
+          hideOverlap: true,
         },
       },
-    ],
+      yAxis: {
+        type: "category",
+        inverse: true,
+        data: bed.map((p) => p.date),
+        axisTick: { show: false },
+        axisLine: { show: false },
+        axisLabel: {
+          color: theme.muted,
+          fontSize: theme.fontSize(10),
+          formatter: (date: string) => date.slice(5),
+        },
+      },
+      dataZoom: [
+        {
+          type: "slider",
+          yAxisIndex: 0,
+          right: 4,
+          width: 14,
+          showDetail: false,
+          filterMode: "weakFilter",
+          startValue: Math.max(0, bed.length - 28),
+          endValue: Math.max(0, bed.length - 1),
+          borderColor: "transparent",
+          fillerColor: echarts.color.modifyAlpha(theme.sleep, 0x30 / 255),
+          handleStyle: { color: theme.sleep },
+        },
+        {
+          type: "inside",
+          yAxisIndex: 0,
+          filterMode: "weakFilter",
+          startValue: Math.max(0, bed.length - 28),
+          endValue: Math.max(0, bed.length - 1),
+        },
+      ],
+      series: [
+        {
+          type: "custom",
+          itemStyle: { color: theme.sleep },
+          renderItem: render,
+          encode: { x: [0, 1], y: 2 },
+          data: windows.map((p) => [p.start, p.end, index.get(p.date), p.date]),
+          tooltip: {
+            formatter: (params: unknown) => {
+              const { value } = params as { value: [number, number, number, string] };
+              return `${dateLabel(value[3])}\n${clock(value[0])} – ${clock(value[1])}`;
+            },
+          },
+        },
+      ],
+    };
   };
   return {
     option,
@@ -127,7 +129,6 @@ export function sleepTimeline(data: Daily, windows: Schema<"SleepSpan">[]) {
   };
 }
 export function sleepSpread(readings: Reading[]) {
-  const theme = chartTheme();
   const days = shortWeekdays;
   const nights = readings.filter(
     (p): p is Reading & { value: number } =>
@@ -135,7 +136,7 @@ export function sleepSpread(readings: Reading[]) {
   );
   const groups = days.map((_, weekday) => nights.filter((p) => mondayIndex(p.date) === weekday));
   const maximum = Math.max(10, Math.ceil(Math.max(0, ...nights.map((p) => p.value))));
-  const option: PlotOption = (width) => {
+  const option = sized((theme, width) => {
     const laneHeight = (400 - 20 - 45) / 7;
     let diameter = 8;
     const pack = () =>
@@ -192,7 +193,7 @@ export function sleepSpread(readings: Reading[]) {
         },
       })),
     };
-  };
+  });
   return {
     option,
     hasData: nights.length > 0,
@@ -208,38 +209,22 @@ export function sleepSpread(readings: Reading[]) {
   };
 }
 export function stageRadar(composition: Schema<"SleepComposition">) {
-  const theme = chartTheme();
   const labels = ["Light", "Deep", "REM", "Awake"];
-  // ECharts lays axes counter-clockwise, so keep stage order clockwise.
-  const order = [0, 3, 2, 1];
-  const option: PlotOption = (width) => ({
-    legend: {
-      bottom: 0,
-      left: "center",
-      textStyle: { color: theme.muted, fontSize: theme.fontSize(11) },
-    },
-    radar: {
-      center: ["50%", "46%"],
-      radius: Math.min(108, (width - 100) / 2),
-      startAngle: 90,
-      splitNumber: 4,
+  const order = clockwise([0, 1, 2, 3]);
+  const tooltip = () =>
+    labels.map(
+      (label, i) =>
+        `${label}: ${percentageLabel(composition.shares[i])} · ${displayLabel(composition.hours[i], "hours")}`,
+    );
+  const option = sized((theme, width) => ({
+    ...radarSetup(theme, width, {
       indicator: order.map((i) => ({ name: labels[i], min: 0, max: 100 })),
-      axisName: { color: theme.muted, fontSize: theme.fontSize(11) },
-      axisNameGap: 10,
-      axisLine: { lineStyle: { color: theme.axis } },
-      splitLine: { lineStyle: { color: theme.grid } },
-      splitArea: { show: false },
-    },
-    tooltip: {
-      confine: true,
-      formatter: () =>
-        labels
-          .map(
-            (label, i) =>
-              `${label}: ${composition.shares[i].toFixed(1)}% · ${displayLabel(composition.hours[i], "hours")}`,
-          )
-          .join("\n"),
-    },
+      tooltip,
+      centerY: "46%",
+      maxRadius: 108,
+      padding: 100,
+      legend: true,
+    }),
     series: [
       {
         type: "radar",
@@ -252,7 +237,7 @@ export function stageRadar(composition: Schema<"SleepComposition">) {
         data: [{ name: "Sleep window", value: order.map((index) => composition.shares[index]) }],
       },
     ],
-  });
+  }));
   return {
     option,
     hasData: composition.count > 0,
@@ -271,10 +256,9 @@ export function stageRadar(composition: Schema<"SleepComposition">) {
   };
 }
 export function stressSleepChart(data: Daily, pairs: Schema<"NextDayPair">[]) {
-  const theme = chartTheme();
   const stress = data.stress ?? [];
   const awake = data.awake ?? [];
-  const chart = scatter(pairs, "Daytime stress", "Awake (minutes)", theme.warn, {
+  const chart = scatter(pairs, "Daytime stress", "Awake (minutes)", "warn", {
     headers: ["Daytime stress (score)", "Awake the following night (minutes)"],
     readings: readingPairs(stress, awake, true).map(({ y, ...point }) => ({
       ...point,

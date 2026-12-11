@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  bucketLabel,
+  countLabel,
   dateAxisLabeler,
   displayLabel,
   durationLabel,
   elapsedLabel,
+  newMonthLabel,
+  percentageLabel,
   percentLabel,
   shortWeekdays,
   spansYears,
@@ -107,5 +111,38 @@ describe("percentLabel", () => {
     expect(percentLabel(0.999)).toBe("99%");
     expect(percentLabel(1)).toBe("100%");
     expect(percentLabel(1.2)).toBe("100%");
+  });
+});
+
+describe("percentageLabel", () => {
+  it("keeps one decimal of a percentage", () => {
+    expect(percentageLabel(42.46)).toBe("42.5%");
+    expect(percentageLabel(0)).toBe("0.0%");
+    expect(percentageLabel(100)).toBe("100.0%");
+  });
+});
+
+describe("countLabel", () => {
+  it("uses the singular for one only", () => {
+    expect(countLabel(1, "run")).toBe("1 run");
+    expect(countLabel(2, "run")).toBe("2 runs");
+    expect(countLabel(0, "week")).toBe("0 weeks");
+    expect(countLabel(3, "activity", "activities")).toBe("3 activities");
+  });
+});
+
+describe("bucketLabel", () => {
+  it("names how often each grouping occurs", () => {
+    expect(bucketLabel("day")).toBe("Daily");
+    expect(bucketLabel("week")).toBe("Weekly");
+    expect(bucketLabel("month")).toBe("Monthly");
+  });
+});
+
+describe("newMonthLabel", () => {
+  it("names the month only where it changes", () => {
+    expect(newMonthLabel("2026-03-02", "2026-02-23")).toBe("Mar");
+    expect(newMonthLabel("2026-03-09", "2026-03-02")).toBe("");
+    expect(newMonthLabel("2027-01-04", "2026-12-28")).toBe("Jan");
   });
 });

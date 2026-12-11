@@ -6,6 +6,7 @@ import { InsightGroup } from "@/components/insight-group";
 import { useDashboard } from "@/features/shell/dashboard-context";
 import { RunsLink } from "@/features/running/run-list";
 import { PageFilters, WhenRangeValid } from "@/components/date-controls";
+import { bucketLabel } from "@/lib/format";
 
 const RunningInsights = lazy(() =>
   import("./running-insights").then((m) => ({ default: m.RunningInsights })),
@@ -15,7 +16,7 @@ export const runningMetricLabels = { distance: "Distance", pace: "Pace", runHr: 
 
 export function RunningPage() {
   const { selection, end, earliest, runsHref } = useDashboard();
-  const period = { day: "Daily", week: "Weekly", month: "Monthly" }[selection.bucket] ?? "Period";
+  const period = bucketLabel(selection.bucket);
   return (
     <>
       <div className="running-charts">

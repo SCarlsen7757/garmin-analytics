@@ -3,10 +3,10 @@ import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { queries } from "@/lib/queries";
 import { displayLabel } from "@/lib/format";
-import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
 import { Panel } from "@/components/insights/plot";
 import { scatter } from "@/components/insights/charts";
+import { type ThemeColor } from "@/components/insights/options";
 import {
   RunPoint,
   lengthSpread,
@@ -28,13 +28,16 @@ export function RunningInsights({
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {
-    const theme = chartTheme();
     const insights = result.data;
     const period = insights?.period ?? { runs: [], heartRate: [], distance: [], climbing: [] };
     const runs = period.runs;
     const observations = (map: (run: RunPoint) => { x?: number | null; y?: number | null }) =>
       runs.map((run) => ({ date: run.date, name: run.name, ...map(run) }));
-    const paceRelationship = (measure: "distance" | "climbing", unit: string, color: string) => {
+    const paceRelationship = (
+      measure: "distance" | "climbing",
+      unit: string,
+      color: ThemeColor,
+    ) => {
       const paired = period[measure];
       return {
         ...scatter(paired, unit, "min/km", color, {
@@ -56,14 +59,14 @@ export function RunningInsights({
     return {
       paceSubtitle: `${period.heartRate.length} runs`,
       lengthSubtitle: `${lengths.length} runs`,
-      scatter: scatter(period.heartRate, "min/km", "bpm", theme.primary, {
+      scatter: scatter(period.heartRate, "min/km", "bpm", "primary", {
         xFormat: (v) => displayLabel(v, "pace"),
         headers: ["Pace (min/km)", "Heart rate (bpm)"],
         readings: observations((run) => ({ x: run.pace, y: run.averageHr })),
       }),
       distance: lengthSpread(runs),
-      distancePace: paceRelationship("distance", "km", theme.blue),
-      climbingPace: paceRelationship("climbing", "m ascent/km", theme.warn),
+      distancePace: paceRelationship("distance", "km", "blue"),
+      climbingPace: paceRelationship("climbing", "m ascent/km", "warn"),
       rhythm: rhythmChart(insights?.rhythm ?? []),
       startTime: startTimeChart(insights?.startWindows ?? [], insights?.timeZone ?? ""),
     };

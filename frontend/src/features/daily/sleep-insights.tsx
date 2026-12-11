@@ -2,7 +2,6 @@
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { queries } from "@/lib/queries";
-import { chartTheme } from "@/lib/chart-theme";
 import type { InsightSelection } from "@/lib/selection";
 import { Panel } from "@/components/insights/plot";
 import { histogram } from "@/components/insights/charts";
@@ -20,7 +19,6 @@ export function SleepInsights({ selection }: { selection: InsightSelection }) {
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {
-    const theme = chartTheme();
     const data = result.data?.readings ?? {};
     const sleep = result.data?.sleep;
     const nights = data.sleep ?? [];
@@ -31,7 +29,7 @@ export function SleepInsights({ selection }: { selection: InsightSelection }) {
       stages: stageRadar(sleep?.composition ?? { count: 0, hours: [], shares: [] }),
       stressSleep: stressSleepChart(data, sleep?.stressBeforeSleep ?? []),
       distribution: {
-        ...histogram(sleep?.distribution ?? [], nights, "h", "hours", "nights", theme.sleep),
+        ...histogram(sleep?.distribution ?? [], nights, "h", "hours", "nights", "sleep"),
         subtitle: `${count} nights`,
       },
     };

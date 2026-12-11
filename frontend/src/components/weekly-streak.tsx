@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
 import { queries } from "@/lib/queries";
 import { dateLabel, monthLabel, shift, weekStart } from "@/lib/dates";
+import { countLabel, newMonthLabel } from "@/lib/format";
 import { moveInGrid } from "@/lib/grid-navigation";
 import { useFitColumns } from "@/lib/use-fit-columns";
 import { Button } from "@/components/ui/button";
@@ -33,12 +34,11 @@ export default function WeeklyStreak({ end }: { end: string }) {
   const readings = new Map(result.data?.weeks.map((w) => [w.date, w.runs]));
   const label = (date: string) => {
     const count = readings.get(date);
-    return `Week of ${dateLabel(date)}: ${count == null ? "No recorded runs" : `${count} ${count === 1 ? "run" : "runs"}`}`;
+    return `Week of ${dateLabel(date)}: ${count == null ? "No recorded runs" : countLabel(count, "run")}`;
   };
   const weeks = Array.from({ length: columns }, (_, i) => {
     const date = shift(visibleStart, i * 7);
-    const newMonth =
-      i === 0 || date.slice(0, 7) !== shift(date, -7).slice(0, 7) ? monthLabel(date) : "";
+    const newMonth = i === 0 ? monthLabel(date) : newMonthLabel(date, shift(date, -7));
     return { date, newMonth };
   });
   const tabDate = active >= visibleStart && active <= current ? active : current;
@@ -55,7 +55,7 @@ export default function WeeklyStreak({ end }: { end: string }) {
           <div className="streak-summary-text">
             <h2 className="streak-title">Current running streak</h2>
             <strong className="streak-count">
-              {streak == null ? "—" : `${streak} ${streak === 1 ? "week" : "weeks"}`}
+              {streak == null ? "—" : countLabel(streak, "week")}
             </strong>
           </div>
         </div>

@@ -13,12 +13,11 @@ import {
   type TooltipComponentOption,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
-import { shift } from "@/lib/dates";
-import { displayLabel, formatNumber } from "@/lib/format";
-import { type Reading } from "@/lib/insight-data";
 import { chartTheme } from "@/lib/chart-theme";
+import { baseOption } from "@/lib/chart-options";
 import { ChartFigure, type ChartTable } from "@/components/chart-figure";
 import { ChartError, fitBars, prefersReducedMotion, useECharts } from "@/components/echart";
+import { buildOption, withIds, type PlotOption } from "@/components/insights/options";
 echarts.use([
   BarChart,
   ScatterChart,
@@ -34,50 +33,6 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-export type Option = echarts.EChartsCoreOption;
-export type PlotOption = Option | ((width: number) => Option);
-export type Daily = Record<string, Reading[]>;
-export type Theme = ReturnType<typeof chartTheme>;
-export const number = (v: number) => formatNumber(v);
-export const clock = (v: number) => displayLabel(v, "clock-time");
-export const valueAxis = (name: string, { muted, grid, fontSize }: Theme) => ({
-  type: "value",
-  name,
-  nameTextStyle: { color: muted, fontSize: fontSize(10) },
-  axisLabel: { color: muted, fontSize: fontSize(10) },
-  splitLine: { lineStyle: { color: grid, type: "dashed" } },
-});
-export function readingTable<T>(
-  points: T[],
-  columns: ChartTable["columns"],
-  row: (point: T) => ChartTable["rows"][number],
-  rowHeader = "Date",
-): ChartTable {
-  return { rowHeader, columns, rows: points.map(row) };
-}
-export function readingPairs(first: Reading[], second: Reading[], nextDay = false) {
-  const left = new Map(first.map(({ date, value }) => [date, value]));
-  const right = new Map(second.map(({ date, value }) => [date, value]));
-  const dates = nextDay ? [...left.keys()] : [...new Set([...left.keys(), ...right.keys()])];
-  return dates.sort().map((date) => ({
-    date,
-    x: left.get(date),
-    y: right.get(nextDay ? shift(date, 1) : date),
-  }));
-}
-// Stable ids let ECharts match old and new series/axes so a data change animates in place.
-export function withIds(option: Option): Option {
-  const tag = (value: unknown, prefix: string) =>
-    Array.isArray(value)
-      ? value.map((item, i) => ({ id: `${prefix}-${i}`, ...item }))
-      : value && { id: `${prefix}-0`, ...value };
-  return {
-    ...option,
-    xAxis: tag(option.xAxis, "x"),
-    yAxis: tag(option.yAxis, "y"),
-    series: tag(option.series, "series"),
-  };
-}
 export function Plot({
   title,
   option,
@@ -95,12 +50,11 @@ export function Plot({
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
+    // The theme is read once the canvas exists, and kept for rebuilds on resize.
     const theme = chartTheme();
     const base = {
-      animation: !prefersReducedMotion(),
-      aria: { enabled: true, label: { enabled: false } },
+      ...baseOption(theme, prefersReducedMotion(), "item"),
       grid: { left: 48, right: 24, top: 40, bottom: 45 },
-      tooltip: { ...theme.tooltip, renderMode: "richText", trigger: "item" },
     };
     let resolved = withIds({});
     function refitBars() {
@@ -116,7 +70,7 @@ export function Plot({
       );
     }
     function render() {
-      resolved = withIds(typeof option === "function" ? option(chart!.getWidth()) : option);
+      resolved = withIds(buildOption(option, theme, chart!.getWidth()));
       chart!.setOption(
         {
           legend: [],
@@ -130,8 +84,8 @@ export function Plot({
       refitBars();
     }
     render();
-    // Only width-dependent options need rebuilding on resize, while others just refitRef bar widths.
-    refitRef.current = typeof option === "function" ? render : refitBars;
+    // Only sized options need rebuilding on resize, while others just refit bar widths.
+    refitRef.current = typeof option === "function" ? refitBars : render;
   }, [option, hasData, chartRef, refitRef]);
   return (
     <ChartFigure title={`${title} chart`} tables={tables} summary={summary}>
