@@ -1,7 +1,10 @@
 // Layout helpers for insight charts. The insights themselves come from /api/insights.
+import type { Schema } from "./api";
 
-export type Reading = { date: string; value?: number | null };
-export type Pair = { date: string; x: number; y: number; name?: string };
+// The API's readings and pairs, loosened where charts also build their own: a reading may lack its value and
+// count, and a run's pair carries the run's name.
+export type Reading = Pick<Schema<"Point">, "date"> & Partial<Pick<Schema<"Point">, "value">>;
+export type Pair = Schema<"DailyPair"> & { name?: string };
 
 // Pack in screen space, retaining the original distance and input order.
 export function beeswarmOffsets(
