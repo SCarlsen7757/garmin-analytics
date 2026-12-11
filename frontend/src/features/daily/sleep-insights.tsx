@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { queries } from "@/lib/queries";
 import type { InsightSelection } from "@/lib/selection";
 import { Panel } from "@/components/insights/plot";
+import { countLabel } from "@/lib/format";
 import { histogram } from "@/components/insights/charts";
 import {
   sleepTimeline,
@@ -29,8 +30,8 @@ export function SleepInsights({ selection }: { selection: InsightSelection }) {
       stages: stageRadar(sleep?.composition ?? { count: 0, hours: [], shares: [] }),
       stressSleep: stressSleepChart(data, sleep?.stressBeforeSleep ?? []),
       distribution: {
-        ...histogram(sleep?.distribution ?? [], nights, "h", "hours", "nights", "sleep"),
-        subtitle: `${count} nights`,
+        ...histogram(sleep?.distribution ?? [], nights, "h", "hours", "night", "sleep"),
+        subtitle: countLabel(count, "night"),
       },
     };
   }, [result.data]);

@@ -1,5 +1,5 @@
 import { type Schema } from "@/lib/api";
-import { percentageLabel } from "@/lib/format";
+import { countLabel, percentageLabel } from "@/lib/format";
 import {
   type PlotOption,
   sized,
@@ -45,7 +45,7 @@ export function calorieRadar(split: Schema<"CalorieSplit">) {
   return {
     option,
     hasData: split.count > 0,
-    subtitle: `Average of ${split.count} days · ${number(Math.round(split.kcal.reduce((a, b) => a + b, 0)))} kcal/day`,
+    subtitle: `Average of ${countLabel(split.count, "day")} · ${number(Math.round(split.kcal.reduce((a, b) => a + b, 0)))} kcal/day`,
     tables: [
       {
         rowHeader: "Category",
@@ -56,7 +56,7 @@ export function calorieRadar(split: Schema<"CalorieSplit">) {
         })),
       },
     ],
-    summary: `Average energy use across ${split.count} days, divided into sleep, daily living and activities.`,
+    summary: `Average energy use across ${countLabel(split.count, "day")}, divided into sleep, daily living and activities.`,
   };
 }
 export function stepsByWeekday(steps: Schema<"WeekdayAverage">[]) {
@@ -80,7 +80,7 @@ export function stepsByWeekday(steps: Schema<"WeekdayAverage">[]) {
           formatter: (params: unknown) => {
             const { dataIndex } = params as { dataIndex: number };
             const day = steps[dataIndex];
-            return `${day.name}: ${day.mean == null ? "No reading" : `${number(Math.round(day.mean))} steps/day on average`}\n${day.count} days`;
+            return `${day.name}: ${day.mean == null ? "No reading" : `${number(Math.round(day.mean))} steps/day on average`}\n${countLabel(day.count, "day")}`;
           },
         },
       },
@@ -89,7 +89,7 @@ export function stepsByWeekday(steps: Schema<"WeekdayAverage">[]) {
   return {
     option,
     hasData: steps.some((day) => day.count > 0),
-    subtitle: `${days} days`,
+    subtitle: countLabel(days, "day"),
     tables: [
       {
         rowHeader: "Weekday",
@@ -97,6 +97,6 @@ export function stepsByWeekday(steps: Schema<"WeekdayAverage">[]) {
         rows: steps.map((day) => ({ label: day.name, values: [day.mean, day.count] })),
       },
     ],
-    summary: `Average recorded steps by weekday across ${days} days.`,
+    summary: `Average recorded steps by weekday across ${countLabel(days, "day")}.`,
   };
 }

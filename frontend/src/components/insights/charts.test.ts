@@ -63,6 +63,7 @@ describe("scatter", () => {
       values: [6, 142],
     });
     expect(scatter([], "x", "y", "blue").hasData).toBe(false);
+    expect(scatter(points.slice(0, 1), "x", "y", "blue").summary).toMatch(/^1 observation with /);
   });
 });
 
@@ -72,7 +73,7 @@ describe("histogram", () => {
     { from: 7, to: 8, count: 5 },
   ];
   const readings = [{ date: "2026-03-14", value: 7.25 }];
-  const chart = histogram(bins, readings, "h", "hours", "nights", "sleep");
+  const chart = histogram(bins, readings, "h", "hours", "night", "sleep");
 
   it("labels each bin with its range and colours the bars", () => {
     const option = buildOption(chart.option, theme, 600);
@@ -91,9 +92,18 @@ describe("histogram", () => {
       { label: "6–7", values: [2] },
       { label: "7–8", values: [5] },
     ]);
-    const paces = histogram([{ from: 5, to: 5.5, count: 1 }], [], "min/km", "pace", "runs", "blue");
+    const paces = histogram([{ from: 5, to: 5.5, count: 1 }], [], "min/km", "pace", "run", "blue");
     expect(axis(buildOption(paces.option, theme, 600), "xAxis").data).toEqual(["5:00–5:30"]);
-    expect(histogram([], [], "h", "hours", "nights", "sleep").hasData).toBe(false);
+    expect(histogram([], [], "h", "hours", "night", "sleep").hasData).toBe(false);
+  });
+
+  it("counts a single reading or range in the singular", () => {
+    const one = histogram([{ from: 5, to: 5.5, count: 1 }], [], "min/km", "pace", "run", "blue");
+    expect(one.summary).toBe("1 run with readings across 1 value range.");
+    expect(
+      series(buildOption(one.option, theme, 600)).tooltip.formatter({ dataIndex: 0, value: 1 }),
+    ).toBe("5:00 ≤ min/km < 5:30\n1 run");
+    expect(axis(buildOption(one.option, theme, 600), "yAxis").name).toBe("runs");
   });
 });
 

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { queries } from "@/lib/queries";
 import { dateLabel } from "@/lib/dates";
+import { countLabel } from "@/lib/format";
 import type { InsightSelection } from "@/lib/selection";
 import { Panel } from "@/components/insights/plot";
 import { number, readingPairs } from "@/components/insights/options";
@@ -47,18 +48,18 @@ export function HealthInsights({ selection }: { selection: InsightSelection }) {
         ...scatter(hrvHr, "Overnight HRV (ms)", "Resting HR (bpm)", "blue", {
           readings: readingPairs(readings("hrv"), readings("restingHr")),
         }),
-        subtitle: `${hrvHr.length} paired days`,
+        subtitle: countLabel(hrvHr.length, "paired day"),
       },
       sleepBattery: {
         ...scatter(sleepBattery, "Sleep (h)", "Body Battery peak", "sleep", {
           headers: ["Sleep (h)", "Body Battery peak (score)"],
           readings: readingPairs(readings("sleep"), readings("bodyBattery")),
         }),
-        subtitle: `${sleepBattery.length} paired days`,
+        subtitle: countLabel(sleepBattery.length, "paired day"),
       },
       stressBattery: {
         ...stressChart,
-        subtitle: `${stressBattery.length} paired days`,
+        subtitle: countLabel(stressBattery.length, "paired day"),
       },
       steps: stepsByWeekday(insights?.steps ?? []),
     };

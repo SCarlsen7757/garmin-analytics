@@ -128,6 +128,12 @@ describe("countLabel", () => {
     expect(countLabel(2, "run")).toBe("2 runs");
     expect(countLabel(0, "week")).toBe("0 weeks");
     expect(countLabel(3, "activity", "activities")).toBe("3 activities");
+    expect(countLabel(1, "activity", "activities")).toBe("1 activity");
+    expect(countLabel(1, "paired night")).toBe("1 paired night");
+  });
+
+  it("groups thousands like other numbers", () => {
+    expect(countLabel(1204, "night")).toBe("1,204 nights");
   });
 });
 

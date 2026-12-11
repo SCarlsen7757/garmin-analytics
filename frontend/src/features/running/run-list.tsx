@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Footprints } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { queries } from "@/lib/queries";
 import { dateLabel } from "@/lib/dates";
-import { displayLabel, timeOfDay, valueLabel } from "@/lib/format";
+import { countLabel, displayLabel, timeOfDay, valueLabel } from "@/lib/format";
 import { useTimeZone } from "@/lib/time-zone";
 import type { Selection } from "@/lib/selection";
 import { RangeControl, WhenRangeValid } from "@/components/date-controls";
@@ -38,7 +38,7 @@ export function RunsLink({ selection, href }: { selection: Selection; href: stri
             ? "Open the full activity list"
             : runs.isPending
               ? "Loading runs…"
-              : `${runs.data?.total ?? 0} activities in this period`}
+              : `${countLabel(runs.data?.total ?? 0, "activity", "activities")} in this period`}
         </p>
       </div>
       <span className="runs-link-cta">
@@ -105,7 +105,8 @@ export function RunList({ selection, backHref }: { selection: Selection; backHre
             <h2>All runs</h2>
             {selection.from && selection.to && (
               <p>
-                {total} activities · {dateLabel(selection.from)} – {dateLabel(selection.to)}
+                {countLabel(total, "activity", "activities")} · {dateLabel(selection.from)} –{" "}
+                {dateLabel(selection.to)}
               </p>
             )}
           </div>

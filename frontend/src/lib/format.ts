@@ -24,9 +24,9 @@ export function percentageLabel(percent: number) {
   return `${percent.toFixed(1)}%`;
 }
 
-// A count with its noun: "1 run", "2 runs".
+// A count with its noun: "1 run", "2 runs", "1,204 nights".
 export function countLabel(count: number, singular: string, plural = `${singular}s`) {
-  return `${count} ${count === 1 ? singular : plural}`;
+  return `${formatNumber(count)} ${count === 1 ? singular : plural}`;
 }
 
 // How often a grouping of readings occurs, to open a chart's subtitle: "Daily", "Weekly" or "Monthly".

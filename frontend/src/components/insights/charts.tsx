@@ -1,7 +1,7 @@
 import { type Schema } from "@/lib/api";
 import type { DisplayKind } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
-import { displayLabel } from "@/lib/format";
+import { countLabel, displayLabel } from "@/lib/format";
 import { type Reading, type Pair } from "@/lib/insight-data";
 import {
   type PlotOption,
@@ -88,18 +88,20 @@ export function scatter(
         }),
       ),
     ],
-    summary: `${count} observations with both readings. Each dot compares ${headers[0]} with ${headers[1]}.`,
+    summary: `${countLabel(count, "observation")} with both readings. Each dot compares ${headers[0]} with ${headers[1]}.`,
   };
 }
-// The backend bins the readings; the readings themselves supply the per-reading table.
+// The backend bins the readings; the readings themselves supply the per-reading table. `counted` is the singular
+// noun the bars count, such as "night".
 export function histogram(
   bins: Schema<"DistributionBin">[],
   readings: Reading[],
   unit: string,
   display: DisplayKind,
-  countUnit: string,
+  counted: string,
   color: ThemeColor,
 ) {
+  const countUnit = `${counted}s`;
   const format = (value: number) =>
     display === "number" || display === "hours" ? number(value) : displayLabel(value, display);
   const range = ({ from, to }: (typeof bins)[number]) => `${format(from)}–${format(to)}`;
@@ -124,7 +126,7 @@ export function histogram(
           formatter: (params: unknown) => {
             const p = params as { dataIndex: number; value: number };
             const b = bins[p.dataIndex];
-            return `${format(b.from)} ≤ ${unit} < ${format(b.to)}\n${p.value} ${countUnit}`;
+            return `${format(b.from)} ≤ ${unit} < ${format(b.to)}\n${countLabel(p.value, counted)}`;
           },
         },
       },
@@ -146,6 +148,9 @@ export function histogram(
         values: [value],
       })),
     ],
-    summary: `${bins.reduce((sum, bin) => sum + bin.count, 0)} ${countUnit} with readings across ${bins.length} value ranges.`,
+    summary: `${countLabel(
+      bins.reduce((sum, bin) => sum + bin.count, 0),
+      counted,
+    )} with readings across ${countLabel(bins.length, "value range")}.`,
   };
 }

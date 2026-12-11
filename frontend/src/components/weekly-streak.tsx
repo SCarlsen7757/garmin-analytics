@@ -87,7 +87,7 @@ export default function WeeklyStreak({ end }: { end: string }) {
           <div
             className="streak-track"
             role="group"
-            aria-label={`Weekly running streak over the last ${columns} weeks`}
+            aria-label={`Weekly running streak over the last ${countLabel(columns, "week")}`}
             style={{ gridTemplateColumns }}
             onKeyDown={(event) => moveInGrid(event, { ArrowLeft: -1, ArrowRight: 1 })}
           >

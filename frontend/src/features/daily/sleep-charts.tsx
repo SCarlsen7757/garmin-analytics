@@ -2,7 +2,7 @@ import * as echarts from "echarts/core";
 import { type CustomSeriesOption } from "echarts/charts";
 import { type Schema } from "@/lib/api";
 import { dateLabel, isValidDate, mondayIndex } from "@/lib/dates";
-import { displayLabel, percentageLabel, shortWeekdays } from "@/lib/format";
+import { countLabel, displayLabel, percentageLabel, shortWeekdays } from "@/lib/format";
 import { beeswarmOffsets, type Reading } from "@/lib/insight-data";
 import {
   type PlotOption,
@@ -111,7 +111,7 @@ export function sleepTimeline(data: Daily, windows: Schema<"SleepSpan">[]) {
   return {
     option,
     hasData: windows.length > 0,
-    subtitle: `${windows.length} nights`,
+    subtitle: countLabel(windows.length, "night"),
     tables: [
       readingTable(
         readingPairs(bed, wake),
@@ -125,7 +125,7 @@ export function sleepTimeline(data: Daily, windows: Schema<"SleepSpan">[]) {
         ({ date, x, y }) => ({ date, label: dateLabel(date), values: [x, y] }),
       ),
     ],
-    summary: `${windows.length} nights with a bedtime and wake time. Dates are the mornings attributed by Garmin.`,
+    summary: `${countLabel(windows.length, "night")} with a bedtime and wake time. Dates are the mornings attributed by Garmin.`,
   };
 }
 export function sleepSpread(readings: Reading[]) {
@@ -197,7 +197,7 @@ export function sleepSpread(readings: Reading[]) {
   return {
     option,
     hasData: nights.length > 0,
-    subtitle: `${nights.length} nights`,
+    subtitle: countLabel(nights.length, "night"),
     tables: [
       readingTable(readings, [{ label: "Sleep duration (h)" }], ({ date, value }) => ({
         date,
@@ -205,7 +205,7 @@ export function sleepSpread(readings: Reading[]) {
         values: [value],
       })),
     ],
-    summary: `${nights.length} nights of recorded sleep duration grouped by weekday.`,
+    summary: `${countLabel(nights.length, "night")} of recorded sleep duration grouped by weekday.`,
   };
 }
 export function stageRadar(composition: Schema<"SleepComposition">) {
@@ -241,7 +241,7 @@ export function stageRadar(composition: Schema<"SleepComposition">) {
   return {
     option,
     hasData: composition.count > 0,
-    subtitle: `${composition.count} nights`,
+    subtitle: countLabel(composition.count, "night"),
     tables: [
       {
         rowHeader: "Stage",
@@ -252,7 +252,7 @@ export function stageRadar(composition: Schema<"SleepComposition">) {
         })),
       },
     ],
-    summary: `Average shares of light, deep, REM and awake time across ${composition.count} nights with all stages recorded.`,
+    summary: `Average shares of light, deep, REM and awake time across ${countLabel(composition.count, "night")} with all stages recorded.`,
   };
 }
 export function stressSleepChart(data: Daily, pairs: Schema<"NextDayPair">[]) {
@@ -274,6 +274,6 @@ export function stressSleepChart(data: Daily, pairs: Schema<"NextDayPair">[]) {
   });
   return {
     ...chart,
-    subtitle: `${pairs.length} paired nights`,
+    subtitle: countLabel(pairs.length, "paired night"),
   };
 }
