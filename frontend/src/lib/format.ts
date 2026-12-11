@@ -50,8 +50,14 @@ export function valueLabel(value: number | null | undefined, unit: string) {
   return displayLabel(value, "number", unit);
 }
 
-// Durations, paces and times of day carry their unit in the value itself.
+// Durations and times of day carry their unit in the value itself.
 export const showsUnit = (display: DisplayKind) => display === "number" || display === "pace";
+
+// A value with its unit after it, where the display kind does not already show one.
+export function withUnit(value: number | null | undefined, display: DisplayKind, unit = "") {
+  const label = displayLabel(value, display, unit);
+  return value != null && unit && showsUnit(display) ? `${label} ${unit}` : label;
+}
 
 // Stopwatch-style duration: "6:50" under an hour, "1:02:05" from an hour up.
 export function durationLabel(seconds: number | null | undefined) {

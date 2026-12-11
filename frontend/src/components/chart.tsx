@@ -14,7 +14,13 @@ import { barSpacing, gapSegments, metricColor } from "@/lib/chart-data";
 import { chartTheme } from "@/lib/chart-theme";
 import type { DisplayKind } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
-import { dateAxisLabeler, displayLabel, formatNumber, timeAxisLabelTemplate } from "@/lib/format";
+import {
+  dateAxisLabeler,
+  displayLabel,
+  formatNumber,
+  timeAxisLabelTemplate,
+  withUnit,
+} from "@/lib/format";
 import { fitBars, prefersReducedMotion, useECharts } from "./echart";
 echarts.use([
   LineChart,
@@ -392,9 +398,7 @@ export default function Chart({
 
             tooltip: {
               valueFormatter: (v: number | null) =>
-                v == null
-                  ? "No reading"
-                  : displayLabel(v, s.display ?? "number", s.unit) + " " + s.unit,
+                v == null ? "No reading" : withUnit(v, s.display ?? "number", s.unit),
             },
           },
           ...gaps.map((gap) => ({

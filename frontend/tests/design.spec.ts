@@ -140,7 +140,7 @@ test("Overview streak and narrow grouped bars stay compact and readable", async 
   ).toBeGreaterThanOrEqual(24);
   await expect(streak.locator(".calendar-legend")).toHaveCount(0);
   await streak.getByRole("button", { name: "Week of 26 Oct 2026: 2 runs", exact: true }).click();
-  await expect(streak.getByRole("status")).toHaveText("Week of 26 Oct 2026: 2 runs");
+  await expect(streak.locator(".cell-readout")).toHaveText("Week of 26 Oct 2026: 2 runs");
   await streak.screenshot({ path: "test-results/weekly-streak-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveAttribute(
@@ -205,9 +205,11 @@ test("running calendar and nightly sleep stacks support daily data and mobile la
   const calendar = page.locator(".running-calendar");
   await expect(calendar.getByRole("heading", { name: "Running calendar" })).toBeVisible();
   await calendar.getByRole("button", { name: "1 Oct 2026: 14 km", exact: true }).click();
-  await expect(calendar.getByRole("status")).toHaveText("1 Oct 2026: 14 km");
+  await expect(calendar.locator(".cell-readout")).toHaveText("1 Oct 2026: 14 km");
   await calendar.getByRole("button", { name: "2 Oct 2026: No recorded run", exact: true }).click();
-  await expect(calendar.getByRole("status")).toHaveText("2 Oct 2026: No recorded run");
+  await expect(calendar.locator(".cell-readout")).toHaveText("2 Oct 2026: No recorded run");
+  // The readout repeats the focused day's name, so it must not be announced as well.
+  await expect(calendar.locator('[role="status"], [aria-live]')).toHaveCount(0);
   expect(
     queries.some((q) => q.get("metrics") === "distance" && q.get("bucket") === "day"),
   ).toBeTruthy();

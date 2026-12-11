@@ -66,7 +66,8 @@ export default function WeeklyStreak({ end }: { end: string }) {
             </strong>
           </div>
         </div>
-        <span role="status">{selected ? label(selected) : ""}</span>
+        {/* Not a live region, for the same reason as the running calendar's readout. */}
+        <span className="cell-readout">{selected ? label(selected) : ""}</span>
       </div>
       {result.isError ? (
         <div role="alert" className="streak-message">

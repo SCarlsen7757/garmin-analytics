@@ -376,7 +376,7 @@ test("health opens with a walking calendar of daily steps", async ({ page }) => 
   expect(await calendar.locator(".calendar-day").count()).toBeGreaterThanOrEqual(365);
   const day = calendar.getByRole("button", { name: /^\d+ \w+ 2026: 8,000 steps$/ }).first();
   await day.click();
-  await expect(calendar.getByRole("status")).toContainText("8,000 steps");
+  await expect(calendar.locator(".cell-readout")).toContainText("8,000 steps");
   await expect(calendar.getByRole("button", { name: /No steps recorded$/ }).first()).toBeAttached();
   expect(
     requests.some((q) => q.get("metrics") === "steps" && q.get("bucket") === "day"),
@@ -399,7 +399,7 @@ test("sleep opens with a calendar of sleep score bands", async ({ page }) => {
     .getByRole("button", { name: /^\d+ \w+ 2026: Score 78 \(fair\)$/ })
     .first()
     .click();
-  await expect(calendar.getByRole("status")).toContainText("Score 78 (fair)");
+  await expect(calendar.locator(".cell-readout")).toContainText("Score 78 (fair)");
   await expect(calendar.getByRole("button", { name: /No sleep score$/ }).first()).toBeAttached();
   await expect(calendar.locator(".calendar-key")).toHaveCount(0);
   expect(

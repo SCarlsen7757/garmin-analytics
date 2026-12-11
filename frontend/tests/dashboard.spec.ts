@@ -408,7 +408,7 @@ test("the current year opens on dated cells and calendar arrows follow dates", a
   await expect(day("25 Feb 2026")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(day("26 Feb 2026")).toBeFocused();
-  await expect(page.locator(".running-calendar").getByRole("status")).toHaveText(
+  await expect(page.locator(".running-calendar").locator(".cell-readout")).toHaveText(
     "26 Feb 2026: No recorded run",
   );
 });

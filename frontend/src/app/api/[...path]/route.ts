@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 
-export const dynamic = "force-dynamic";
 const maxBodyBytes = 1024;
+const timeoutMs = 30_000;
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -80,7 +80,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       body,
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(30000),
+      // A query the browser cancels, such as one for a range the user has already left, stops the backend's work too.
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
     });
     return new Response(response.body, {
       status: response.status,
@@ -89,7 +90,14 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         "Cache-Control": "no-store",
       },
     });
-  } catch {
+  } catch (error) {
+    // The browser went away: nobody reads this response, so do not report the backend as down.
+    if (request.signal.aborted) return new Response(null, { status: 499 });
+    if (error instanceof DOMException && error.name === "TimeoutError")
+      return Response.json(
+        { detail: "The analytics service took too long to answer. Please try again." },
+        { status: 504 },
+      );
     return Response.json(
       { detail: "The analytics service is unavailable. Please try again shortly." },
       { status: 503 },
