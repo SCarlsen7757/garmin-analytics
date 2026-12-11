@@ -2,6 +2,7 @@ using GarminAnalytics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Xunit;
 
@@ -128,7 +129,7 @@ public sealed class MigrationTests(DatabaseFixture fixture) : IClassFixture<Data
         var calendar = new LocalCalendar(LocalCalendar.Resolve(LocalCalendar.DefaultZone), TimeProvider.System);
         var history = new ImportHistory(ImportHistory.Earliest);
         var reprocessor = new PayloadReprocessor(db, [new ActivityListSource(ActivitySports.Running, garmin, store, db, calendar, history),
-            new DailySummarySource(garmin, store, history), new SleepSource(garmin, store, history), new HrvSource(garmin, store, history), new WeightSource(garmin, store, history)], store);
+            new DailySummarySource(garmin, store, history), new SleepSource(garmin, store, history), new HrvSource(garmin, store, history), new WeightSource(garmin, store, history)], store, NullLogger<PayloadReprocessor>.Instance);
         while (await reprocessor.RunAsync(ct))
         { }
         var metrics = await db.Metrics.AsNoTracking().ToDictionaryAsync(x => (x.Date, x.Metric), x => x.Value, ct);

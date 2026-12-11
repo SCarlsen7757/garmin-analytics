@@ -1,16 +1,12 @@
 using GarminAnalytics;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace GarminAnalytics.Tests;
 
 public class ImportHistoryTests
 {
-    private static readonly TimeProvider Clock = new FixedClock();
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
-    }
+    private static readonly TimeProvider Clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero));
 
     [Theory]
     [InlineData(null, "2000-01-01")]

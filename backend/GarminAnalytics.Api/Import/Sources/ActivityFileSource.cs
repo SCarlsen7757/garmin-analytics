@@ -23,7 +23,8 @@ public sealed class ActivityFileSource(AppDb db, DetailImporter importer) : IImp
     }
 
     // Imports the newest pending file, so recent activities get their detail while other history is still backfilling.
-    public async Task ImportNewestAsync(CancellationToken ct)
+    public Task<bool> HasInterleavedWorkAsync(SourceCheckpoint checkpoint, CancellationToken ct) => HasWorkAsync(checkpoint, ct);
+    public async Task InterleaveAsync(CancellationToken ct)
     {
         foreach (var activity in await Pending(1, ct))
             await importer.Details(activity, ct);

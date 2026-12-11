@@ -45,17 +45,7 @@ builder.Services.AddSingleton<SystemTelemetry>();
 var database = builder.Configuration["DATABASE_URL"] ?? builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Set DATABASE_URL to the PostgreSQL connection string.");
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(database));
-builder.Services.AddHttpClient("Garmin", (sp, c) =>
-{
-    var garmin = sp.GetRequiredService<IOptions<GarminOptions>>().Value;
-    c.BaseAddress = garmin.BaseUrl;
-    c.Timeout = garmin.Timeout;
-})
-    // The singleton client keeps its handler, so recycle connections to follow DNS changes.
-    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) })
-    .RemoveAllLoggers();
-// Singleton: the client holds the bearer token and spaces requests across the whole process.
-builder.Services.AddSingleton<IGarminClient>(sp => ActivatorUtilities.CreateInstance<GarminClient>(sp, sp.GetRequiredService<IHttpClientFactory>().CreateClient("Garmin")));
+builder.Services.AddGarminClient();
 builder.Services.AddImportSources();
 builder.Services.AddScoped<Analytics>();
 builder.Services.AddScoped<RunningInsights>();

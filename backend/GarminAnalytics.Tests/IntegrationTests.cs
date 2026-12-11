@@ -3,7 +3,9 @@ using GarminAnalytics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -66,7 +68,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         db.Activities.Add(new() { Id = 1, Name = "Run", Date = d, StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
         db.Activities.Add(new() { Id = 2, Sport = "cycling", Name = "Ride", Date = d, StartedAt = DateTimeOffset.UtcNow, DistanceKm = 40, DurationSeconds = 5400 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
         var result = await new Analytics(db, Calendar(clock)).Series(Analytics.ParseMetrics("distance,runs"), d, d, Bucket.Day, TestContext.Current.CancellationToken);
         Assert.Equal(10, result.Series[0].Points.Single().Value);
         Assert.Equal(1, result.Series[1].Points.Single().Value);
@@ -87,10 +89,6 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         Assert.Equal("CK_Activities_DetailStatus", error.ConstraintName);
     }
 
-    private sealed class OverviewClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(2026, 10, 27, 12, 0, 0, TimeSpan.Zero);
-    }
     [Fact]
     public async Task OverviewUsesSevenLocalCalendarDaysIncludingToday()
     {
@@ -100,7 +98,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         foreach (var offset in new[] { -7, -6, -2, 0, 1 })
             db.Activities.Add(new() { Id = 100 + offset, Date = today.AddDays(offset), StartedAt = new DateTimeOffset(today.AddDays(offset).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), DistanceKm = 5, DurationSeconds = 1800, ElevationM = 20 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var result = await new Analytics(db, Calendar(new OverviewClock())).Overview(TestContext.Current.CancellationToken);
+        var result = await new Analytics(db, Calendar(new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 12, 0, 0, TimeSpan.Zero)))).Overview(TestContext.Current.CancellationToken);
         Assert.Equal(today.AddDays(-6), result.Last7DaysStart);
         Assert.Equal(3, result.Last7DaysRuns);
         Assert.Equal(15, result.Last7DaysDistanceKm);
@@ -130,8 +128,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             Sleep = new(garmin, store, history);
             Hrv = new(garmin, store, history);
             Weight = new(garmin, store, history);
-            Details = new(db, garmin, store);
-            Reprocessor = new(db, [Running, Health, Sleep, Hrv, Weight], store);
+            Details = new(db, garmin, store, Options.Create(new RouteShapeOptions()), NullLogger<DetailImporter>.Instance);
+            Reprocessor = new(db, [Running, Health, Sleep, Hrv, Weight], store, NullLogger<PayloadReprocessor>.Instance);
         }
         public async Task Wellness(DateOnly from, DateOnly to, CancellationToken ct)
         {
@@ -180,8 +178,8 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         }
         public string Describe(SourceCheckpoint checkpoint) => $"{checkpoint.Offset} steps";
     }
-    private static SyncWorker Worker(ServiceProvider services, SystemTelemetry? telemetry = null, IOptions<GarminOptions>? garmin = null) =>
-        new(services.GetRequiredService<IServiceScopeFactory>(), garmin ?? Garmin, Calendar(), TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>(), telemetry);
+    private static SyncWorker Worker(ServiceProvider services, IOptions<GarminOptions>? garmin = null) =>
+        new(services.GetRequiredService<IServiceScopeFactory>(), garmin ?? Garmin, Calendar(), TimeProvider.System, services.GetRequiredService<ILogger<SyncWorker>>(), new SystemTelemetry(TimeProvider.System));
     private sealed class FakeClient : IGarminClient
     {
         public bool FailHrv;
@@ -301,7 +299,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await using (var db = fixture.Db())
         {
             var store = new ImportStore(db, TimeProvider.System);
-            var details = new DetailImporter(db, new GarminFetcher(db, new FakeClient(), TimeProvider.System, store), store, Options.Create(new RouteShapeOptions { Trim = "400" }));
+            var details = new DetailImporter(db, new GarminFetcher(db, new FakeClient(), TimeProvider.System, store), store, Options.Create(new RouteShapeOptions { Trim = "400" }), NullLogger<DetailImporter>.Instance);
             Assert.True(await details.RefreshRoutes(ct));
             Assert.False(await details.RefreshRoutes(ct));
         }
@@ -373,17 +371,13 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         Assert.Equal("activities:running", payloads[0].Source);
         Assert.All(payloads, x => Assert.Equal(1, x.MapperVersion));
     }
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
     [Fact]
     public async Task TodayFollowsTheConfiguredZone()
     {
         await fixture.Clear();
         await using var db = fixture.Db();
         // 02:00 UTC is still the previous evening in New York.
-        var clock = new FixedClock(new(2026, 10, 27, 2, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new(2026, 10, 27, 2, 0, 0, TimeSpan.Zero));
         Assert.Equal(new DateOnly(2026, 10, 27), (await new Analytics(db, Calendar(clock)).Overview(TestContext.Current.CancellationToken)).Today);
         Assert.Equal(new DateOnly(2026, 10, 26), (await new Analytics(db, Calendar(clock, "America/New_York")).Overview(TestContext.Current.CancellationToken)).Today);
     }
@@ -394,7 +388,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
         await using var db = fixture.Db();
         var d = new DateOnly(2026, 10, 25);
         await NewImport(db, new FakeClient()).Sleep.RefreshAsync(d, d, TestContext.Current.CancellationToken);
-        var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
         // One import, read under two zones: the times follow TZ without re-importing.
         // The fixture night runs 21:30–05:30 UTC: 23:30–06:30 in Copenhagen (summer time ends that night)
         // and 17:30–01:30 in New York (UTC-4 in October).
@@ -403,7 +397,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             var series = await new Analytics(db, Calendar(clock, zone)).Series(Analytics.ParseMetrics("bedtime,wakeTime"), d, d, Bucket.Day, TestContext.Current.CancellationToken);
             Assert.Equal(bedtime, series.Series[0].Points.Single().Value);
             Assert.Equal(wake, series.Series[1].Points.Single().Value);
-            var overview = await new Analytics(db, Calendar(new FixedClock(new(2026, 10, 26, 12, 0, 0, TimeSpan.Zero)), zone)).Overview(TestContext.Current.CancellationToken);
+            var overview = await new Analytics(db, Calendar(new FakeTimeProvider(new(2026, 10, 26, 12, 0, 0, TimeSpan.Zero)), zone)).Overview(TestContext.Current.CancellationToken);
             Assert.Equal(bedtime, overview.Latest["bedtime"]?.Value);
         }
     }
@@ -469,7 +463,7 @@ public class IntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseF
             new DailyMetric { Date = d, Metric = "stress", Value = 30 });
         db.Activities.Add(new() { Id = 501, Name = "Run", Date = d.AddDays(3), StartedAt = DateTimeOffset.UtcNow, DistanceKm = 10, DurationSeconds = 3000 });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var clock = new FixedClock(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero));
         var result = await new Analytics(db, Calendar(clock)).Series(Analytics.ParseMetrics("sleep,hrv,steps,distance"), d, d.AddDays(13), Bucket.Week, TestContext.Current.CancellationToken);
         Assert.Equal(["sleep", "hrv", "steps", "distance"], result.Series.Select(s => s.Metric.Id));
         var week = result.Series.ToDictionary(s => s.Metric.Id, s => s.Points[0]);

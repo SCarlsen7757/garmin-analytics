@@ -26,6 +26,10 @@ public interface IImportSource
     Task<double?> ProgressAsync(SourceCheckpoint checkpoint, bool hasWork, DateOnly today, CancellationToken ct) => Task.FromResult<double?>(hasWork ? null : 1);
     // A short remark shown beside the source on the System page, or null.
     Task<string?> NoteAsync(CancellationToken ct) => Task.FromResult<string?>(null);
+    // Work the worker runs after another source's backfill step, such as the newest activity file while older history
+    // backfills. The worker shows this source's phase first and records a failure on its checkpoint.
+    Task<bool> HasInterleavedWorkAsync(SourceCheckpoint checkpoint, CancellationToken ct) => Task.FromResult(false);
+    Task InterleaveAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
 // How far back history is imported: GARMIN_HISTORY_START, or the earliest day the import reaches.
