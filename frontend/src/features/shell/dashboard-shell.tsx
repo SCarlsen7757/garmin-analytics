@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { startTransition, useId, useOptimistic, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { api, unwrap, type Bucket } from "@/lib/api";
 import { dateLabel, range, today } from "@/lib/dates";
 import { timeOfDay } from "@/lib/format";
@@ -13,11 +13,10 @@ import { useTimeZoneConfig } from "@/lib/time-zone";
 import { getViewTitle, parseView, runListId } from "@/lib/views";
 import { useRun } from "@/features/running/use-run";
 import { DashboardContext } from "./dashboard-context";
-import { Filters } from "./filters";
 import { RouteSketch } from "./route-sketch";
 import { nav, Sidebar, useSidebar, type SidebarState } from "./sidebar";
 import { BannerAnnouncer, StatusBanner } from "./status-banner";
-import { SyncButton, useSync } from "./sync";
+import { useSync } from "./sync";
 
 function isCalendarDate(value: string) {
   const date = new Date(`${value}T00:00:00Z`);
@@ -32,7 +31,7 @@ function filterGroup(page: string) {
       : undefined;
 }
 
-/** The sidebar, header and filters around every page. It lives in the layout, so its state survives navigation. */
+/** The sidebar, status banner and page title around every page. It lives in the layout, so its state survives navigation. */
 export function DashboardShell({
   sidebar,
   children,
@@ -70,8 +69,7 @@ function Shell({
   const isRunList = page === "running" && activityId === runListId;
   const runId = page === "running" && activityId && !isRunList ? activityId : undefined;
   const activeRun = useRun(runId);
-  const { sidebar, sidebarCollapsed, sidebarRef, topbarRef, toggleSidebar } =
-    useSidebar(initialSidebar);
+  const { sidebar, sidebarCollapsed, sidebarRef, toggleSidebar } = useSidebar(initialSidebar);
   const config = useTimeZoneConfig();
   const timeZone = config.data?.timeZone;
   const overview = useQuery({
@@ -87,12 +85,12 @@ function Shell({
   const filters = readFilters(searchParams, defaultBucket);
   const { preset, bucket } = filters;
   const query = filterQuery(filters, defaultBucket);
-  const showsFilters =
-    page !== "overview" && page !== "system" && !!current && (!activityId || isRunList);
+  // Pages with date filters: every view but Overview, System and a single run.
+  const hasFilters = page !== "overview" && page !== "system" && !!current && !runId;
   // Sidebar links return to each group's last filters.
   const group = filterGroup(page);
   const [remembered, setRemembered] = useState<Partial<Record<"running" | "daily", string>>>({});
-  if (group && showsFilters && remembered[group] !== query)
+  if (group && hasFilters && remembered[group] !== query)
     setRemembered({ ...remembered, [group]: query });
   function setFilters(next: Partial<FilterState>) {
     const text = filterQuery({ ...filters, ...next }, defaultBucket);
@@ -115,18 +113,16 @@ function Shell({
   const datesReversed = hasStart && hasEnd && dates.from > dates.to;
   const invalidStart = preset === "custom" && (!hasStart || datesReversed);
   const invalidEnd = preset === "custom" && (!hasEnd || datesReversed);
-  const invalidRange = invalidStart || invalidEnd;
+  // Charts wait for a valid range, while the page and its date controls stay on screen to fix it.
   const selection: Selection = {
-    ...(invalidRange ? emptyDates : dates),
+    ...(invalidStart || invalidEnd ? emptyDates : dates),
     bucket,
     comparison: "none",
   };
   const controlId = useId();
-  const dateErrorId = `${controlId}-range-error`;
   const [overviewPeriod, setOverviewPeriod] = useState("fourWeeks");
   const bannerTitleId = `${controlId}-status-banner`;
-  // Pages that read the selection wait for a valid range.
-  const needsRange = !!current && page !== "system" && page !== "overview" && !runId;
+  const runningHref = `/running${remembered.running ?? ""}`;
   // The sidebar's route print reads running data, so System, which reads none, has no print.
   const showRoutePrint = page !== "system";
   return (
@@ -148,84 +144,8 @@ function Shell({
         sketch={<RouteSketch show={showRoutePrint} />}
       />
       <div className="workspace">
-        <header className="topbar page-topbar" ref={topbarRef}>
-          <div className="topbar-left">
-            {runId ? (
-              <>
-                <Link
-                  className="header-back"
-                  href={`/running${remembered.running ?? ""}`}
-                  aria-label="Running"
-                  title="Running"
-                >
-                  <ChevronLeft size={18} />
-                </Link>
-                <div className="header-title-group">
-                  <h1 className="header-title">{activeRun.data?.activity.name ?? viewTitle}</h1>
-                  {activeRun.data && (
-                    <p className="header-subtitle">
-                      {dateLabel(activeRun.data.activity.date)} ·{" "}
-                      {timeOfDay(activeRun.data.activity.startedAt, timeZone)}
-                    </p>
-                  )}
-                </div>
-              </>
-            ) : (
-              <h1 className="header-title">{viewTitle}</h1>
-            )}
-          </div>
-          {page !== "system" && current ? (
-            <div className="dashboard-header-controls">
-              {page === "overview" && (
-                <div className="overview-period">
-                  <label htmlFor={`${controlId}-overview-period`}>Overview period</label>
-                  <select
-                    id={`${controlId}-overview-period`}
-                    value={overviewPeriod}
-                    onChange={(e) => setOverviewPeriod(e.target.value)}
-                  >
-                    <option value="fourWeeks">Last 4 weeks</option>
-                    <option value="quarter">Last 3 months</option>
-                    <option value="year">Last year</option>
-                  </select>
-                </div>
-              )}
-              <SyncButton sync={sync} describedBy={bannerTitleId} />
-            </div>
-          ) : (
-            <div className="topbar-right">
-              <span className="desktop-date">
-                <CalendarDays size={14} />
-                {dateLabel(overview.data?.today ?? today(timeZone))}
-              </span>
-              <span className="avatar" aria-hidden="true">
-                M
-              </span>
-            </div>
-          )}
-          {showsFilters && (
-            <Filters
-              controlId={controlId}
-              page={page}
-              isRunList={isRunList}
-              preset={preset}
-              onPreset={(next) =>
-                // A custom range starts from the dates on screen.
-                setFilters(next === "custom" ? { preset: next, ...dates } : { preset: next })
-              }
-              dates={dates}
-              onDates={setFilters}
-              rangeEnd={rangeEnd}
-              invalidStart={invalidStart}
-              invalidEnd={invalidEnd}
-              dateErrorId={dateErrorId}
-              bucket={bucket}
-              onBucket={(next) => setFilters({ bucket: next })}
-            />
-          )}
-        </header>
         <BannerAnnouncer banner={banner} />
-        {/* A band across the whole workspace under the header, outside the page's width limit. */}
+        {/* A band across the top of the workspace, outside the page's width limit. */}
         {banner && (
           <StatusBanner
             banner={banner}
@@ -238,25 +158,54 @@ function Shell({
           />
         )}
         <main className="page-main" id="content" tabIndex={-1}>
-          {needsRange && invalidRange ? (
-            <div className="notice" id={dateErrorId} role="alert">
-              Choose a valid start and end date.
+          {/* The sidebar shows which page this is, so its title is for assistive technology only. A run's page
+              shows its name and date, which the sidebar cannot. */}
+          {runId ? (
+            <div className="page-heading">
+              <Link className="header-back" href={runningHref} aria-label="Running" title="Running">
+                <ChevronLeft size={18} />
+              </Link>
+              <div className="page-heading-title">
+                <h1 className="header-title">{activeRun.data?.activity.name ?? viewTitle}</h1>
+                {activeRun.data && (
+                  <p className="header-subtitle">
+                    {dateLabel(activeRun.data.activity.date)} ·{" "}
+                    {timeOfDay(activeRun.data.activity.startedAt, timeZone)}
+                  </p>
+                )}
+              </div>
             </div>
           ) : (
-            <DashboardContext
-              value={{
-                selection,
-                end: overviewToday,
-                earliest: overview.data?.earliestDate,
-                overview: overview.data,
-                overviewPeriod,
-                runsHref: `/running/${runListId}${query}`,
-                runListBackHref: `/running${query}`,
-              }}
-            >
-              {children}
-            </DashboardContext>
+            <h1 className="visually-hidden">{viewTitle}</h1>
           )}
+          <DashboardContext
+            value={{
+              selection,
+              end: overviewToday,
+              earliest: overview.data?.earliestDate,
+              overview: overview.data,
+              overviewPeriod,
+              setOverviewPeriod,
+              range: {
+                preset,
+                ...dates,
+                end: rangeEnd,
+                invalidStart,
+                invalidEnd,
+                errorId: `${controlId}-range-error`,
+                // A custom range starts from the dates on screen.
+                setPreset: (next) =>
+                  setFilters(next === "custom" ? { preset: next, ...dates } : { preset: next }),
+                setDates: setFilters,
+              },
+              setBucket: (next) => setFilters({ bucket: next }),
+              runsHref: `/running/${runListId}${query}`,
+              runListBackHref: `/running${query}`,
+              runningHref,
+            }}
+          >
+            {children}
+          </DashboardContext>
         </main>
       </div>
     </div>

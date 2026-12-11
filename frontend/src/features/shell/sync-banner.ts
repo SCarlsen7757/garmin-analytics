@@ -146,8 +146,9 @@ export function deriveShellBanner(input: BannerInput): ShellBanner | null {
       kind: "stale",
       severity: "warning",
       title: "Data may be out of date",
-      // The Sync now button beside the title already offers the fix.
       detail: `Last refreshed ${refreshedAt}, over ${hours} hours ago.`,
+      // A running sync is already the fix, so the band offers nothing until it finishes.
+      action: busy ? undefined : syncAction,
     });
   }
   return null;

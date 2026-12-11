@@ -8,6 +8,7 @@ import { LoadingPanel } from "@/components/loading-panel";
 import type { Selection } from "@/lib/selection";
 import { SeriesPanel } from "@/components/series-panel";
 import { useMetrics } from "@/lib/use-metrics";
+import { GroupByControl, RangeControl, WhenRangeValid } from "@/components/date-controls";
 
 const ExplorerInsight = lazy(() =>
   import("./explorer-insight").then((m) => ({ default: m.ExplorerInsight })),
@@ -35,6 +36,11 @@ export function Explorer({ selection }: { selection: Selection }) {
                 : "Explore the spread of daily readings for one measurement."}
           </p>
         </div>
+        <search className="explorer-dates" aria-label="Date filters">
+          {/* The dates show in the line under this panel. */}
+          <RangeControl showSpan={false} />
+          {view === "trend" && <GroupByControl />}
+        </search>
         <div className="explorer-selectors">
           <div className="explorer-select">
             <label htmlFor={`${controlId}-view`}>View</label>
@@ -103,57 +109,59 @@ export function Explorer({ selection }: { selection: Selection }) {
           )}
         </div>
       </div>
-      <p className="muted-hint">
-        {selection.from &&
-          selection.to &&
-          `${dateLabel(selection.from)} – ${dateLabel(selection.to)}`}
-        {view !== "trend" ? " · Uses daily readings regardless of Group by." : ""}
-      </p>
-      {metrics.isError ? (
-        <div className="notice" role="alert">
-          Could not load measurements. <Button onClick={() => metrics.refetch()}>Retry</Button>
-        </div>
-      ) : metrics.isLoading ? (
-        <div className={view === "trend" ? "two-col" : undefined}>
-          <LoadingPanel>Loading measurements…</LoadingPanel>
-          {view === "trend" && second && <LoadingPanel />}
-        </div>
-      ) : view === "trend" ? (
-        <div className="two-col">
-          {selected.map((metric) => (
-            <SeriesPanel
-              key={metric.id}
-              title={metric.label}
-              ids={metric.id}
-              selection={selection}
-              subtitle={`${selection.bucket === "day" ? "Daily" : selection.bucket === "week" ? "Weekly" : "Monthly"} ${metric.aggregation === "sum" ? "total" : metric.aggregation === "max" ? "maximum" : metric.aggregation === "weighted" ? "weighted average" : "mean of available observations"}`}
-              type={
-                type === "auto"
-                  ? metric.aggregation === "sum" || metric.aggregation === "max"
-                    ? "bar"
-                    : "line"
-                  : type
-              }
-              inverseValueAxis={metric.id === "pace"}
-            />
-          ))}
-        </div>
-      ) : view === "relationship" && selected.length < 2 ? (
-        <div className="panel">Select a second measurement to explore a relationship.</div>
-      ) : (
-        <section aria-labelledby={`${controlId}-insight`}>
-          <h2 className="visually-hidden" id={`${controlId}-insight`}>
-            {view === "relationship" ? "Relationship" : "Distribution"}
-          </h2>
-          <Suspense fallback={<LoadingPanel />}>
-            {selection.from && selection.to ? (
-              <ExplorerInsight metrics={selected} view={view} selection={selection} />
-            ) : (
-              <LoadingPanel />
-            )}
-          </Suspense>
-        </section>
-      )}
+      <WhenRangeValid>
+        <p className="muted-hint">
+          {selection.from &&
+            selection.to &&
+            `${dateLabel(selection.from)} – ${dateLabel(selection.to)}`}
+          {view !== "trend" ? " · Uses daily readings." : ""}
+        </p>
+        {metrics.isError ? (
+          <div className="notice" role="alert">
+            Could not load measurements. <Button onClick={() => metrics.refetch()}>Retry</Button>
+          </div>
+        ) : metrics.isLoading ? (
+          <div className={view === "trend" ? "two-col" : undefined}>
+            <LoadingPanel>Loading measurements…</LoadingPanel>
+            {view === "trend" && second && <LoadingPanel />}
+          </div>
+        ) : view === "trend" ? (
+          <div className="two-col">
+            {selected.map((metric) => (
+              <SeriesPanel
+                key={metric.id}
+                title={metric.label}
+                ids={metric.id}
+                selection={selection}
+                subtitle={`${selection.bucket === "day" ? "Daily" : selection.bucket === "week" ? "Weekly" : "Monthly"} ${metric.aggregation === "sum" ? "total" : metric.aggregation === "max" ? "maximum" : metric.aggregation === "weighted" ? "weighted average" : "mean of available observations"}`}
+                type={
+                  type === "auto"
+                    ? metric.aggregation === "sum" || metric.aggregation === "max"
+                      ? "bar"
+                      : "line"
+                    : type
+                }
+                inverseValueAxis={metric.id === "pace"}
+              />
+            ))}
+          </div>
+        ) : view === "relationship" && selected.length < 2 ? (
+          <div className="panel">Select a second measurement to explore a relationship.</div>
+        ) : (
+          <section aria-labelledby={`${controlId}-insight`}>
+            <h2 className="visually-hidden" id={`${controlId}-insight`}>
+              {view === "relationship" ? "Relationship" : "Distribution"}
+            </h2>
+            <Suspense fallback={<LoadingPanel />}>
+              {selection.from && selection.to ? (
+                <ExplorerInsight metrics={selected} view={view} selection={selection} />
+              ) : (
+                <LoadingPanel />
+              )}
+            </Suspense>
+          </section>
+        )}
+      </WhenRangeValid>
       <p className="muted-hint">
         These are observations, not explanations of cause. Chart selections are temporary in this
         release.

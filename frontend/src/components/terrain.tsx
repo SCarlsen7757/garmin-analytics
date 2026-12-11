@@ -196,11 +196,14 @@ export default function TerrainSummary({
   from,
   to,
   periodLabel,
+  control,
 }: {
   from: string;
   to: string;
   /** The selected period's name, such as "Last 4 weeks", shown with the distance. */
   periodLabel?: string;
+  /** A control for the tile's top-right corner, beside the info button, such as the period select. */
+  control?: React.ReactNode;
 }) {
   const result = useQuery({
     queryKey: ["series", "terrain", from, to],
@@ -222,6 +225,7 @@ export default function TerrainSummary({
   const distance = result.data?.series.find((s) => s.metric.id === "distance")?.points ?? [];
   return (
     <section className="terrain-summary" aria-busy={result.isPlaceholderData}>
+      {control && <div className="terrain-control">{control}</div>}
       <TerrainInfo />
       <div className="terrain-data">
         <h2>Running summary</h2>

@@ -1,8 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { api, unwrap } from "@/lib/api";
 import { deriveShellBanner } from "./sync-banner";
 
@@ -71,48 +69,5 @@ export function useSync(page: string, timeZone: string | undefined, overviewFail
         checkedAt: status.dataUpdatedAt,
         timeZone,
       });
-  const serviceError = status.isError || sync.isError;
-  const syncLabel = busy
-    ? "Syncing…"
-    : serviceError && !status.data
-      ? "Offline"
-      : status.data?.error
-        ? "Sync failed"
-        : status.data && !status.data.configured
-          ? "Not connected"
-          : "Sync now";
-  return { status, sync, busy, banner, syncLabel };
-}
-
-export function SyncButton({
-  sync,
-  describedBy,
-}: {
-  sync: ReturnType<typeof useSync>;
-  /** The banner's title, which explains the button's state while one is shown. */
-  describedBy: string;
-}) {
-  const { status, busy, banner, syncLabel } = sync;
-  const canSync = !!status.data?.configured;
-  const tone =
-    banner && banner.severity !== "info" ? (banner.severity === "error" ? "error" : "warn") : null;
-  return (
-    <Button
-      variant="outline"
-      className={tone ? `sync-button health-${tone}` : "sync-button"}
-      onClick={() => {
-        if (canSync && !busy) sync.sync.mutate(false);
-      }}
-      disabled={!!busy}
-      aria-disabled={!canSync}
-      aria-describedby={banner ? describedBy : undefined}
-    >
-      {tone ? (
-        <span className={`status-dot ${tone}`} />
-      ) : (
-        <RefreshCw size={14} className={busy ? "spin" : ""} />
-      )}
-      {syncLabel}
-    </Button>
-  );
+  return { status, sync, banner };
 }

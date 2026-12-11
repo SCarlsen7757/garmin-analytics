@@ -1,6 +1,7 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "@/lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { api, unwrap, type Schema } from "@/lib/api";
 import { useTimeZone, zoneLabel } from "@/lib/time-zone";
 import { elapsedLabel, formatNumber, timestampLabel } from "@/lib/format";
 import { ImportProgress } from "@/components/import-progress";
@@ -141,6 +142,7 @@ export default function SystemPage() {
           <div className="panel-heading">
             <h2>Garmin</h2>
             <span>{s.configured ? "Connected" : "Not connected"}</span>
+            <SyncNow status={sync.data} />
           </div>
           {capabilities.length ? (
             <table className="status-table">
@@ -179,6 +181,39 @@ export default function SystemPage() {
         Updated {timestampLabel(s.observedAt, timeZone)} {zoneLabel(timeZone)} time
       </p>
     </>
+  );
+}
+
+/**
+ * Starts a Garmin sync on request. Opening System starts none, and the shell's banner is hidden here, so a failed
+ * request is reported beside the button.
+ */
+function SyncNow({ status }: { status?: Schema<"SyncStatus"> }) {
+  const client = useQueryClient();
+  const sync = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/sync", { body: { ifStale: false } })),
+    onSettled: () => client.invalidateQueries({ queryKey: ["sync"] }),
+  });
+  const busy = sync.isPending || !!status?.busy;
+  const configured = !!status?.configured;
+  return (
+    <div className="system-sync">
+      {sync.isError && !busy && (
+        <span role="alert" className="status-warn">
+          Couldn&apos;t start a sync
+        </span>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => sync.mutate()}
+        disabled={busy || !configured}
+        title={configured ? undefined : "Add your Garmin API key to sync"}
+      >
+        <RefreshCw size={14} className={busy ? "spin" : ""} aria-hidden="true" />
+        {busy ? "Syncing…" : "Sync now"}
+      </Button>
+    </div>
   );
 }
 

@@ -98,7 +98,6 @@ test("capture running page before and after", async ({ page }) => {
   if (stage !== "before")
     await radar.screenshot({
       path: path.join(root, `${stage}-radar-mobile.png`),
-      style: ".page-topbar { visibility: hidden !important; }",
     });
   if (stage !== "before")
     await page

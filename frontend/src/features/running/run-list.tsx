@@ -10,6 +10,7 @@ import { dateLabel } from "@/lib/dates";
 import { displayLabel, timeOfDay, valueLabel } from "@/lib/format";
 import { useTimeZone } from "@/lib/time-zone";
 import type { Selection } from "@/lib/selection";
+import { RangeControl, WhenRangeValid } from "@/components/date-controls";
 
 export function useRuns(selection: Selection, offset: number, limit: number) {
   return useQuery({
@@ -111,62 +112,68 @@ export function RunList({ selection, backHref }: { selection: Selection; backHre
               </p>
             )}
           </div>
-          {pagination}
+          {/* The count above already names the dates. */}
+          <RangeControl showSpan={false} />
+          <WhenRangeValid>{pagination}</WhenRangeValid>
         </div>
-        {runs.isError ? (
-          <div role="alert">
-            Could not load runs.{" "}
-            <Button variant="outline" onClick={() => runs.refetch()}>
-              Retry
-            </Button>
-          </div>
-        ) : (
-          <div
-            className="table-scroll activity-table"
-            tabIndex={0}
-            role="region"
-            aria-labelledby={captionId}
-            aria-busy={runs.isPending}
-          >
-            <table>
-              <caption className="visually-hidden" id={captionId}>
-                Running activities
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Activity</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Start</th>
-                  <th scope="col">Distance</th>
-                  <th scope="col">Duration</th>
-                  <th scope="col">Pace /km</th>
-                  <th scope="col">Avg HR</th>
-                  <th scope="col">Elevation</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.data?.items.map((r) => (
-                  <tr key={r.id}>
-                    <th scope="row">
-                      <Link href={`/running/${r.id}`}>{r.name}</Link>
-                    </th>
-                    <td>{dateLabel(r.date)}</td>
-                    <td>{timeOfDay(r.startedAt, timeZone)}</td>
-                    <td>{valueLabel(r.distanceKm, "km")} km</td>
-                    <td>{displayLabel(r.durationSeconds / 3600, "hours")}</td>
-                    <td>{displayLabel(r.pace, "pace")}</td>
-                    <td>{valueLabel(r.averageHr, "bpm")}</td>
-                    <td>{valueLabel(r.elevationM, "m")} m</td>
+        <WhenRangeValid>
+          {runs.isError ? (
+            <div role="alert">
+              Could not load runs.{" "}
+              <Button variant="outline" onClick={() => runs.refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : (
+            <div
+              className="table-scroll activity-table"
+              tabIndex={0}
+              role="region"
+              aria-labelledby={captionId}
+              aria-busy={runs.isPending}
+            >
+              <table>
+                <caption className="visually-hidden" id={captionId}>
+                  Running activities
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Activity</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Start</th>
+                    <th scope="col">Distance</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Pace /km</th>
+                    <th scope="col">Avg HR</th>
+                    <th scope="col">Elevation</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {runs.isPending && <div className="chart-loading chart-placeholder">Loading runs…</div>}
-            {!runs.isPending && !runs.data?.items.length && (
-              <div className="chart-empty">No runs in this period.</div>
-            )}
-          </div>
-        )}
+                </thead>
+                <tbody>
+                  {runs.data?.items.map((r) => (
+                    <tr key={r.id}>
+                      <th scope="row">
+                        <Link href={`/running/${r.id}`}>{r.name}</Link>
+                      </th>
+                      <td>{dateLabel(r.date)}</td>
+                      <td>{timeOfDay(r.startedAt, timeZone)}</td>
+                      <td>{valueLabel(r.distanceKm, "km")} km</td>
+                      <td>{displayLabel(r.durationSeconds / 3600, "hours")}</td>
+                      <td>{displayLabel(r.pace, "pace")}</td>
+                      <td>{valueLabel(r.averageHr, "bpm")}</td>
+                      <td>{valueLabel(r.elevationM, "m")} m</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {runs.isPending && (
+                <div className="chart-loading chart-placeholder">Loading runs…</div>
+              )}
+              {!runs.isPending && !runs.data?.items.length && (
+                <div className="chart-empty">No runs in this period.</div>
+              )}
+            </div>
+          )}
+        </WhenRangeValid>
       </section>
     </>
   );

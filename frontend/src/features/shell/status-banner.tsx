@@ -14,7 +14,7 @@ const kickers = {
 };
 
 /**
- * The service, Garmin and import message, a solid band across the page under the header, coloured by severity. It
+ * The service, Garmin and import message, a solid band across the top of the page, coloured by severity. It
  * is not a live region: the announcer below speaks each condition once, so polls and progress do not repeat it.
  */
 export function StatusBanner({
@@ -61,7 +61,7 @@ export function StatusBanner({
             ) : banner.action === "sync" ? (
               <Button variant="outline" size="sm" onClick={onSync}>
                 <RefreshCw size={14} aria-hidden="true" />
-                Retry sync
+                {banner.kind === "stale" ? "Sync now" : "Retry sync"}
               </Button>
             ) : (
               <Button variant="outline" size="sm" asChild>
