@@ -133,25 +133,25 @@ async function fixtures(page: Page) {
         },
       });
     }
-    if (url.pathname === "/api/insights/daily") {
+    if (url.pathname === "/api/insights/sleep" || url.pathname === "/api/insights/health") {
       requests.push(q);
+      const sleepPage = url.pathname === "/api/insights/sleep";
       const from = q.get("from")!,
         to = q.get("to")!;
       const count = Math.floor((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
-      const ids =
-        q.get("page") === "sleep"
-          ? ["bedtime", "wakeTime", "sleep", "light", "deep", "rem", "awake", "stress"]
-          : [
-              "hrv",
-              "restingHr",
-              "sleep",
-              "bodyBattery",
-              "stress",
-              "steps",
-              "calories",
-              "caloriesResting",
-              "runCalories",
-            ];
+      const ids = sleepPage
+        ? ["bedtime", "wakeTime", "sleep", "light", "deep", "rem", "awake", "stress"]
+        : [
+            "hrv",
+            "restingHr",
+            "sleep",
+            "bodyBattery",
+            "stress",
+            "steps",
+            "calories",
+            "caloriesResting",
+            "runCalories",
+          ];
       // Every seventh day is missing, like the series fixture.
       const points = (start: string, base: number) =>
         Array.from({ length: count }, (_, i) => ({
@@ -176,34 +176,29 @@ async function fixtures(page: Page) {
           from,
           to,
           readings,
-          sleep:
-            q.get("page") === "sleep"
-              ? {
-                  windows: windows(from),
-                  composition: {
-                    count: recorded.length,
-                    hours: [4, 1.5, 2, 0.5],
-                    shares: [50, 18.75, 25, 6.25],
-                  },
-                  stressBeforeSleep: nextDay,
-                  distribution: bins,
-                }
-              : null,
-          health:
-            q.get("page") === "health"
-              ? {
-                  hrvRestingHr: pairs,
-                  sleepBattery: pairs,
-                  stressNextDayBattery: nextDay,
-                  steps: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => ({
-                    name,
-                    count: 10,
-                    mean: 8000 + i * 100,
-                  })),
-                  calories: { count: recorded.length, kcal: [600, 1700, 200], shares: [24, 68, 8] },
-                  distribution: bins,
-                }
-              : null,
+          ...(sleepPage
+            ? {
+                windows: windows(from),
+                composition: {
+                  count: recorded.length,
+                  hours: [4, 1.5, 2, 0.5],
+                  shares: [50, 18.75, 25, 6.25],
+                },
+                stressBeforeSleep: nextDay,
+                distribution: bins,
+              }
+            : {
+                hrvRestingHr: pairs,
+                sleepBattery: pairs,
+                stressNextDayBattery: nextDay,
+                steps: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => ({
+                  name,
+                  count: 10,
+                  mean: 8000 + i * 100,
+                })),
+                calories: { count: recorded.length, kcal: [600, 1700, 200], shares: [24, 68, 8] },
+                distribution: bins,
+              }),
         },
       });
     }
@@ -249,6 +244,8 @@ test("insights render across pages and mobile layouts", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
   const requests = await fixtures(page);
+  const insightPaths: string[] = [];
+  page.on("request", (r) => insightPaths.push(new URL(r.url()).pathname));
   for (const route of ["running", "sleep", "health"]) {
     const count = route === "running" ? 6 : 5;
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -320,15 +317,15 @@ test("insights render across pages and mobile layouts", async ({ page }) => {
     ).toBeTruthy();
   }
   // Each insight page loads its readings and insights in one request.
-  expect(requests.some((q) => q.get("page") === "sleep")).toBeTruthy();
-  expect(requests.some((q) => q.get("page") === "health")).toBeTruthy();
+  expect(insightPaths).toContain("/api/insights/sleep");
+  expect(insightPaths).toContain("/api/insights/health");
   expect(errors).toEqual([]);
 });
 
 test("new insights show empty and retry states without fabricating data", async ({ page }) => {
   await fixtures(page);
   let fail = false;
-  await page.route("**/api/insights/daily?**", (route) => {
+  await page.route("**/api/insights/health?**", (route) => {
     const q = new URL(route.request().url()).searchParams;
     if (fail) return route.fulfill({ status: 503, json: {} });
     return route.fulfill({
@@ -336,15 +333,12 @@ test("new insights show empty and retry states without fabricating data", async 
         from: q.get("from"),
         to: q.get("to"),
         readings: {},
-        sleep: null,
-        health: {
-          hrvRestingHr: [],
-          sleepBattery: [],
-          stressNextDayBattery: [],
-          steps: [],
-          calories: { count: 0, kcal: [0, 0, 0], shares: [0, 0, 0] },
-          distribution: [],
-        },
+        hrvRestingHr: [],
+        sleepBattery: [],
+        stressNextDayBattery: [],
+        steps: [],
+        calories: { count: 0, kcal: [0, 0, 0], shares: [0, 0, 0] },
+        distribution: [],
       },
     });
   });

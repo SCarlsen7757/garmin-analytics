@@ -78,11 +78,9 @@ public record CalorieSplit(int Count, List<double> Kcal, List<double> Shares);
 // How many readings fall from From (inclusive) to To (exclusive).
 public record DistributionBin(double From, double To, int Count);
 
-public record SleepInsights(List<SleepSpan> Windows, SleepComposition Composition, List<NextDayPair> StressBeforeSleep, List<DistributionBin> Distribution);
+// Readings holds each metric's daily readings in the period, for the charts that show them alongside the insights.
+public record SleepInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, List<SleepSpan> Windows, SleepComposition Composition, List<NextDayPair> StressBeforeSleep, List<DistributionBin> Distribution);
 
-public record HealthInsights(List<DailyPair> HrvRestingHr, List<DailyPair> SleepBattery, List<NextDayPair> StressNextDayBattery, List<WeekdayAverage> Steps, CalorieSplit Calories, List<DistributionBin> Distribution);
-
-// Readings holds each metric's daily readings in the period. One of Sleep and Health is set, for the page requested.
-public record DailyInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, SleepInsights? Sleep, HealthInsights? Health);
+public record HealthInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, List<DailyPair> HrvRestingHr, List<DailyPair> SleepBattery, List<NextDayPair> StressNextDayBattery, List<WeekdayAverage> Steps, CalorieSplit Calories, List<DistributionBin> Distribution);
 
 public record ExplorerInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, List<DailyPair> Pairs, List<DistributionBin> Distribution);

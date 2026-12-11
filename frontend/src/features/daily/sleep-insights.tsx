@@ -15,12 +15,12 @@ import { sleepLayout as layout } from "@/features/daily/insight-layout";
 
 export function SleepInsights({ selection }: { selection: InsightSelection }) {
   const result = useQuery({
-    ...queries.dailyInsights({ from: selection.from, to: selection.to, page: "sleep" }),
+    ...queries.sleepInsights({ from: selection.from, to: selection.to }),
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {
     const data = result.data?.readings ?? {};
-    const sleep = result.data?.sleep;
+    const sleep = result.data;
     const nights = data.sleep ?? [];
     const count = nights.filter((p) => p.value != null && Number.isFinite(p.value)).length;
     return {

@@ -285,25 +285,13 @@
         }
       }
     },
-    "/api/insights/daily": {
+    "/api/insights/sleep": {
       "get": {
         "tags": [
           "Insights"
         ],
-        "operationId": "GetDailyInsights",
+        "operationId": "GetSleepInsights",
         "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "enum": [
-                "sleep",
-                "health"
-              ],
-              "type": "string"
-            }
-          },
           {
             "name": "from",
             "in": "query",
@@ -329,7 +317,57 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DailyInsightsResponse"
+                  "$ref": "#/components/schemas/SleepInsightsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insights/health": {
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "operationId": "GetHealthInsights",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthInsightsResponse"
                 }
               }
             }
@@ -861,55 +899,6 @@
           "retrying"
         ]
       },
-      "DailyInsightsResponse": {
-        "required": [
-          "from",
-          "to",
-          "readings",
-          "sleep",
-          "health"
-        ],
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "format": "date"
-          },
-          "readings": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/Point"
-              }
-            }
-          },
-          "sleep": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SleepInsights"
-              }
-            ]
-          },
-          "health": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/HealthInsights"
-              }
-            ]
-          }
-        }
-      },
       "DailyPair": {
         "required": [
           "date",
@@ -1012,8 +1001,11 @@
           }
         }
       },
-      "HealthInsights": {
+      "HealthInsightsResponse": {
         "required": [
+          "from",
+          "to",
+          "readings",
           "hrvRestingHr",
           "sleepBattery",
           "stressNextDayBattery",
@@ -1023,6 +1015,23 @@
         ],
         "type": "object",
         "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "readings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Point"
+              }
+            }
+          },
           "hrvRestingHr": {
             "type": "array",
             "items": {
@@ -1709,8 +1718,11 @@
           }
         }
       },
-      "SleepInsights": {
+      "SleepInsightsResponse": {
         "required": [
+          "from",
+          "to",
+          "readings",
           "windows",
           "composition",
           "stressBeforeSleep",
@@ -1718,6 +1730,23 @@
         ],
         "type": "object",
         "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "readings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Point"
+              }
+            }
+          },
           "windows": {
             "type": "array",
             "items": {

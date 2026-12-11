@@ -149,14 +149,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/insights/daily": {
+    "/api/insights/sleep": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["GetDailyInsights"];
+        get: operations["GetSleepInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetHealthInsights"];
         put?: never;
         post?: never;
         delete?: never;
@@ -316,17 +332,6 @@ export interface components {
         CapabilityStatus: "unknown" | "available" | "available-no-data" | "unavailable";
         /** @enum {unknown} */
         CheckpointState: "complete" | "in-progress" | "pending" | "retrying";
-        DailyInsightsResponse: {
-            /** Format: date */
-            from: string;
-            /** Format: date */
-            to: string;
-            readings: {
-                [key: string]: components["schemas"]["Point"][];
-            };
-            sleep: null | components["schemas"]["SleepInsights"];
-            health: null | components["schemas"]["HealthInsights"];
-        };
         DailyPair: {
             /** Format: date */
             date: string;
@@ -358,7 +363,14 @@ export interface components {
             pairs: components["schemas"]["DailyPair"][];
             distribution: components["schemas"]["DistributionBin"][];
         };
-        HealthInsights: {
+        HealthInsightsResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            readings: {
+                [key: string]: components["schemas"]["Point"][];
+            };
             hrvRestingHr: components["schemas"]["DailyPair"][];
             sleepBattery: components["schemas"]["DailyPair"][];
             stressNextDayBattery: components["schemas"]["NextDayPair"][];
@@ -545,7 +557,14 @@ export interface components {
             hours: number[];
             shares: number[];
         };
-        SleepInsights: {
+        SleepInsightsResponse: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            readings: {
+                [key: string]: components["schemas"]["Point"][];
+            };
             windows: components["schemas"]["SleepSpan"][];
             composition: components["schemas"]["SleepComposition"];
             stressBeforeSleep: components["schemas"]["NextDayPair"][];
@@ -827,10 +846,9 @@ export interface operations {
             };
         };
     };
-    GetDailyInsights: {
+    GetSleepInsights: {
         parameters: {
             query: {
-                page: "sleep" | "health";
                 from: string;
                 to: string;
             };
@@ -846,7 +864,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DailyInsightsResponse"];
+                    "application/json": components["schemas"]["SleepInsightsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetHealthInsights: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthInsightsResponse"];
                 };
             };
             /** @description Bad Request */
