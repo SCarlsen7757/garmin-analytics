@@ -10,6 +10,7 @@ import type { ChartType } from "@/components/chart";
 import RunningCalendar from "@/components/running-calendar";
 import { SeriesPanel } from "@/components/series-panel";
 import { InsightGroup } from "@/components/insight-group";
+import { GroupByControl, PageFilters, WhenRangeValid } from "@/components/date-controls";
 
 export const pageGroups: Record<
   string,
@@ -92,53 +93,60 @@ export function DailyPage({ page }: { page: "sleep" | "health" }) {
           earliest={earliest}
         />
       )}
-      {pageGroups[page]?.map((group, index) => (
-        <section
-          key={group.title}
-          aria-labelledby={`${page}-group-${index}`}
-          className="running-chart-group"
-        >
+      {/* Sleep groups only its first section, so its grouping sits there; Health groups every trend. */}
+      <PageFilters grouping={page === "health"} />
+      <WhenRangeValid>
+        {pageGroups[page]?.map((group, index) => (
+          <section
+            key={group.title}
+            aria-labelledby={`${page}-group-${index}`}
+            className="running-chart-group"
+          >
+            <div className="running-group-heading">
+              <div>
+                <h2 id={`${page}-group-${index}`}>{group.title}</h2>
+                <p>{group.description}</p>
+              </div>
+              {page === "sleep" && index === 0 && <GroupByControl />}
+            </div>
+            <div className="two-col">
+              {group.charts.map(({ daily, ...chart }) => (
+                <SeriesPanel
+                  key={chart.ids}
+                  {...chart}
+                  headingLevel={3}
+                  subtitle={measurementSubtitle(
+                    chart.ids,
+                    daily ? "day" : selection.bucket,
+                    chart.rolling,
+                  )}
+                  selection={daily ? { ...selection, bucket: "day" } : selection}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+        <section aria-labelledby={`${page}-patterns-title`} className="running-chart-group">
           <div className="running-group-heading">
-            <h2 id={`${page}-group-${index}`}>{group.title}</h2>
-            <p>{group.description}</p>
+            <h2 id={`${page}-patterns-title`}>
+              {page === "sleep" ? "Sleep patterns" : "Health patterns"}
+            </h2>
+            <p>
+              {page === "sleep"
+                ? "Schedule and duration across individual nights. Bedtime-to-wake spans can include awake time."
+                : "Relationships and variation across daily readings, which do not establish cause."}
+            </p>
           </div>
           <div className="two-col">
-            {group.charts.map(({ daily, ...chart }) => (
-              <SeriesPanel
-                key={chart.ids}
-                {...chart}
-                headingLevel={3}
-                subtitle={measurementSubtitle(
-                  chart.ids,
-                  daily ? "day" : selection.bucket,
-                  chart.rolling,
-                )}
-                selection={daily ? { ...selection, bucket: "day" } : selection}
-              />
-            ))}
+            <InsightGroup
+              heights={page === "sleep" ? [400, 400, 280, 280, 280] : [280, 280, 280, 280, 280]}
+              selection={selection}
+            >
+              <DailyInsights page={page} selection={selection} />
+            </InsightGroup>
           </div>
         </section>
-      ))}
-      <section aria-labelledby={`${page}-patterns-title`} className="running-chart-group">
-        <div className="running-group-heading">
-          <h2 id={`${page}-patterns-title`}>
-            {page === "sleep" ? "Sleep patterns" : "Health patterns"}
-          </h2>
-          <p>
-            {page === "sleep"
-              ? "Schedule and duration across individual nights. Bedtime-to-wake spans can include awake time."
-              : "Relationships and variation across daily readings, which do not establish cause."}
-          </p>
-        </div>
-        <div className="two-col">
-          <InsightGroup
-            heights={page === "sleep" ? [400, 400, 280, 280, 280] : [280, 280, 280, 280, 280]}
-            selection={selection}
-          >
-            <DailyInsights page={page} selection={selection} />
-          </InsightGroup>
-        </div>
-      </section>
+      </WhenRangeValid>
     </>
   );
 }

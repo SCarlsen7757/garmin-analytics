@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
-// Keeps the sidebar and header usable when a page fails to render.
+// Keeps the sidebar and status banner usable when a page fails to render.
 export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => console.error(error), [error]);
   return (

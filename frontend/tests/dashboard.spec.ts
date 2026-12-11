@@ -42,11 +42,16 @@ test("filters live in the URL and only the sync status polls", async ({ page }) 
   await page.clock.install();
   await page.goto("/sleep");
   await page.getByLabel("Date range").selectOption("year");
-  await page.getByLabel("Group by").selectOption("week");
+  await page
+    .getByRole("radiogroup", { name: "Group by" })
+    .getByRole("radio", { name: "Week" })
+    .check();
   await expect(page).toHaveURL(/\/sleep\?range=year&bucket=week$/);
   await page.reload();
   await expect(page.getByLabel("Date range")).toHaveValue("year");
-  await expect(page.getByLabel("Group by")).toHaveValue("week");
+  await expect(
+    page.getByRole("radiogroup", { name: "Group by" }).getByRole("radio", { name: "Week" }),
+  ).toBeChecked();
   // Sleep, Health and Explorer share filters; Running keeps its own.
   const main = page.getByRole("navigation", { name: "Main" });
   await expect(main.getByRole("link", { name: "Health" })).toHaveAttribute(
@@ -59,7 +64,9 @@ test("filters live in the URL and only the sync status polls", async ({ page }) 
   await expect(page.getByLabel("Date range")).toHaveValue("year");
   await page.goBack();
   await expect(page).toHaveURL(/\/sleep\?range=year&bucket=week$/);
-  await expect(page.getByLabel("Group by")).toHaveValue("week");
+  await expect(
+    page.getByRole("radiogroup", { name: "Group by" }).getByRole("radio", { name: "Week" }),
+  ).toBeChecked();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   // Two minutes later, the only requests are sync status polls.
   const requests: string[] = [];
@@ -215,7 +222,10 @@ test("explorer supports separate trends, relationships and distributions", async
   await page.goto("/explorer");
   await expect(page.getByLabel("First metric").locator("option")).not.toHaveCount(0);
   await page.getByLabel("Date range").selectOption("all");
-  await page.getByLabel("Group by").selectOption("month");
+  await page
+    .getByRole("radiogroup", { name: "Group by" })
+    .getByRole("radio", { name: "Month" })
+    .check();
   await expect(page.getByLabel("Comparison", { exact: true })).toHaveCount(0);
   await page.getByLabel("First metric").selectOption("distance");
   await page.getByLabel("Second metric").selectOption("duration");
@@ -352,6 +362,24 @@ test("custom and preset ranges recover from unavailable date metadata", async ({
     await expect(chart.locator("figcaption")).toHaveCount(0);
   }
 });
+test("an invalid custom range keeps its dates editable on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/sleep?range=custom&from=2026-09-30&to=2026-09-01");
+  const error = page.getByRole("alert").filter({ hasText: "Choose a valid start and end date." });
+  await expect(error).toBeVisible();
+  await expect(page.getByLabel("Start date")).toHaveAttribute("aria-invalid", "true");
+  // Charts wait for a valid range, while the calendar and the controls stay.
+  await expect(page.locator(".chart-panel")).toHaveCount(0);
+  await expect(page.locator(".running-calendar")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+  await page.getByLabel("Start date").fill("2026-09-01");
+  await page.getByLabel("End date").fill("2026-09-30");
+  await expect(error).toHaveCount(0);
+  await expect(page.locator(".chart-panel").first()).toBeVisible();
+  await expect(page).toHaveURL(/range=custom&from=2026-09-01&to=2026-09-30/);
+});
 test("the current year opens on dated cells and calendar arrows follow dates", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/**", (route) => {
@@ -448,7 +476,8 @@ test("an unreachable service raises an error banner whose Retry reads the status
   const banner = page.locator('.status-banner[data-severity="error"]');
   await expect(banner).toContainText("Can't reach the analytics service", { timeout: 15000 });
   await expect(page.getByRole("alert").filter({ hasText: "Can't reach" })).toHaveCount(1);
-  await expect(page.locator(".page-topbar .status-banner")).toHaveCount(0);
+  // The band spans the workspace above the page, outside the page's width limit.
+  await expect(page.locator("main .status-banner")).toHaveCount(0);
   failing = false;
   const before = gets;
   await banner.getByRole("button", { name: "Retry" }).click();
@@ -470,10 +499,6 @@ test("a failed sync job offers Retry sync, which requests a sync now", async ({ 
   await page.goto("/");
   const banner = page.locator('.status-banner[data-severity="error"]');
   await expect(banner).toContainText("Garmin sync failed");
-  await expect(page.getByRole("button", { name: "Sync failed" })).toHaveAttribute(
-    "aria-describedby",
-    /status-banner/,
-  );
   await banner.getByRole("button", { name: "Retry sync" }).click();
   await expect.poll(() => posts).toContainEqual({ ifStale: false });
   // Long messages wrap inside the banner on a phone.
@@ -503,9 +528,35 @@ test("warnings send a missing Garmin connection to System and offer a sync for s
   sync = { ...healthySync(), lastSuccess: new Date(Date.now() - 30 * 3600_000).toISOString() };
   await page.reload();
   await expect(banner).toContainText("Data may be out of date");
-  // The header's Sync now button is the fix, so the banner repeats no button and describes that one.
-  await expect(banner.getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Sync now" })).toHaveAccessibleDescription(
-    /Data may be out of date/,
-  );
+  // No other control on the page starts a sync, so the banner offers one.
+  const posts: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/sync") && request.method() === "POST")
+      posts.push(request.postDataJSON());
+  });
+  await banner.getByRole("button", { name: "Sync now" }).click();
+  await expect.poll(() => posts).toContainEqual({ ifStale: false });
+});
+
+test("System starts no sync on opening, and its Sync now starts one", async ({ page }) => {
+  let busy = false;
+  const posts: unknown[] = [];
+  await page.route("**/api/sync", (route) => {
+    if (route.request().method() !== "GET") {
+      posts.push(route.request().postDataJSON());
+      busy = true;
+      return route.fulfill({ status: 202, json: {} });
+    }
+    return route.fulfill({ json: { ...healthySync(), busy } });
+  });
+  await page.goto("/system");
+  const garmin = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Garmin" }) });
+  const button = garmin.getByRole("button", { name: "Sync now" });
+  await expect(button).toBeEnabled();
+  expect(posts).toEqual([]);
+  await button.click();
+  await expect.poll(() => posts).toEqual([{ ifStale: false }]);
+  await expect(garmin.getByRole("button", { name: "Syncing…" })).toBeDisabled();
 });

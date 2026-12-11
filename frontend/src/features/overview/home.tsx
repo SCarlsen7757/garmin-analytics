@@ -1,4 +1,5 @@
 "use client";
+import { useId } from "react";
 import { useDashboard } from "@/features/shell/dashboard-context";
 import { Activity, Footprints, Heart, Moon } from "lucide-react";
 import { type DisplayKind, type Schema } from "@/lib/api";
@@ -48,14 +49,43 @@ export function Stat({
     </div>
   );
 }
-export function Home({ overview, period }: { overview?: Schema<"Overview">; period: string }) {
+const overviewPeriods = rangePresets.filter(([id]) =>
+  ["fourWeeks", "quarter", "year"].includes(id),
+);
+
+export function Home({
+  overview,
+  period,
+  onPeriod,
+}: {
+  overview?: Schema<"Overview">;
+  period: string;
+  onPeriod: (period: string) => void;
+}) {
+  const controlId = useId();
   const latest = overview?.latest;
   const end = overview?.today;
   const dates = end ? range(period, end) : emptyDates;
+  const periodLabel = rangePresets.find(([id]) => id === period)?.[1];
+  // The period sits in the summary tile and sets the dates of the charts further down too.
+  const periodControl = (
+    <div className="control-pill terrain-period">
+      <label className="visually-hidden" htmlFor={`${controlId}-period`}>
+        Overview period
+      </label>
+      <select id={`${controlId}-period`} value={period} onChange={(e) => onPeriod(e.target.value)}>
+        {overviewPeriods.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
   return (
     <div className="overview-tiles">
       {end ? (
-        <TerrainSummary {...dates} periodLabel={rangePresets.find(([id]) => id === period)?.[1]} />
+        <TerrainSummary {...dates} periodLabel={periodLabel} control={periodControl} />
       ) : (
         <div
           className="panel chart-loading chart-placeholder"
@@ -103,7 +133,7 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
       <div className="home-charts">
         <SeriesPanel
           title="Running distance"
-          subtitle="Weekly total distance · selected period"
+          subtitle={`Weekly total distance · ${periodLabel}`}
           ids="distance"
           selection={{ ...dates, bucket: "week", comparison: "none" }}
           type="bar"
@@ -113,7 +143,7 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
       <div className="two-col">
         <SeriesPanel
           title="Sleep duration"
-          subtitle={period === "year" ? "Weekly mean sleep duration" : "Nightly sleep duration"}
+          subtitle={`${period === "year" ? "Weekly mean sleep duration" : "Nightly sleep duration"} · ${periodLabel}`}
           ids="sleep"
           selection={{ ...dates, bucket: period === "year" ? "week" : "day", comparison: "none" }}
           link="/sleep"
@@ -121,9 +151,7 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
         />
         <SeriesPanel
           title="Resting heart rate"
-          subtitle={
-            period === "year" ? "Weekly mean resting heart rate" : "Daily resting heart rate"
-          }
+          subtitle={`${period === "year" ? "Weekly mean resting heart rate" : "Daily resting heart rate"} · ${periodLabel}`}
           ids="restingHr"
           selection={{ ...dates, bucket: period === "year" ? "week" : "day", comparison: "none" }}
           link="/health"
@@ -134,6 +162,6 @@ export function Home({ overview, period }: { overview?: Schema<"Overview">; peri
 }
 
 export function OverviewPage() {
-  const { overview, overviewPeriod } = useDashboard();
-  return <Home overview={overview} period={overviewPeriod} />;
+  const { overview, overviewPeriod, setOverviewPeriod } = useDashboard();
+  return <Home overview={overview} period={overviewPeriod} onPeriod={setOverviewPeriod} />;
 }

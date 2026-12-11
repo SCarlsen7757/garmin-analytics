@@ -30,39 +30,26 @@ function isSidebarCollapsed(element: HTMLDivElement) {
   return getComputedStyle(element).getPropertyValue("--sidebar-collapsed").trim() === "1";
 }
 
-/** The sidebar's saved state, and the measured topbar height that sticky headers use. */
+/** The sidebar's saved state, and whether CSS has collapsed it for the window's width. */
 export function useSidebar(initialSidebar?: SidebarState) {
   const [sidebar, setSidebar] = useState(initialSidebar);
   const [defaultSidebarCollapsed, setDefaultSidebarCollapsed] = useState<boolean>();
   const sidebarRef = useRef<HTMLDivElement>(null);
-  const topbarRef = useRef<HTMLElement>(null);
   const sidebarCollapsed = sidebar ? sidebar === "collapsed" : defaultSidebarCollapsed;
   useEffect(() => {
     const sidebarElement = sidebarRef.current!;
-    const topbar = topbarRef.current!;
-    const root = document.documentElement;
-    const observer = new ResizeObserver((entries) => {
-      for (const { target } of entries) {
-        if (target === sidebarElement) {
-          setDefaultSidebarCollapsed(isSidebarCollapsed(sidebarElement));
-        } else {
-          root.style.setProperty("--topbar-height", `${topbar.getBoundingClientRect().height}px`);
-        }
-      }
-    });
+    const observer = new ResizeObserver(() =>
+      setDefaultSidebarCollapsed(isSidebarCollapsed(sidebarElement)),
+    );
     observer.observe(sidebarElement, { box: "border-box" });
-    observer.observe(topbar, { box: "border-box" });
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty("--topbar-height");
-    };
+    return () => observer.disconnect();
   }, []);
   function toggleSidebar() {
     const next = isSidebarCollapsed(sidebarRef.current!) ? "expanded" : "collapsed";
     setSidebar(next);
     document.cookie = `sidebar=${next}; path=/; max-age=31536000; samesite=lax`;
   }
-  return { sidebar, sidebarCollapsed, sidebarRef, topbarRef, toggleSidebar };
+  return { sidebar, sidebarCollapsed, sidebarRef, toggleSidebar };
 }
 
 export function Sidebar({

@@ -53,7 +53,6 @@
 }
 html {
   scrollbar-gutter: stable;
-  scroll-padding-top: var(--topbar-height, 9rem);
 }
 /* Cards sit on an opaque surface without outlines, so the page gradient separates them. */
 body {
@@ -230,52 +229,6 @@ h3 {
   container-type: inline-size;
   margin-left: 238px;
   width: calc(100% - 238px);
-}
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 11;
-  height: 73px;
-  padding: 0 46px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--surface);
-  box-shadow: 0 1px 0 color-mix(in oklab, var(--shadow) 35%, transparent);
-}
-.breadcrumb {
-  font-size: 0.6875rem;
-  color: var(--muted);
-}
-.breadcrumb span {
-  margin: 0 12px;
-  color: var(--muted);
-}
-.breadcrumb strong {
-  font-weight: 500;
-  color: var(--foreground);
-}
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-}
-.desktop-date {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 0.6875rem;
-}
-.avatar {
-  height: 30px;
-  width: 30px;
-  border-radius: 50%;
-  background: var(--border);
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  font-size: 0.6875rem;
 }
 main {
   max-width: 1510px;
@@ -590,41 +543,6 @@ h1 {
   line-height: 1.7;
   margin-top: 10px;
 }
-.filter-bar {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  flex-wrap: wrap;
-  background: var(--surface);
-  border-radius: var(--radius-md);
-  padding: 12px 16px;
-  margin-bottom: 25px;
-}
-.filter-control {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  color: var(--muted);
-  font-size: 0.6875rem;
-}
-.filter-bar select {
-  border-radius: var(--radius-sm);
-  background: transparent;
-  padding: 5px;
-  color: var(--foreground);
-  cursor: pointer;
-}
-.filter-bar input {
-  max-width: 140px;
-  padding: 6px;
-  border-radius: var(--radius-sm);
-  font-size: 0.6875rem;
-  color: var(--foreground);
-}
-.filter-bar > span {
-  font-size: 0.6875rem;
-  color: var(--muted);
-}
 .explorer-controls {
   margin-bottom: 22px;
 }
@@ -799,9 +717,6 @@ tr:hover td {
   main {
     padding: 30px 25px;
   }
-  .topbar {
-    padding: 0 25px;
-  }
   .stat-card {
     padding: 16px;
   }
@@ -878,13 +793,6 @@ tr:hover td {
   main {
     padding: 24px 16px;
   }
-  .topbar {
-    height: 58px;
-    padding: 0 17px;
-  }
-  .desktop-date {
-    display: none;
-  }
   h1 {
     font-size: 1.6875rem;
   }
@@ -914,24 +822,12 @@ tr:hover td {
   .plus {
     display: none;
   }
-  .filter-bar {
-    gap: 10px;
-    padding: 10px;
-  }
-  .filter-bar label {
-    font-size: 0.75rem;
-  }
   .notice {
     font-size: 0.6875rem;
   }
   .table-scroll {
     max-width: 100%;
   }
-}
-.topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 .sidebar-collapsed .sidebar {
   --sidebar-collapsed: 1;
@@ -988,9 +884,6 @@ tr:hover td {
   }
   .sidebar-collapsed .nav-item {
     padding: 11px;
-  }
-  .topbar-left {
-    gap: 4px;
   }
 }
 
@@ -1061,20 +954,7 @@ tr:hover td {
   width: 7px;
   height: 7px;
 }
-/* The button carries the sync status, so its width must not change with the label. */
-.sync-button {
-  min-width: 118px;
-  justify-content: center;
-  white-space: nowrap;
-}
-.sync-button.health-error {
-  border-color: var(--error);
-  color: var(--error);
-}
-.sync-button.health-warn {
-  border-color: var(--warn);
-}
-/* The service, Garmin and import message: a solid band across the workspace under the header, like a news ticker,
+/* The service, Garmin and import message: a solid band across the top of the workspace, like a news ticker,
    so it cannot be missed. The severity sets the colour, and text on it is dark for contrast. */
 .status-banner {
   --banner-accent: var(--chart-blue);
@@ -1234,40 +1114,6 @@ td,
 .period-stats dd {
   font-variant-numeric: tabular-nums;
 }
-.overview-period {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0 0 18px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.overview-period select {
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-}
-.page-topbar {
-  height: auto;
-  min-height: 73px;
-  gap: 12px 24px;
-  padding-top: 12px;
-  padding-bottom: 12px;
-  flex-wrap: wrap;
-}
-.dashboard-header-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-}
-.dashboard-header-controls .overview-period {
-  margin: 0;
-}
-.dashboard-header-controls .overview-period {
-  gap: 8px;
-  font-size: 0.6875rem;
-}
 .page-main {
   padding-top: 24px;
 }
@@ -1289,20 +1135,160 @@ td,
 .header-back:hover {
   background: var(--raised);
 }
-.header-title-group {
-  min-width: 0;
-}
-/* Keep long run names within the available header width. */
-.page-topbar > .topbar-left {
-  min-width: 0;
-  max-width: 100%;
-}
-.header-title-group .header-title {
-  overflow-wrap: anywhere;
-}
 .header-subtitle {
   margin-top: 2px;
   color: var(--muted);
+  font-size: 0.75rem;
+}
+/* A run's name and date open its page, on the page's own background rather than in a bar. */
+.page-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+.page-heading-title {
+  min-width: 0;
+}
+.page-heading .header-title {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.page-heading .header-back {
+  margin-left: -8px;
+}
+/* Date controls sit with the charts they change: a pill select for the range and a segmented Group by. */
+.page-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 24px 0 0;
+}
+.range-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.control-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+}
+.control-pill select {
+  padding: 6px 8px 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.control-pill:has(select:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.control-pill select:focus-visible {
+  outline: none;
+}
+.range-dates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.range-dates input {
+  max-width: 150px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+}
+.range-span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.range-error {
+  flex-basis: 100%;
+  color: var(--error);
+  font-size: 0.75rem;
+}
+.group-by {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.segmented label {
+  position: relative;
+}
+/* The native radio covers its label, so it keeps the clicks, focus and arrow keys. */
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segmented span {
+  display: block;
+  padding: 4px 10px;
+  border-radius: 3px;
+  color: var(--muted);
+}
+.segmented input:hover + span {
+  color: var(--foreground);
+}
+.segmented input:checked + span {
+  background: var(--raised);
+  color: var(--foreground);
+}
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.running-group-heading:has(> .group-by) {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+.explorer-dates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-top: 20px;
+}
+.run-list .range-control {
+  margin-left: auto;
+}
+.panel-heading:has(> .system-sync) {
+  align-items: center;
+  justify-content: flex-start;
+}
+.system-sync {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
   font-size: 0.75rem;
 }
 .overview-tiles {
@@ -1314,29 +1300,6 @@ td,
 .overview-tiles > .two-col {
   gap: 12px;
   margin-bottom: 0;
-}
-@media (max-width: 34.375em) {
-  .page-topbar {
-    padding: 12px 16px;
-  }
-  .dashboard-header-controls {
-    gap: 12px;
-  }
-  .dashboard-header-controls .overview-period {
-    flex: 1;
-  }
-  .dashboard-header-controls .overview-period label {
-    clip-path: inset(50%);
-    height: 1px;
-    width: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-  }
-  .dashboard-header-controls .button {
-    padding: 8px 10px;
-    font-size: 0.75rem;
-  }
 }
 .terrain-summary {
   position: relative;
@@ -1351,6 +1314,13 @@ td,
   position: relative;
   z-index: 1;
   max-width: 52%;
+}
+/* The period sits in the top-right corner, just left of the info button. */
+.terrain-control {
+  position: absolute;
+  top: 13px;
+  right: 50px;
+  z-index: 2;
 }
 .terrain-summary[aria-busy="true"] .period-stats dd {
   opacity: 0.45;
@@ -1665,6 +1635,10 @@ td,
   .terrain-data {
     max-width: 100%;
   }
+  /* The title is too wide to share a row with the corner controls, so it starts below them. */
+  .terrain-summary:has(> .terrain-control) .terrain-data {
+    padding-top: 34px;
+  }
   /* The totals span the tile here, so the contours fade evenly: 0.32, dimmed by a further 42%. */
   .terrain-figure svg {
     opacity: 0.1857;
@@ -1693,9 +1667,6 @@ td,
   }
   .period-stats > :first-child dd {
     font-size: 2.75rem;
-  }
-  .overview-period {
-    flex-wrap: wrap;
   }
   .system-services {
     gap: 15px;
@@ -1729,18 +1700,6 @@ td,
   }
 }
 
-/* Keep analytics controls with the page title and use compact content spacing. */
-.page-topbar > .header-search {
-  flex: 1 1 100%;
-  min-width: 0;
-}
-.header-search > .filter-bar {
-  margin: 0;
-  padding: 4px 0 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
 .loading-panel {
   padding-block-start: calc(23px + 1.4rem + 12px);
 }

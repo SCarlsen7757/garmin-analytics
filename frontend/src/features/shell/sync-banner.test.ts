@@ -168,9 +168,20 @@ describe("deriveShellBanner", () => {
         input({ status: status({ lastSuccess: new Date(now - age).toISOString() }) }),
       );
     expect(at(12 * hour)).toBeNull();
-    // The header's Sync now button offers the fix, so the banner adds none.
-    expect(at(12 * hour + 1000)).toMatchObject({ kind: "stale", severity: "warning" });
-    expect(at(12 * hour + 1000)?.action).toBeUndefined();
+    // No other control on the page starts a sync, so the banner offers one.
+    expect(at(12 * hour + 1000)).toMatchObject({
+      kind: "stale",
+      severity: "warning",
+      action: "sync",
+    });
     expect(at(13 * hour)?.detail).toBe("Last refreshed 23:00, over 13 hours ago.");
+    const syncing = deriveShellBanner(
+      input({
+        status: status({ lastSuccess: new Date(now - 13 * hour).toISOString() }),
+        busy: true,
+      }),
+    );
+    expect(syncing).toMatchObject({ kind: "stale" });
+    expect(syncing?.action).toBeUndefined();
   });
 });

@@ -344,8 +344,11 @@ test("dark overview shows data-driven contours and grey gap keys on desktop and 
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(20, 29, 36)");
   await expect(page.getByText("Progress is a pattern.")).toHaveCount(0);
   await page.screenshot({ path: "test-results/design-overview-desktop.png", fullPage: true });
-  await page.getByLabel("Overview period").selectOption("quarter");
+  // The period sits in the summary tile and sets the charts below it too.
+  const period = page.locator(".terrain-summary").getByLabel("Overview period");
+  await period.selectOption("quarter");
   await expect(page.locator(".period-stats dt").first()).toHaveText("Distance · Last 3 months");
+  await expect(page.getByText("Weekly total distance · Last 3 months")).toBeVisible();
   await expect(page.locator(".terrain-data > p")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
@@ -515,7 +518,7 @@ test("status banners stand out by severity on desktop and mobile", async ({ page
       await page.goto("/");
       const banner = page.locator(`.status-banner[data-severity="${severity}"]`);
       await expect(banner).toBeVisible();
-      // A solid band across the workspace, under the header and outside the page's width limit.
+      // A solid band across the top of the workspace, outside the page's width limit.
       await expect(banner).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(page.locator("main .status-banner")).toHaveCount(0);
       const [band, workspace] = await Promise.all([

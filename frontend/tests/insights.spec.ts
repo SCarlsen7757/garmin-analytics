@@ -402,11 +402,11 @@ test("health opens with a walking calendar of daily steps", async ({ page }) => 
   const calendar = page.locator(".running-calendar");
   await expect(calendar.getByRole("heading", { name: "Walking calendar" })).toBeVisible();
   await expect(page.locator(".running-calendar")).toHaveCount(1);
-  // The selected range lives in the header, and the pages carry no range or boundary disclaimer.
-  await expect(page.locator(".filter-bar .filter-range")).toContainText("–");
+  // The selected range shows with its control, and the pages carry no range or boundary disclaimer.
+  await expect(page.locator(".page-filters .range-span")).toContainText("–");
   await expect(page.getByText("Missing readings remain gaps")).toHaveCount(0);
   await page.goto("/running");
-  await expect(page.locator(".filter-bar .filter-range")).toContainText("–");
+  await expect(page.locator(".page-filters .range-span")).toContainText("–");
   await expect(page.getByText("Boundary periods may be partial")).toHaveCount(0);
   await page.goto("/health");
   await expect(calendar.locator(".calendar-day").first()).toBeVisible();
@@ -421,10 +421,12 @@ test("health opens with a walking calendar of daily steps", async ({ page }) => 
         q.get("metrics") === "steps" && q.get("bucket") === "day" && q.get("comparison") === "none",
     ),
   ).toBeTruthy();
-  // The calendar sits above the date-range charts.
+  // The calendar keeps its own year above the date filters, which sit above the charts they change.
   const calendarTop = (await calendar.boundingBox())!.y;
+  const filtersTop = (await page.locator(".page-filters").boundingBox())!.y;
   const firstChart = (await page.locator(".chart-panel").first().boundingBox())!.y;
-  expect(calendarTop).toBeLessThan(firstChart);
+  expect(calendarTop).toBeLessThan(filtersTop);
+  expect(filtersTop).toBeLessThan(firstChart);
 });
 
 test("sleep opens with a calendar of sleep score bands", async ({ page }) => {
@@ -450,15 +452,28 @@ test("sleep opens with a calendar of sleep score bands", async ({ page }) => {
   ).toBeTruthy();
 });
 
-test("the sync button stays beside the title on medium widths", async ({ page }) => {
+test("pages have no header bar or visible title, and grouping sits by the range", async ({
+  page,
+}) => {
   await fixtures(page);
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.goto("/health");
-  const title = page.getByRole("heading", { name: "Health", exact: true });
-  const button = page.getByRole("button", { name: "Sync now" });
-  await expect(button).toBeVisible();
-  const [t, b] = [(await title.boundingBox())!, (await button.boundingBox())!];
-  expect(Math.abs(t.y + t.height / 2 - (b.y + b.height / 2))).toBeLessThan(30);
+  // The sidebar marks the page, so its title is only announced.
+  const title = page.getByRole("heading", { name: "Health", exact: true, level: 1 });
+  await expect(title).toHaveClass(/visually-hidden/);
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Health" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("header")).toHaveCount(0);
+  // Manual sync lives on System; only the stale-data banner offers one elsewhere.
+  await expect(page.locator("main").getByRole("button", { name: "Sync now" })).toHaveCount(0);
+  // The calendar opens the page, and the range and its grouping share one row.
+  const main = (await page.locator("main").boundingBox())!;
+  const calendar = (await page.locator(".running-calendar").boundingBox())!;
+  expect(calendar.y - main.y).toBeLessThan(40);
+  const range = (await page.getByLabel("Date range").boundingBox())!;
+  const group = (await page.getByRole("radiogroup", { name: "Group by" }).boundingBox())!;
+  expect(Math.abs(range.y + range.height / 2 - (group.y + group.height / 2))).toBeLessThan(20);
 });
 
 test("running separates volume and trends and uses only the selected period", async ({ page }) => {
@@ -468,7 +483,9 @@ test("running separates volume and trends and uses only the selected period", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/running");
   await expect(page.getByLabel("Date range")).toHaveValue("quarter");
-  await expect(page.getByLabel("Group by")).toHaveValue("week");
+  await expect(
+    page.getByRole("radiogroup", { name: "Group by" }).getByRole("radio", { name: "Week" }),
+  ).toBeChecked();
   await expect(page.locator(".insight-panel canvas")).toHaveCount(6);
   const volume = page.getByRole("region", { name: "Training volume", exact: true });
   const trends = page.getByRole("region", { name: "Pace & heart rate", exact: true });
@@ -483,7 +500,10 @@ test("running separates volume and trends and uses only the selected period", as
   ).toHaveCount(0);
   await expect(page.getByLabel("Comparison", { exact: true })).toHaveCount(0);
   await expect(page.locator(".chart-footnote")).toHaveCount(0);
-  await page.getByLabel("Group by").selectOption("month");
+  await page
+    .getByRole("radiogroup", { name: "Group by" })
+    .getByRole("radio", { name: "Month" })
+    .check();
   await expect(volume.getByText("Monthly total distance", { exact: true })).toBeVisible();
   await expect(trends.getByText("Monthly time-weighted heart rate", { exact: true })).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
@@ -522,14 +542,19 @@ test("sleep and health split scales and keep nightly composition daily", async (
   const requests = await fixtures(page);
   await page.goto("/sleep");
   await expect(page.getByLabel("Date range")).toHaveValue("quarter");
-  await expect(page.getByLabel("Group by")).toHaveValue("day");
+  await expect(
+    page.getByRole("radiogroup", { name: "Group by" }).getByRole("radio", { name: "Day" }),
+  ).toBeChecked();
   await expect(page.getByRole("region", { name: "Sleep over time" }).locator("canvas")).toHaveCount(
     2,
   );
   await expect(page.getByRole("heading", { name: "Bedtime & wake time", exact: true })).toHaveCount(
     0,
   );
-  await page.getByLabel("Group by").selectOption("month");
+  await page
+    .getByRole("radiogroup", { name: "Group by" })
+    .getByRole("radio", { name: "Month" })
+    .check();
   await expect(page.getByText("Monthly mean of available observations").first()).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   expect(
@@ -549,7 +574,10 @@ test("sleep and health split scales and keep nightly composition daily", async (
   await expect(page.getByRole("region", { name: "Stress & energy" }).locator("canvas")).toHaveCount(
     2,
   );
-  await page.getByLabel("Group by").selectOption("week");
+  await page
+    .getByRole("radiogroup", { name: "Group by" })
+    .getByRole("radio", { name: "Week" })
+    .check();
   await expect(page.getByText("Weekly total steps", { exact: true })).toBeVisible();
   await expect(page.getByText("Weekly mean of daily peaks", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Comparison", { exact: true })).toHaveCount(0);
