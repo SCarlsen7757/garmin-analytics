@@ -271,8 +271,6 @@ test("empty history and offline chart have honest states", async ({ page }) => {
         from: "2026-01-01",
         to: "2026-01-02",
         bucket: "day",
-        comparisonFrom: null,
-        comparisonTo: null,
         series: [],
       },
     }),
@@ -305,8 +303,7 @@ test("custom and preset ranges recover from unavailable date metadata", async ({
       ? route.fulfill({
           json: {
             timeZone: "UTC",
-            current: noRuns,
-            comparison: noRuns,
+            period: noRuns,
             rhythm: [
               "Monday",
               "Tuesday",

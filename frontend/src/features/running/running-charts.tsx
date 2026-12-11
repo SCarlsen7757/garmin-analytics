@@ -5,48 +5,33 @@ import { dateLabel } from "@/lib/dates";
 import { displayLabel } from "@/lib/format";
 import { beeswarmOffsets } from "@/lib/insight-data";
 import { chartTheme } from "@/lib/chart-theme";
-import {
-  Option,
-  PlotOption,
-  Groups,
-  number,
-  valueAxis,
-  periodTables,
-  periodLegend,
-} from "@/components/insights/plot";
+import { Option, PlotOption, number, valueAxis, readingTable } from "@/components/insights/plot";
 
 export type RunPoint = Schema<"RunPoint">;
-export function lengthSpread(data: Groups<RunPoint>) {
+export function lengthSpread(runs: RunPoint[]) {
   const theme = chartTheme();
-  const groups = [data.current, data.previous].map((runs) =>
-    runs.filter((r): r is RunPoint & { distanceKm: number } => r.distanceKm != null),
-  );
-  const compare = data.previous.length > 0;
-  const count = compare ? 2 : 1;
+  const measured = runs.filter((r): r is RunPoint & { distanceKm: number } => r.distanceKm != null);
   const maxDistance = Math.max(
     2,
-    Math.ceil(Math.max(0, ...groups.flat().map((r) => r.distanceKm)) / 2) * 2,
+    Math.ceil(Math.max(0, ...measured.map((r) => r.distanceKm)) / 2) * 2,
   );
   const option = (width: number): Option => {
-    const laneHeight = 195 / count;
+    const laneHeight = 195;
     const pack = (diameter: number) =>
-      groups.map((runs) =>
-        beeswarmOffsets(
-          runs.map((r) => r.distanceKm),
-          width - 72,
-          maxDistance,
-          diameter,
-        ),
+      beeswarmOffsets(
+        measured.map((r) => r.distanceKm),
+        width - 72,
+        maxDistance,
+        diameter,
       );
     let diameter = 10;
     let offsets = pack(diameter);
-    const extent = Math.max(0, ...offsets.flat().map(Math.abs));
+    const extent = Math.max(0, ...offsets.map(Math.abs));
     if (extent > laneHeight / 2 - diameter) {
       diameter *= (laneHeight / 2 - diameter) / extent;
       offsets = pack(diameter);
     }
     return {
-      ...periodLegend(compare, theme),
       xAxis: {
         ...valueAxis("km", theme),
         nameLocation: "middle",
@@ -57,43 +42,46 @@ export function lengthSpread(data: Groups<RunPoint>) {
         axisTick: { show: false },
         splitLine: { show: false },
       },
-      yAxis: { type: "value", min: 0, max: count, inverse: true, show: false },
-      series: groups.slice(0, count).map((runs, group) => ({
-        name: group ? "Comparison" : "Current",
-        type: "scatter",
-        symbolSize: diameter * 0.85,
-        itemStyle: { color: group ? theme.comparison : theme.primary, opacity: 0.9 },
-        data: runs.map((r, i) => [
-          r.distanceKm,
-          group + 0.5 + offsets[group][i] / laneHeight,
-          r.date,
-          r.name,
-        ]),
-        markLine: {
-          silent: true,
-          symbol: "none",
-          label: { show: false },
-          lineStyle: { color: theme.grid, type: "solid", width: 1 },
-          data: [{ yAxis: group + 0.5 }],
-        },
-        tooltip: {
-          formatter: (params: unknown) => {
-            const { value } = params as { value: [number, number, string, string] };
-            return value[3] + "\n" + dateLabel(value[2]) + "\n" + number(value[0]) + " km";
+      yAxis: { type: "value", min: 0, max: 1, inverse: true, show: false },
+      series: [
+        {
+          type: "scatter",
+          symbolSize: diameter * 0.85,
+          itemStyle: { color: theme.primary, opacity: 0.9 },
+          data: measured.map((r, i) => [
+            r.distanceKm,
+            0.5 + offsets[i] / laneHeight,
+            r.date,
+            r.name,
+          ]),
+          markLine: {
+            silent: true,
+            symbol: "none",
+            label: { show: false },
+            lineStyle: { color: theme.grid, type: "solid", width: 1 },
+            data: [{ yAxis: 0.5 }],
+          },
+          tooltip: {
+            formatter: (params: unknown) => {
+              const { value } = params as { value: [number, number, string, string] };
+              return value[3] + "\n" + dateLabel(value[2]) + "\n" + number(value[0]) + " km";
+            },
           },
         },
-      })),
+      ],
     };
   };
   return {
     option,
-    hasData: groups.some((runs) => runs.length > 0),
-    tables: periodTables(data, [{ label: "Distance (km)" }], (run) => ({
-      date: run.date,
-      label: `${dateLabel(run.date)} · ${run.name}`,
-      values: [run.distanceKm],
-    })),
-    summary: `Distance of ${groups[0].length} current runs${compare ? ` and ${groups[1].length} comparison runs` : ""}.`,
+    hasData: measured.length > 0,
+    tables: [
+      readingTable(runs, [{ label: "Distance (km)" }], (run) => ({
+        date: run.date,
+        label: `${dateLabel(run.date)} · ${run.name}`,
+        values: [run.distanceKm],
+      })),
+    ],
+    summary: `Distance of ${measured.length} runs.`,
   };
 }
 export function rhythmChart(recorded: Schema<"WeekdayShare">[]) {

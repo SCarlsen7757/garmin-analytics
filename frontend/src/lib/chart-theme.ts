@@ -14,7 +14,7 @@ export function chartTheme() {
     health: cssColor("--health"),
     blue: cssColor("--chart-blue"),
     warn: cssColor("--warn"),
-    comparison: cssColor("--chart-comparison"),
+    neutral: cssColor("--chart-neutral"),
     tooltip: {
       backgroundColor: cssColor("--chart-tooltip-background"),
       shadowColor: cssColor("--chart-tooltip-shadow"),

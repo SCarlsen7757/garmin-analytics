@@ -54,8 +54,6 @@ async function sampleAnalytics(page: Page) {
         from: query.get("from"),
         to: query.get("to"),
         bucket: query.get("bucket"),
-        comparisonFrom: null,
-        comparisonTo: null,
         series: ids.map((id) => {
           const [label, unit, values] = definitions[id] ?? definitions.sleep;
           return {
@@ -65,7 +63,6 @@ async function sampleAnalytics(page: Page) {
               value,
               count: value == null ? 0 : 1,
             })),
-            comparison: [],
           };
         }),
       },
@@ -91,8 +88,6 @@ test("Overview streak and narrow grouped bars stay compact and readable", async 
         from: query.get("from"),
         to: query.get("to"),
         bucket: "week",
-        comparisonFrom: null,
-        comparisonTo: null,
         series: ids.split(",").map((id) => ({
           metric: {
             id,
@@ -105,7 +100,6 @@ test("Overview streak and narrow grouped bars stay compact and readable", async 
             unit: id === "distance" ? "km" : id === "runs" ? "runs" : "h",
           },
           points: weekly.map((p) => ({ ...p, value: id === "distance" ? p.value * 5 : p.value })),
-          comparison: [],
         })),
       },
     });
@@ -215,12 +209,7 @@ test("running calendar and nightly sleep stacks support daily data and mobile la
   await calendar.getByRole("button", { name: "2 Oct 2026: No recorded run", exact: true }).click();
   await expect(calendar.getByRole("status")).toHaveText("2 Oct 2026: No recorded run");
   expect(
-    queries.some(
-      (q) =>
-        q.get("metrics") === "distance" &&
-        q.get("bucket") === "day" &&
-        q.get("comparison") === "none",
-    ),
+    queries.some((q) => q.get("metrics") === "distance" && q.get("bucket") === "day"),
   ).toBeTruthy();
   await calendar.screenshot({ path: "test-results/running-calendar-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });

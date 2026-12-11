@@ -1,18 +1,14 @@
-// A partial stack would understate the total, so hide incomplete buckets in each period.
-export function completeStacks<
-  T extends {
-    comparison?: boolean;
-    points: { date: string; value?: number | null }[];
-  },
->(series: T[]): T[] {
+// A partial stack would understate the total, so hide incomplete buckets.
+export function completeStacks<T extends { points: { date: string; value?: number | null }[] }>(
+  series: T[],
+): T[] {
   return series.map((s) => ({
     ...s,
     points: s.points.map((p, index) => ({
       ...p,
       value: series.some(
         (other) =>
-          !!other.comparison === !!s.comparison &&
-          (other.points[index]?.value == null || !Number.isFinite(other.points[index]?.value)),
+          other.points[index]?.value == null || !Number.isFinite(other.points[index]?.value),
       )
         ? null
         : p.value,

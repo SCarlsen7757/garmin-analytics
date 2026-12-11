@@ -7,21 +7,18 @@ test("bar spacing keeps narrow grouped bars compact", () => {
   expect(barSpacing(280, 1, 2).barGap).toBeLessThanOrEqual(4 / 114.8);
 });
 
-test("sleep stacks hide incomplete nights without hiding complete comparison nights", () => {
+test("sleep stacks hide incomplete nights and keep complete ones", () => {
   const points = (values: (number | null)[]) =>
     values.map((value, i) => ({ date: `2026-10-0${i + 1}`, value }));
   const input = [
     { points: points([4, 0, 4]) },
     { points: points([1, 1, null]) },
     { points: points([2, 2, 2]) },
-    { comparison: true, points: points([4, 4, 4]) },
-    { comparison: true, points: points([1, 1, 1]) },
-    { comparison: true, points: points([2, 2, 2]) },
   ];
   const output = completeStacks(input);
   expect(output.slice(0, 3).map((s) => s.points[2].value)).toEqual([null, null, null]);
   expect(output[0].points[1].value).toBe(0);
-  expect(output.slice(3).map((s) => s.points[2].value)).toEqual([4, 1, 2]);
+  expect(output.map((s) => s.points[1].value)).toEqual([0, 1, 2]);
   expect(input[0].points[2].value).toBe(4);
 });
 

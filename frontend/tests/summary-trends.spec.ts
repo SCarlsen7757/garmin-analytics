@@ -34,7 +34,6 @@ for (const width of [1440, 390]) {
             {
               metric: { id: metric, label: metric, unit: "", group: "health", aggregation: "mean" },
               points,
-              comparison: [],
               rolling: rolling ? points : [],
             },
           ],

@@ -9,14 +9,11 @@ public sealed class RunningInsights(AppDb db, LocalCalendar calendar)
     public static readonly string[] Weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     public static readonly string[] StartWindowNames = ["00–04", "04–08", "08–12", "12–16", "16–20", "20–24"];
 
-    public async Task<RunningInsightsResponse> Running(DateOnly from, DateOnly to, Comparison comparison, CancellationToken ct)
+    public async Task<RunningInsightsResponse> Running(DateOnly from, DateOnly to, CancellationToken ct)
     {
         Analytics.ValidateRange(from, to, calendar.Today);
-        var compare = Metrics.ComparisonRange(from, to, comparison);
-        var current = await Runs(from, to, ct);
-        var previous = compare is { } c ? await Runs(c.From, c.To, ct) : [];
-        return new(from, to, compare?.From, compare?.To, calendar.IanaId, Period(current), Period(previous),
-            WeeklyRhythm(current), StartWindows(current.Select(x => x.StartedAt), calendar.Zone));
+        var runs = await Runs(from, to, ct);
+        return new(from, to, calendar.IanaId, Period(runs), WeeklyRhythm(runs), StartWindows(runs.Select(x => x.StartedAt), calendar.Zone));
     }
 
     // Consecutive weeks with a run count over the whole history, and the most recent weeks for the strip.

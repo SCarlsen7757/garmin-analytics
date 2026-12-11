@@ -44,8 +44,6 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [InlineData("/api/series?metrics=notAMetric&from=2026-10-01&to=2026-10-10", "Unknown metric")]
     [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&bucket=year", "Bucket must be day, week, or month.")]
     [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&bucket=7", "Bucket must be")]
-    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=decade", "Comparison must be none, previous, or year.")]
-    [InlineData("/api/series?metrics=sleep&from=2026-10-01&to=2026-10-10&comparison=9", "Comparison must be")]
     [InlineData("/api/series?metrics=sleep,deep,light,rem,awake,sleepScore,bedtime,wakeTime,hrv,restingHr,stress,steps,weight&from=2026-10-01&to=2026-10-10", "Select between 1 and 12 metrics")]
     [InlineData("/api/activities?limit=1000", "Invalid pagination")]
     [InlineData("/api/routes?limit=11", "Limit must be between 1 and 10.")]
@@ -85,7 +83,7 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         }
         await using var factory = Factory();
         var client = factory.CreateClient();
-        var series = await client.GetStringAsync("/api/series?metrics=distance&from=2026-10-01&to=2026-10-10&bucket=month&comparison=year", TestContext.Current.CancellationToken);
+        var series = await client.GetStringAsync("/api/series?metrics=distance&from=2026-10-01&to=2026-10-10&bucket=month", TestContext.Current.CancellationToken);
         Assert.Contains("\"bucket\":\"month\"", series);
         Assert.Contains("\"group\":\"running\"", series);
         Assert.Contains("\"aggregation\":\"sum\"", series);
@@ -211,7 +209,7 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     }
 
     [Fact]
-    public async Task RunningInsightsCompareRunsOfTheSelectedPeriods()
+    public async Task RunningInsightsDescribeRunsOfTheSelectedPeriod()
     {
         await fixture.Clear();
         await using (var db = fixture.Db())
@@ -222,14 +220,12 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         await using var factory = Factory();
-        var insights = (await factory.CreateClient().GetFromJsonAsync<RunningInsightsResponse>("/api/insights/running?from=2026-10-01&to=2026-10-07&comparison=previous", Json, TestContext.Current.CancellationToken))!;
-        Assert.Equal(new DateOnly(2026, 9, 24), insights.ComparisonFrom);
-        var run = Assert.Single(insights.Current.Runs);
+        var insights = (await factory.CreateClient().GetFromJsonAsync<RunningInsightsResponse>("/api/insights/running?from=2026-10-01&to=2026-10-07", Json, TestContext.Current.CancellationToken))!;
+        // The run before the period and the ride are left out.
+        var run = Assert.Single(insights.Period.Runs);
         Assert.Equal((1L, 5.0, 5.0), (run.Id, run.Pace!.Value, run.ClimbPerKm!.Value));
-        Assert.Equal((5.0, 150.0), (insights.Current.HeartRate.Single().X, insights.Current.HeartRate.Single().Y));
-        Assert.Equal("Earlier", Assert.Single(insights.Comparison.Runs).Name);
-        Assert.Empty(insights.Comparison.HeartRate);
-        // 05:00 UTC is 06:00 in Copenhagen; weekday and start window describe the current period only.
+        Assert.Equal((5.0, 150.0), (insights.Period.HeartRate.Single().X, insights.Period.HeartRate.Single().Y));
+        // 05:00 UTC is 06:00 in Copenhagen.
         Assert.Equal(1, insights.StartWindows[1].Count);
         Assert.Equal(100, insights.Rhythm[0].Share);
     }
@@ -253,13 +249,13 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         Assert.Null(daily.Sleep);
         Assert.Equal(new DailyPair(new(2026, 10, 5), 50, 52), Assert.Single(daily.Health!.HrvRestingHr));
         Assert.Equal(new DateOnly(2026, 10, 6), Assert.Single(daily.Health.StressNextDayBattery).NextDate);
-        Assert.Equal(2, daily.Health.Distribution.Sum(b => b.Current));
-        Assert.Equal(7, daily.Readings["hrv"].Current.Count);
-        Assert.Null(daily.Readings["hrv"].Current[2].Value);
+        Assert.Equal(2, daily.Health.Distribution.Sum(b => b.Count));
+        Assert.Equal(7, daily.Readings["hrv"].Count);
+        Assert.Null(daily.Readings["hrv"][2].Value);
 
         var explorer = (await client.GetFromJsonAsync<ExplorerInsightsResponse>("/api/insights/explorer?metrics=hrv,restingHr&from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
         Assert.Single(explorer.Pairs);
-        Assert.Equal(2, explorer.Distribution.Sum(b => b.Current));
+        Assert.Equal(2, explorer.Distribution.Sum(b => b.Count));
 
         var series = (await client.GetFromJsonAsync<SeriesResponse>("/api/series?metrics=hrv&from=2026-10-05&to=2026-10-11&bucket=day&rolling=7", Json, TestContext.Current.CancellationToken))!;
         // Two readings never reach the three a rolling average needs.

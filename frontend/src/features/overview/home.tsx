@@ -135,7 +135,7 @@ export function Home({
           title="Running distance"
           subtitle={`Weekly total distance · ${periodLabel}`}
           ids="distance"
-          selection={{ ...dates, bucket: "week", comparison: "none" }}
+          selection={{ ...dates, bucket: "week" }}
           type="bar"
           link="/running"
         />
@@ -145,7 +145,7 @@ export function Home({
           title="Sleep duration"
           subtitle={`${period === "year" ? "Weekly mean sleep duration" : "Nightly sleep duration"} · ${periodLabel}`}
           ids="sleep"
-          selection={{ ...dates, bucket: period === "year" ? "week" : "day", comparison: "none" }}
+          selection={{ ...dates, bucket: period === "year" ? "week" : "day" }}
           link="/sleep"
           type="bar"
         />
@@ -153,7 +153,7 @@ export function Home({
           title="Resting heart rate"
           subtitle={`${period === "year" ? "Weekly mean resting heart rate" : "Daily resting heart rate"} · ${periodLabel}`}
           ids="restingHr"
-          selection={{ ...dates, bucket: period === "year" ? "week" : "day", comparison: "none" }}
+          selection={{ ...dates, bucket: period === "year" ? "week" : "day" }}
           link="/health"
         />
       </div>

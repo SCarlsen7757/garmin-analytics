@@ -64,11 +64,10 @@ public class DailyInsightsTests
     {
         Assert.Equal([new SleepSpan(new(2026, 10, 1), 23.5, 31), new SleepSpan(new(2026, 10, 2), 25, 32)],
             DailyInsights.SleepWindows([P("2026-10-01", 11.5), P("2026-10-02", 13)], [P("2026-10-01", 7), P("2026-10-02", 8)]));
-        var bins = DailyInsights.Distribution([P("2026-01-05", null), P("2026-01-01", 0), P("2026-01-02", 5), P("2026-01-03", 10), P("2026-01-04", double.NaN)], [P("2026-01-01", 0), P("2026-01-02", 10)]);
-        Assert.Equal(3, bins.Sum(b => b.Current));
-        Assert.Equal(2, bins.Sum(b => b.Comparison));
-        Assert.Equal(2, DailyInsights.Distribution([P("2026-01-01", 7), P("2026-01-02", 7), P("2026-01-03", null)], []).Sum(b => b.Current));
-        Assert.Empty(DailyInsights.Distribution([P("2026-01-01", null)], []));
+        var bins = DailyInsights.Distribution([P("2026-01-05", null), P("2026-01-01", 0), P("2026-01-02", 5), P("2026-01-03", 10), P("2026-01-04", double.NaN)]);
+        Assert.Equal(3, bins.Sum(b => b.Count));
+        Assert.Equal(2, DailyInsights.Distribution([P("2026-01-01", 7), P("2026-01-02", 7), P("2026-01-03", null)]).Sum(b => b.Count));
+        Assert.Empty(DailyInsights.Distribution([P("2026-01-01", null)]));
         Assert.Equal(0.5, DailyInsights.BinWidth(Metrics.Get("sleep")));
         Assert.Equal(0.1, DailyInsights.BinWidth(Metrics.Get("weight")));
         Assert.Equal(1, DailyInsights.BinWidth(Metrics.Get("hrv")));

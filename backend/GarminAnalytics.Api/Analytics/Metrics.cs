@@ -25,13 +25,6 @@ public enum Bucket
     Month,
 }
 
-public enum Comparison
-{
-    None,
-    Previous,
-    Year,
-}
-
 // How a rolling series reduces its trailing window: the mean of the readings, or their total for summed metrics.
 public enum RollingKind
 {
@@ -144,13 +137,6 @@ public static class Metrics
             return new Point(point.Date, values.Count > 0 ? values.Sum() : null, values.Count);
         })];
     public static ActivitySummary Summary(Activity r) => new(r.Id, r.Name, r.Date, r.StartedAt, r.DistanceKm, r.DurationSeconds, r.ElevationM, r.AverageHr, Pace(r.DistanceKm, r.DurationSeconds), r.DetailStatus);
-    public static (DateOnly From, DateOnly To)? ComparisonRange(DateOnly from, DateOnly to, Comparison comparison) => comparison switch
-    {
-        Comparison.None => null,
-        Comparison.Previous => (from.AddDays(-(to.DayNumber - from.DayNumber + 1)), from.AddDays(-1)),
-        Comparison.Year => (from.AddYears(-1), to.AddYears(-1)),
-        _ => throw new RequestValidationException("Comparison must be none, previous, or year.")
-    };
     public static List<Point> Aggregate(MetricDefinition metric, DateOnly from, DateOnly to, Bucket bucket, IEnumerable<DailyMetric> readings, IEnumerable<Activity> activities)
     {
         // Group once by bucket start, then walk the buckets so empty ones stay null gaps.

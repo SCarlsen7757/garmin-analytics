@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
-import { dateLabel } from "@/lib/dates";
 import { ChartError } from "@/components/echart";
 import type { ChartSeries, ChartType } from "@/components/chart";
 import { completeStacks } from "@/lib/chart-data";
@@ -61,27 +60,13 @@ export function SeriesPanel({
   });
   const series = useMemo<ChartSeries[]>(
     () =>
-      result.data?.series.flatMap((s) => [
-        {
-          name: metricLabels?.[s.metric.id] ?? s.metric.label,
-          metricId: s.metric.id,
-          unit: s.metric.unit,
-          display: s.metric.displayKind,
-          points: s.points,
-        },
-        ...(s.comparison.length
-          ? [
-              {
-                name: `${metricLabels?.[s.metric.id] ?? s.metric.label} · comparison`,
-                metricId: s.metric.id,
-                unit: s.metric.unit,
-                display: s.metric.displayKind,
-                points: s.comparison,
-                comparison: true,
-              },
-            ]
-          : []),
-      ]) ?? [],
+      result.data?.series.map((s) => ({
+        name: metricLabels?.[s.metric.id] ?? s.metric.label,
+        metricId: s.metric.id,
+        unit: s.metric.unit,
+        display: s.metric.displayKind,
+        points: s.points,
+      })) ?? [],
     [result.data, metricLabels],
   );
   const chartSeries = useMemo(() => {
@@ -104,7 +89,7 @@ export function SeriesPanel({
       const sources = new Map(result.data?.series.map((s) => [s.metric.id, s]));
       return displayed.flatMap((s) => {
         const source = s.metricId ? sources.get(s.metricId) : undefined;
-        if (s.comparison || !source) return [s];
+        if (!source) return [s];
         // Averages come in the metric's own unit, so scale them like the readings.
         const scale = minutes && source.metric.displayKind === "hours" ? 60 : 1;
         return [
@@ -145,13 +130,6 @@ export function SeriesPanel({
           inverseValueAxis={inverseValueAxis}
           linePresentation={rolling ? "plain" : linePresentation}
         />
-      )}
-      {selection.comparison !== "none" && result.data?.comparisonFrom && (
-        <p className="chart-footnote">
-          {type === "stacked-bar" ? "Lighter bars" : "Dashed"}:{" "}
-          {dateLabel(result.data.comparisonFrom)} – {dateLabel(result.data.comparisonTo!)}. Periods
-          aligned by bucket position, and edge buckets may be partial.
-        </p>
       )}
     </section>
   );

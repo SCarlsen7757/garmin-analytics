@@ -15,29 +15,27 @@ public sealed class DailyInsights(Analytics analytics)
     public static readonly string[] SleepStages = ["light", "deep", "rem", "awake"];
     private static readonly string[] ShortWeekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-    public async Task<DailyInsightsResponse> Daily(DailyPage page, DateOnly from, DateOnly to, Comparison comparison, CancellationToken ct)
+    public async Task<DailyInsightsResponse> Daily(DailyPage page, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var series = await analytics.Series(string.Join(',', page == DailyPage.Sleep ? SleepMetrics : HealthMetrics), from, to, Bucket.Day, comparison, ct);
-        var readings = series.Series.ToDictionary(s => s.Metric.Id, s => new MetricReadings(s.Points, s.Comparison));
-        List<Point> Current(string id) => readings[id].Current;
+        var series = await analytics.Series(string.Join(',', page == DailyPage.Sleep ? SleepMetrics : HealthMetrics), from, to, Bucket.Day, ct);
+        var readings = series.Series.ToDictionary(s => s.Metric.Id, s => s.Points);
         if (page == DailyPage.Sleep)
         {
             var sleep = new SleepInsights(
-                SleepWindows(Current("bedtime"), Current("wakeTime")),
-                SleepWindows(readings["bedtime"].Comparison, readings["wakeTime"].Comparison),
-                Composition([.. SleepStages.Select(Current)]),
-                StressBeforeSleep(Current("stress"), Current("awake")),
-                Distribution(Current("sleep"), readings["sleep"].Comparison, BinWidth(Metrics.Get("sleep"))));
-            return new(series.From, series.To, series.ComparisonFrom, series.ComparisonTo, readings, sleep, null);
+                SleepWindows(readings["bedtime"], readings["wakeTime"]),
+                Composition([.. SleepStages.Select(id => readings[id])]),
+                StressBeforeSleep(readings["stress"], readings["awake"]),
+                Distribution(readings["sleep"], BinWidth(Metrics.Get("sleep"))));
+            return new(series.From, series.To, readings, sleep, null);
         }
         var health = new HealthInsights(
-            PairReadings(Current("hrv"), Current("restingHr")),
-            PairReadings(Current("sleep"), Current("bodyBattery")),
-            PairNextDay(Current("stress"), Current("bodyBattery")),
-            WeekdayAverage(Current("steps")),
-            CalorieSplit(Current("calories"), Current("caloriesResting"), Current("sleep"), Current("runCalories")),
-            Distribution(Current("hrv"), readings["hrv"].Comparison, BinWidth(Metrics.Get("hrv"))));
-        return new(series.From, series.To, series.ComparisonFrom, series.ComparisonTo, readings, null, health);
+            PairReadings(readings["hrv"], readings["restingHr"]),
+            PairReadings(readings["sleep"], readings["bodyBattery"]),
+            PairNextDay(readings["stress"], readings["bodyBattery"]),
+            WeekdayAverage(readings["steps"]),
+            CalorieSplit(readings["calories"], readings["caloriesResting"], readings["sleep"], readings["runCalories"]),
+            Distribution(readings["hrv"], BinWidth(Metrics.Get("hrv"))));
+        return new(series.From, series.To, readings, null, health);
     }
 
     // One metric's distribution, and its pairs with a second metric on the same days.
@@ -46,12 +44,12 @@ public sealed class DailyInsights(Analytics analytics)
         var ids = metrics.Split(',').Distinct().ToList();
         if (ids.Count is < 1 or > 2)
             throw new RequestValidationException("Select one or two metrics.");
-        var series = await analytics.Series(string.Join(',', ids), from, to, Bucket.Day, Comparison.None, ct);
+        var series = await analytics.Series(string.Join(',', ids), from, to, Bucket.Day, ct);
         var first = series.Series[0];
         var second = series.Series.ElementAtOrDefault(1);
-        return new(series.From, series.To, series.Series.ToDictionary(s => s.Metric.Id, s => new MetricReadings(s.Points, s.Comparison)),
+        return new(series.From, series.To, series.Series.ToDictionary(s => s.Metric.Id, s => s.Points),
             second is null ? [] : PairReadings(first.Points, second.Points),
-            Distribution(first.Points, [], BinWidth(first.Metric)));
+            Distribution(first.Points, BinWidth(first.Metric)));
     }
 
     private static bool Usable(double? value, out double v)
@@ -154,12 +152,10 @@ public sealed class DailyInsights(Analytics analytics)
             return (p.Date, start, end);
         }).Where(w => w.end > w.start && w.end - w.start <= 24).Select(w => new SleepSpan(w.Date, w.start, w.end))];
 
-    // Both periods share bin edges, so they compare directly. Missing readings never become zeroes.
-    public static List<DistributionBin> Distribution(IEnumerable<Point> current, IEnumerable<Point> previous, double minimumWidth = 0)
+    // Bins of a round width covering the readings. Missing readings never become zeroes.
+    public static List<DistributionBin> Distribution(IEnumerable<Point> readings, double minimumWidth = 0)
     {
-        static List<double> Clean(IEnumerable<Point> points) => [.. points.Select(p => p.Value ?? double.NaN).Where(double.IsFinite)];
-        var groups = new[] { Clean(current), Clean(previous) };
-        var all = groups.SelectMany(g => g).ToList();
+        List<double> all = [.. readings.Select(p => p.Value ?? double.NaN).Where(double.IsFinite)];
         if (all.Count == 0)
             return [];
         var (min, max) = (all.Min(), all.Max());
@@ -167,10 +163,9 @@ public sealed class DailyInsights(Analytics analytics)
         var power = Math.Pow(10, Math.Floor(Math.Log10(raw == 0 ? 1 : raw)));
         var width = new[] { 1, 2, 5, 10 }.Select(n => n * power).Where(n => n >= raw).DefaultIfEmpty(power * 10).First();
         var start = Math.Floor(min / width) * width;
-        var bins = Enumerable.Range(0, (int)Math.Floor((max - start) / width + 1e-9) + 1).Select(i => new double[] { start + i * width, start + (i + 1) * width, 0, 0 }).ToList();
-        for (var group = 0; group < 2; group++)
-            foreach (var value in groups[group])
-                bins[Math.Min(bins.Count - 1, (int)Math.Floor((value - start) / width + 1e-9))][2 + group]++;
-        return [.. bins.Select(b => new DistributionBin(b[0], b[1], (int)b[2], (int)b[3]))];
+        var counts = new int[(int)Math.Floor((max - start) / width + 1e-9) + 1];
+        foreach (var value in all)
+            counts[Math.Min(counts.Length - 1, (int)Math.Floor((value - start) / width + 1e-9))]++;
+        return [.. counts.Select((count, i) => new DistributionBin(start + i * width, start + (i + 1) * width, count))];
     }
 }

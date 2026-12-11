@@ -4,7 +4,6 @@ export const api = createClient<paths>({ baseUrl: "" });
 export type Schema<T extends keyof components["schemas"]> = components["schemas"][T];
 export type Bucket = Schema<"Bucket">;
 export type DisplayKind = Schema<"DisplayKind">;
-export type Comparison = NonNullable<NonNullable<paths["/api/series"]["get"]["parameters"]["query"]>["comparison"]>;
 
 const fallbackMessage = "Unable to load data. Check the connection and try again.";
 

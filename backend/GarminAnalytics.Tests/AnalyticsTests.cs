@@ -51,12 +51,6 @@ public class AnalyticsTests
         Assert.Equal(20, Metrics.Aggregate(Metrics.Get("distance"), d, d.AddDays(6), Bucket.Month, [], runs).Single().Value);
         Assert.Equal(15, Metrics.Aggregate(Metrics.Get("longest"), d, d.AddDays(6), Bucket.Month, [], runs).Single().Value);
     }
-    [Fact]
-    public void ComparisonsHandleLeapDaysAndInclusivePeriods()
-    {
-        Assert.Equal((new DateOnly(2023, 2, 28), new DateOnly(2023, 3, 1)), Metrics.ComparisonRange(new(2024, 2, 29), new(2024, 3, 1), Comparison.Year));
-        Assert.Equal((new DateOnly(2026, 10, 12), new DateOnly(2026, 10, 18)), Metrics.ComparisonRange(new(2026, 10, 19), new(2026, 10, 25), Comparison.Previous));
-    }
     [Theory]
     [InlineData("2026-03-29T00:30:00Z", 1)]
     [InlineData("2026-03-29T01:30:00Z", 3)]
