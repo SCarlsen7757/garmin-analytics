@@ -81,8 +81,9 @@
   /* 463px at the phone breakpoint (550px), where main is narrowest. */
   --container-phone: 29rem;
   /* One column when the charts would be under about 360px. Main is narrower just above the tablet breakpoint
-     (586px at 851px, sidebar expanded) than just below it (726px at 850px, on the rail), so a width between
-     those would switch back and forth; above them both states switch once, and with any scrollbar gutter. */
+     than just below it: 586px at 851px with the sidebar expanded, 711px at 850px on the rail (15px scrollbar;
+     up to 726px with overlay scrollbars). A width between those would switch back and forth; above them both
+     sidebar states switch once. */
   --container-two-col: 46rem;
   /* 900px at the laptop breakpoint (1150px). */
   --container-laptop: 56.3125rem;
