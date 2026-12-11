@@ -2,22 +2,12 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { ImportProgress } from "@/components/import-progress";
 import { Button } from "@/components/ui/button";
 import { api, unwrap } from "@/lib/api";
-import { dateLabel } from "@/lib/dates";
-import { timeOfDay } from "@/lib/format";
+import { deriveShellBanner } from "./sync-banner";
 
-type Health = {
-  tone: "busy" | "warn" | "error";
-  title: string;
-  detail: string;
-  /** The share of history imported, shown as a bar while an import runs. */
-  progress?: number | null;
-} | null;
-
-/** The Garmin sync status and its header summary, which stays empty while everything is healthy. */
-export function useSync(page: string, timeZone: string | undefined) {
+/** The Garmin sync status and the banner it raises, which is null while everything is healthy. */
+export function useSync(page: string, timeZone: string | undefined, overviewFailed: boolean) {
   const client = useQueryClient();
   const status = useQuery({
     queryKey: ["sync"],
@@ -68,55 +58,20 @@ export function useSync(page: string, timeZone: string | undefined) {
     refreshData();
   }, [progress, status.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const busy = sync.isPending || status.data?.busy;
-  const sources = status.data?.capabilities ?? [];
-  const limitedSources = sources.filter((c) => c.status === "unavailable");
-  const lastSuccess = status.data?.lastSuccess ? new Date(status.data.lastSuccess) : null;
-  // Measured at the last status poll (every 10 seconds), so rendering stays pure.
-  const staleMs = lastSuccess ? status.dataUpdatedAt - lastSuccess.getTime() : 0;
-  const refreshedAt = lastSuccess ? timeOfDay(lastSuccess, timeZone) : null;
+  const onSystem = page === "system";
+  const banner = onSystem
+    ? null
+    : deriveShellBanner({
+        status: status.data,
+        statusFailed: status.isError,
+        syncRequestFailedAt: sync.isError ? sync.submittedAt : null,
+        syncRequestManual: sync.variables === false,
+        overviewFailed,
+        busy: !!busy,
+        checkedAt: status.dataUpdatedAt,
+        timeZone,
+      });
   const serviceError = status.isError || sync.isError;
-  let health: Health;
-  if (serviceError && !status.data) {
-    health = {
-      tone: "error",
-      title: "Can't reach the analytics service",
-      detail: "Showing stored data. Retrying automatically.",
-    };
-  } else if (status.data?.error) {
-    health = {
-      tone: "error",
-      title: "Garmin sync failed",
-      detail: refreshedAt
-        ? `${status.data.error} Last successful refresh ${refreshedAt}.`
-        : status.data.error,
-    };
-  } else if (status.data && !status.data.configured) {
-    health = {
-      tone: "warn",
-      title: "Garmin is not connected",
-      detail: "Add your Garmin credentials to start importing data.",
-    };
-  } else if (status.data && (!status.data.historyComplete || (busy && !lastSuccess))) {
-    // History imports between syncs, so this shows whether or not a sync job is running. The text stays the same
-    // while the import runs, so the live region is not announced on every poll; the bar carries the progress.
-    const start = status.data.historyStart ? ` back to ${dateLabel(status.data.historyStart)}` : "";
-    health = {
-      tone: "busy",
-      title: "Importing your Garmin history",
-      detail: !lastSuccess
-        ? `First import in progress${start}. You can use the dashboard meanwhile.`
-        : `Importing history${start}.`,
-      progress: status.data.historyComplete ? null : status.data.progress,
-    };
-  } else if (staleMs > 12 * 3600_000) {
-    health = {
-      tone: "warn",
-      title: "Data may be out of date",
-      detail: `Last refreshed ${refreshedAt}, over ${Math.floor(staleMs / 3600_000)} hours ago.`,
-    };
-  } else {
-    health = null; /* Healthy: show nothing. */
-  }
   const syncLabel = busy
     ? "Syncing…"
     : serviceError && !status.data
@@ -126,51 +81,38 @@ export function useSync(page: string, timeZone: string | undefined) {
         : status.data && !status.data.configured
           ? "Not connected"
           : "Sync now";
-  return { status, sync, busy, health, syncLabel, limitedSources };
+  return { status, sync, busy, banner, syncLabel };
 }
 
 export function SyncButton({
   sync,
-  healthId,
+  describedBy,
 }: {
   sync: ReturnType<typeof useSync>;
-  healthId: string;
+  /** The banner's title, which explains the button's state while one is shown. */
+  describedBy: string;
 }) {
-  const { status, busy, health, syncLabel } = sync;
+  const { status, busy, banner, syncLabel } = sync;
   const canSync = !!status.data?.configured;
+  const tone =
+    banner && banner.severity !== "info" ? (banner.severity === "error" ? "error" : "warn") : null;
   return (
     <Button
       variant="outline"
-      className={health ? `sync-button health-${health.tone}` : "sync-button"}
+      className={tone ? `sync-button health-${tone}` : "sync-button"}
       onClick={() => {
         if (canSync && !busy) sync.sync.mutate(false);
       }}
       disabled={!!busy}
       aria-disabled={!canSync}
-      aria-describedby={health ? healthId : undefined}
+      aria-describedby={banner ? describedBy : undefined}
     >
-      {health && health.tone !== "busy" ? (
-        <span className={`status-dot ${health.tone}`} />
+      {tone ? (
+        <span className={`status-dot ${tone}`} />
       ) : (
         <RefreshCw size={14} className={busy ? "spin" : ""} />
       )}
       {syncLabel}
     </Button>
-  );
-}
-
-export function SyncHealth({ sync, id }: { sync: ReturnType<typeof useSync>; id: string }) {
-  const { health, limitedSources } = sync;
-  return (
-    <div className="sync-health" id={id} role="status">
-      {health && (
-        <>
-          <strong>{health.title}.</strong> {health.detail}
-          {limitedSources.length > 0 &&
-            ` Unavailable from Garmin: ${limitedSources.map((source) => source.name).join(", ")}.`}
-          <ImportProgress value={health.progress} label="Garmin history imported" />
-        </>
-      )}
-    </div>
   );
 }
