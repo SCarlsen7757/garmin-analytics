@@ -1,16 +1,16 @@
 @import "tailwindcss";
-/* The stylesheets are split in their original cascade order. Style new or changed components with Tailwind
-   utilities, which win over these layers, rather than adding rules here. */
+/* The component styles, one file per feature. Within a layer, later files win ties, so a feature's own rules come after
+   the shared ones they refine. Style new or changed components with Tailwind utilities, which win over these layers,
+   rather than adding rules here. */
 @import "../styles/base.css";
 @import "../styles/shell.css";
-@import "../styles/panels.css";
-@import "../styles/responsive.css";
-@import "../styles/status-banner.css";
 @import "../styles/controls.css";
-@import "../styles/terrain.css";
+@import "../styles/panels.css";
+@import "../styles/running.css";
+@import "../styles/overview.css";
+@import "../styles/daily.css";
 @import "../styles/system.css";
-@import "../styles/pages.css";
-@import "../styles/route.css";
+@import "../styles/status-banner.css";
 
 :root {
   --background: #141d24;
@@ -69,12 +69,23 @@
   color-scheme: dark;
 }
 
-/* Breakpoints and radii for both the stylesheets (--theme()) and Tailwind utilities. */
+/* Breakpoints and radii for both the stylesheets (--theme()) and Tailwind utilities. The viewport breakpoints size the
+   shell; the layouts inside main switch on the main container's content width instead. Each container width is
+   main's width at the viewport breakpoint it replaces, with the sidebar expanded, so the layouts switch where they
+   did then and also follow the sidebar when it is collapsed. They are in rem: em in a container query is the
+   container's font size. */
 @theme {
   --breakpoint-phone: 34.375em;
   --breakpoint-tablet: 53.125em;
   --breakpoint-laptop: 71.875em;
-  --container-two-col: 48.5em;
+  /* 463px at the phone breakpoint (550px), where main is narrowest. */
+  --container-phone: 29rem;
+  /* One column when the charts would be under 309px; unchanged from the workspace query it replaces. */
+  --container-two-col: 39.375rem;
+  /* 900px at the laptop breakpoint (1150px). */
+  --container-laptop: 56.3125rem;
+  /* 1255px at 1600px. */
+  --container-wide: 78.4375rem;
 }
 @theme static {
   --radius-sm: 4px;

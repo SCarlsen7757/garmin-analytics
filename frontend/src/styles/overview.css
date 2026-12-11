@@ -1,5 +1,33 @@
-/* The Overview's running terrain tile. */
+/* The Overview: its tiles, the running terrain tile and the weekly streak. */
 @layer components {
+  /* Room under the text for the trend in the Overview cards. */
+  .overview-tiles .stat-card {
+    min-height: 184px;
+  }
+  .home-charts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    margin-bottom: 22px;
+  }
+  @container main (width < --theme(--container-phone)) {
+    .overview-tiles .stat-card {
+      min-height: 152px;
+    }
+  }
+  .period-stats dd {
+    font-variant-numeric: tabular-nums;
+  }
+  .overview-tiles {
+    display: grid;
+    gap: 12px;
+  }
+  .overview-tiles > .stat-grid,
+  .overview-tiles > .home-charts,
+  .overview-tiles > .two-col {
+    gap: 12px;
+    margin-bottom: 0;
+  }
   .terrain-summary {
     position: relative;
     isolation: isolate;
@@ -27,13 +55,6 @@
   .terrain-summary > .terrain-empty {
     position: absolute;
     inset: 0 0 0 55%;
-  }
-  .text-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--primary);
-    font-size: 0.75rem;
   }
   .terrain-data h2 {
     font-size: 1.25rem;
@@ -187,5 +208,159 @@
     gap: 15px;
     color: var(--muted);
     text-align: center;
+  }
+  @container main (width < --theme(--container-phone)) {
+    .terrain-summary {
+      padding: 20px;
+    }
+    .terrain-data {
+      max-width: 100%;
+    }
+    /* The title is too wide to share a row with the corner controls, so it starts below them. */
+    .terrain-summary:has(> .terrain-control) .terrain-data {
+      padding-top: 34px;
+    }
+    /* The totals span the tile here, so the contours fade evenly: 0.32, dimmed by a further 42%. */
+    .terrain-figure svg {
+      opacity: 0.1857;
+      mask-image: none;
+    }
+
+    .terrain-summary > .terrain-empty {
+      position: relative;
+      inset: auto;
+      min-height: 80px;
+    }
+    /* Three equal columns keep the totals in one row; long labels wrap instead. */
+    .period-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px 12px;
+    }
+    .period-stats > :first-child {
+      grid-column: 1 / -1;
+    }
+    .period-stats dd {
+      font-size: 1.375rem;
+    }
+    .period-stats dt {
+      font-size: 0.75rem;
+    }
+    .period-stats > :first-child dd {
+      font-size: 2.75rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .period-stats dd {
+      transition: opacity 0.2s;
+    }
+  }
+  .page-main .home-charts {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .page-main .overview-tiles > .stat-grid,
+  .page-main .overview-tiles > .two-col,
+  .page-main .overview-tiles > .home-charts {
+    margin-bottom: 0;
+  }
+  .streak-loading {
+    position: relative;
+    overflow: hidden;
+  }
+  .streak-loading-label {
+    position: absolute;
+    inset: 0;
+    width: max-content;
+    height: fit-content;
+    margin: auto;
+    padding: 4px 10px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .streak-track {
+    display: grid;
+    grid-auto-flow: column;
+    gap: 3px;
+  }
+  .weekly-streak {
+    padding: 18px 23px;
+  }
+  /* The streak count is the panel's headline; the strip below shows the weeks behind it. */
+  .streak-heading {
+    align-items: flex-end;
+  }
+  .streak-heading > .cell-readout {
+    margin-inline-start: auto;
+  }
+  .streak-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .streak-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--streak-accent) 8%, var(--raised));
+    color: var(--streak-accent);
+  }
+  .streak-summary-text {
+    display: flex;
+    flex-direction: column;
+  }
+  .weekly-streak .streak-title {
+    order: 1;
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+  .streak-count {
+    color: var(--streak-accent);
+    font-size: 2rem;
+    font-weight: 500;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  /* No current streak: the count stays, but without the accent. */
+  .streak-none :is(.streak-icon, .streak-count) {
+    color: var(--muted);
+  }
+  .streak-none .streak-icon {
+    background: var(--raised);
+  }
+  .streak-strip {
+    overflow: hidden;
+  }
+  .streak-track {
+    grid-template-rows: 18px auto;
+    padding: 2px;
+  }
+  /* The streak's squares are larger than the calendar's, so they take a softer corner. */
+  .streak-track :is(.calendar-day, .calendar-pad) {
+    border-radius: 3px;
+  }
+  .streak-current {
+    outline: 1px solid var(--muted);
+    outline-offset: 1px;
+  }
+  .streak-message {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  @container main (width < --theme(--container-phone)) {
+    .weekly-streak {
+      padding: 16px;
+    }
+    .streak-count {
+      font-size: 1.625rem;
+    }
   }
 }

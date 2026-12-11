@@ -8,6 +8,7 @@ import { elapsedLabel, formatNumber, timestampLabel } from "@/lib/format";
 import { ImportProgress } from "@/components/import-progress";
 import { Button } from "@/components/ui/button";
 import { dateLabel } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 
 /** Readable names for the Garmin capabilities the backend checks, named and ordered as the import sources. */
 const capabilityLabels: Record<string, string> = {
@@ -63,7 +64,12 @@ export default function SystemPage() {
           ] as const
         ).map(([name, status]) => (
           <li className="system-service" key={name}>
-            <span className={`status-dot ${healthy(status) ? "online" : ""}`} />
+            <span
+              className={cn(
+                "inline-block size-[5px] shrink-0 rounded-[50%]",
+                healthy(status) ? "bg-primary" : "bg-warn",
+              )}
+            />
             <strong>{name}</strong>
             <span>{serviceLabels[status]}</span>
           </li>

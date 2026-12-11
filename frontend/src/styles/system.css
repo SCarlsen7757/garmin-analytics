@@ -1,5 +1,16 @@
 /* The System page: services, import progress and the source table. */
 @layer components {
+  .panel-heading:has(> .system-sync) {
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .system-sync {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-size: 0.75rem;
+  }
   .system-services {
     display: flex;
     flex-wrap: wrap;
@@ -126,49 +137,14 @@
     font-size: 0.75rem;
     margin: 16px 0;
   }
-  @media (width <= --theme(--breakpoint-phone)) {
-    .terrain-summary {
-      padding: 20px;
-    }
-    .terrain-data {
-      max-width: 100%;
-    }
-    /* The title is too wide to share a row with the corner controls, so it starts below them. */
-    .terrain-summary:has(> .terrain-control) .terrain-data {
-      padding-top: 34px;
-    }
-    /* The totals span the tile here, so the contours fade evenly: 0.32, dimmed by a further 42%. */
-    .terrain-figure svg {
-      opacity: 0.1857;
-      mask-image: none;
-    }
-
-    .terrain-summary > .terrain-empty {
-      position: relative;
-      inset: auto;
-      min-height: 80px;
-    }
-    /* Three equal columns keep the totals in one row; long labels wrap instead. */
-    .period-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px 12px;
-    }
-    .period-stats > :first-child {
-      grid-column: 1 / -1;
-    }
-    .period-stats dd {
-      font-size: 1.375rem;
-    }
-    .period-stats dt {
-      font-size: 0.75rem;
-    }
-    .period-stats > :first-child dd {
-      font-size: 2.75rem;
-    }
+  @container main (width < --theme(--container-phone)) {
     .system-services {
       gap: 15px;
       padding: 16px;
     }
+  }
+  .page-main .system-services {
+    margin-bottom: 12px;
+    padding: 18px 23px;
   }
 }
