@@ -81,11 +81,6 @@ export function terrainPaths(grid: number[][]) {
   return paths;
 }
 
-export function terrainContours(points: Point[]) {
-  const { grid, peaks } = terrainField(points);
-  return { paths: terrainPaths(grid), peaks };
-}
-
 const MORPH_MS = 700;
 
 // Changing period morphs the height field itself, so contours slide, merge

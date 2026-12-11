@@ -1,4 +1,3 @@
-"use client";
 import * as echarts from "echarts/core";
 import { type CustomSeriesOption } from "echarts/charts";
 import { type Schema } from "@/lib/api";

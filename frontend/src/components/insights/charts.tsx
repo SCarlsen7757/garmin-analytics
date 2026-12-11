@@ -1,4 +1,3 @@
-"use client";
 import { type Schema } from "@/lib/api";
 import type { DisplayKind } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";

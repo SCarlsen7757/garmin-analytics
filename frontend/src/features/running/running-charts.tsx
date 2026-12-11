@@ -1,4 +1,3 @@
-"use client";
 import * as echarts from "echarts/core";
 import { type Schema } from "@/lib/api";
 import { dateLabel } from "@/lib/dates";
@@ -247,4 +246,5 @@ export function startTimeChart(windows: Schema<"StartWindow">[], timeZone: strin
     summary: `${count} runs grouped into four-hour start windows in ${timeZone}.`,
   };
 }
-export type RunningView = "all" | "run-lengths" | "pace" | "individual" | "patterns";
+// The Running page shows the per-run charts and the weekly patterns in separate groups.
+export type RunningView = "individual" | "patterns";

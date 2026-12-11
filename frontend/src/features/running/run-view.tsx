@@ -8,7 +8,7 @@ import { displayLabel, durationLabel, timeOfDay, valueLabel } from "@/lib/format
 import { useDashboard } from "@/features/shell/dashboard-context";
 import type { ChartSeries } from "@/components/chart";
 import { Chart } from "@/components/dynamic-chart";
-import { Stat } from "@/features/overview/home";
+import { Stat } from "@/components/stat";
 import { useRun } from "@/features/running/use-run";
 import { routePath, type RouteShape } from "@/lib/route-layout";
 
