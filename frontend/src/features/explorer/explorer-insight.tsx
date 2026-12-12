@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type Schema } from "@/lib/api";
 import { queries } from "@/lib/queries";
-import { displayLabel } from "@/lib/format";
+import { countLabel, displayLabel } from "@/lib/format";
 import type { InsightSelection } from "@/lib/selection";
 import { Panel } from "@/components/insights/plot";
 import { number, readingPairs } from "@/components/insights/options";
@@ -34,13 +34,13 @@ export function ExplorerInsight({
       const values = readings.filter((p) => p.value != null && Number.isFinite(p.value));
       return {
         title: `${first.label} distribution`,
-        subtitle: `${values.length} days`,
+        subtitle: countLabel(values.length, "day"),
         ...histogram(
           result.data?.insights.distribution ?? [],
           readings,
           first.unit,
           first.displayKind,
-          "days",
+          "day",
           "blue",
         ),
       };
@@ -50,7 +50,7 @@ export function ExplorerInsight({
     const pairs = result.data?.insights.pairs ?? [];
     return {
       title: `${first.label} vs ${second.label}`,
-      subtitle: `${pairs.length} paired days`,
+      subtitle: countLabel(pairs.length, "paired day"),
       ...scatter(
         pairs,
         `${first.label} (${first.unit})`,

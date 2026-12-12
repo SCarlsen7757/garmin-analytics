@@ -1,7 +1,7 @@
 "use client";
 import { useId, useMemo, type ReactNode } from "react";
 import { dateLabel } from "@/lib/dates";
-import { formatNumber } from "@/lib/format";
+import { countLabel, formatNumber } from "@/lib/format";
 
 // The accessible frame around every chart: its description and the data tables behind it. Kept apart from the
 // ECharts line and bar chart, so pages that only need the frame do not load that chart.
@@ -44,7 +44,9 @@ function describeTable(table: ChartTable) {
     }
     return `${label}: ${missing} missing. Minimum ${min === Infinity ? "No reading" : format(min)}, maximum ${max === -Infinity ? "No reading" : format(max)}.`;
   });
-  return [table.name, `${rows.length} points.`, dateRange, ...ranges].filter(Boolean).join(" ");
+  return [table.name, `${countLabel(rows.length, "point")}.`, dateRange, ...ranges]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function ChartFigure({

@@ -85,7 +85,7 @@ export function lengthSpread(runs: RunPoint[]) {
         values: [run.distanceKm],
       })),
     ],
-    summary: `Distance of ${measured.length} runs.`,
+    summary: `Distance of ${countLabel(measured.length, "run")}.`,
   };
 }
 // A radar area that fades from the given opacity at the top to a faint one at the bottom.
@@ -138,7 +138,7 @@ export function rhythmChart(recorded: Schema<"WeekdayShare">[]) {
   return {
     option,
     hasData: true,
-    subtitle: `${totalRuns} runs`,
+    subtitle: countLabel(totalRuns, "run"),
     tables: [
       {
         rowHeader: "Weekday",
@@ -154,7 +154,7 @@ export function rhythmChart(recorded: Schema<"WeekdayShare">[]) {
         })),
       },
     ],
-    summary: `${totalRuns} runs by weekday, comparing the shares of running time and run count.`,
+    summary: `${countLabel(totalRuns, "run")} by weekday, comparing the shares of running time and run count.`,
   };
 }
 export function startTimeChart(windows: Schema<"StartWindow">[], timeZone: string) {
@@ -193,7 +193,7 @@ export function startTimeChart(windows: Schema<"StartWindow">[], timeZone: strin
   return {
     option,
     hasData: true,
-    subtitle: `${count} runs`,
+    subtitle: countLabel(count, "run"),
     tables: [
       {
         rowHeader: `Start time (${timeZone}, hours)`,
@@ -204,7 +204,7 @@ export function startTimeChart(windows: Schema<"StartWindow">[], timeZone: strin
         })),
       },
     ],
-    summary: `${count} runs grouped into four-hour start windows in ${timeZone}.`,
+    summary: `${countLabel(count, "run")} grouped into four-hour start windows in ${timeZone}.`,
   };
 }
 // The Running page shows the per-run charts and the weekly patterns in separate groups.

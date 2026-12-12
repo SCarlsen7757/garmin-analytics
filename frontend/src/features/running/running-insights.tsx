@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { queries } from "@/lib/queries";
-import { displayLabel } from "@/lib/format";
+import { countLabel, displayLabel } from "@/lib/format";
 import type { InsightSelection } from "@/lib/selection";
 import { Panel } from "@/components/insights/plot";
 import { scatter } from "@/components/insights/charts";
@@ -52,13 +52,13 @@ export function RunningInsights({
             y: run.pace,
           })),
         }),
-        subtitle: `${paired.length} runs`,
+        subtitle: countLabel(paired.length, "run"),
       };
     };
     const lengths = runs.filter((r) => r.distanceKm != null);
     return {
-      paceSubtitle: `${period.heartRate.length} runs`,
-      lengthSubtitle: `${lengths.length} runs`,
+      paceSubtitle: countLabel(period.heartRate.length, "run"),
+      lengthSubtitle: countLabel(lengths.length, "run"),
       scatter: scatter(period.heartRate, "min/km", "bpm", "primary", {
         xFormat: (v) => displayLabel(v, "pace"),
         headers: ["Pace (min/km)", "Heart rate (bpm)"],

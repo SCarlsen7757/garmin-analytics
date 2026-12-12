@@ -4,7 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { type Schema } from "@/lib/api";
 import { queries, requestSync } from "@/lib/queries";
 import { useTimeZone, zoneLabel } from "@/lib/time-zone";
-import { elapsedLabel, formatNumber, timestampLabel } from "@/lib/format";
+import { countLabel, elapsedLabel, formatNumber, timestampLabel } from "@/lib/format";
 import { ImportProgress } from "@/components/import-progress";
 import { Button } from "@/components/ui/button";
 import { dateLabel } from "@/lib/dates";
@@ -188,7 +188,7 @@ export default function SystemPage() {
             </p>
           )}
           <p className="system-requests">
-            {formatNumber(garmin.requests)} requests · {formatNumber(garmin.failures)} failed ·{" "}
+            {countLabel(garmin.requests, "request")} · {formatNumber(garmin.failures)} failed ·{" "}
             {formatNumber(garmin.rateLimits)} rate limited since startup
           </p>
         </section>
