@@ -101,7 +101,7 @@ public sealed class MigrationTests(DatabaseFixture fixture) : IClassFixture<Data
             ('/sleep-service/sleep/dailySleepSummariesByDate?startDate=2026-10-19&endDate=2026-10-26',
              '[{{"calendarDate":"2026-10-25","sleepTimeSeconds":25200,"sleepStartTimestampGMT":"2026-10-24T21:30:00Z","sleepEndTimestampGMT":"2026-10-25T05:30:00Z"}},{{"sleepTimeSeconds":1}}]', '2026-10-27T06:00:00Z'),
             ('/hrv-service/hrv/daily/2026-10-01/2026-10-25', '{{"message":"Service unavailable"}}', '2026-10-26T06:00:00Z'),
-            ('/hrv-service/hrv/daily/2026-10-19/2026-10-26', '{{"hrvSummaries":[{{"calendarDate":"2026-10-25","lastNightAvg":48}}]}}', '2026-10-27T06:00:00Z'),
+            ('/hrv-service/hrv/daily/2026-10-19/2026-10-26', '{{"hrvSummaries":[{{"calendarDate":"2026-10-25","lastNightAvg":48,"weeklyAvg":52,"baseline":{{"balancedLow":45,"balancedUpper":60}},"status":"NONE"}}]}}', '2026-10-27T06:00:00Z'),
             ('/weight-service/weight/range/2026-10-19/2026-10-26', '{{"dailyWeightSummaries":[{{"summaryDate":"2026-10-25","latestWeight":{{"weight":80200}}}}]}}', '2026-10-27T06:00:00Z'),
             ('/usersummary-service/v2/dailysummaries?startDate=2026-01-01&endDate=2026-10-26', '{{"data":[{{"calendarDate":"2026-10-25","heartRate":{{"restingValue":51}}}}]}}', '2026-10-27T06:00:00Z'),
             ('/activitylist-service/activities/search/activities?activityType=running&start=0&limit=50', '[{{"activityId":1}}]', '2026-10-27T06:00:00Z'),
@@ -136,6 +136,10 @@ public sealed class MigrationTests(DatabaseFixture fixture) : IClassFixture<Data
         Assert.Equal(7, metrics[(new(2026, 10, 25), "sleep")]);
         Assert.Equal(6, metrics[(new(2026, 10, 24), "sleep")]);
         Assert.Equal(48, metrics[(new(2026, 10, 25), "hrv")]);
+        // Garmin's 7-day average and range map from the same record; an unclassified status stays null.
+        var status = await db.HrvStatuses.AsNoTracking().SingleAsync(ct);
+        Assert.Equal((52d, 45d, 60d), (status.WeeklyAvgMs!.Value, status.BalancedLowMs!.Value, status.BalancedHighMs!.Value));
+        Assert.Null(status.Status);
         Assert.Equal(80.2, metrics[(new(2026, 10, 25), "weight")]);
         Assert.Equal(51, metrics[(new(2026, 10, 25), "restingHr")]);
         Assert.Equal(new DateTimeOffset(2026, 10, 24, 21, 30, 0, TimeSpan.Zero), (await db.SleepWindows.SingleAsync(ct)).StartUtc);

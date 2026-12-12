@@ -9,6 +9,7 @@ import { Panel } from "@/components/insights/plot";
 import { number, readingPairs } from "@/components/insights/options";
 import { scatter } from "@/components/insights/charts";
 import { calorieRadar, stepsByWeekday } from "@/features/daily/health-charts";
+import { hrvAfterRun, hrvBalance, hrvSpread } from "@/features/daily/hrv-charts";
 import { healthLayout as layout } from "@/features/daily/insight-layout";
 
 export function HealthInsights({ selection }: { selection: InsightSelection }) {
@@ -68,6 +69,19 @@ export function HealthInsights({ selection }: { selection: InsightSelection }) {
     () => calorieRadar(result.data?.calories ?? { count: 0, kcal: [], shares: [] }),
     [result.data],
   );
+  const hrv = useMemo(() => {
+    const insights = result.data?.hrv;
+    return {
+      spread: hrvSpread(
+        insights,
+        result.data?.readings.hrv ?? [],
+        selection.from,
+        layout.hrvSpread.height,
+      ),
+      balance: hrvBalance(insights, selection.from, selection.to),
+      afterRun: hrvAfterRun(insights?.afterRun ?? [], 280),
+    };
+  }, [result.data, selection.from, selection.to]);
   return (
     <>
       <Panel
@@ -92,6 +106,21 @@ export function HealthInsights({ selection }: { selection: InsightSelection }) {
       <div className="panel-wide">
         <Panel title="Steps by weekday" result={result} {...charts.steps} />
       </div>
+      <div className="panel-wide">
+        <Panel
+          title="HRV spread over time"
+          height={layout.hrvSpread.height}
+          result={result}
+          {...hrv.spread}
+        />
+      </div>
+      <Panel
+        title="Garmin 7-day HRV vs balanced range"
+        {...layout.hrvBalance}
+        result={result}
+        {...hrv.balance}
+      />
+      <Panel title="HRV after a run" {...layout.hrvAfterRun} result={result} {...hrv.afterRun} />
     </>
   );
 }

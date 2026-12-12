@@ -19,7 +19,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public async Task Clear()
     {
         await using var db = Db();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE \"Metrics\", \"Activities\", \"ActivityLaps\", \"ActivitySamples\", \"Payloads\", \"Jobs\", \"SyncStates\", \"SourceCheckpoints\", \"SleepWindows\", \"Capabilities\" CASCADE");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE \"Metrics\", \"Activities\", \"ActivityLaps\", \"ActivitySamples\", \"Payloads\", \"Jobs\", \"SyncStates\", \"SourceCheckpoints\", \"SleepWindows\", \"HrvStatuses\", \"Capabilities\" CASCADE");
     }
 }
 
