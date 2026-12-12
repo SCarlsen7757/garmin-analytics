@@ -13,12 +13,12 @@ import { healthLayout as layout } from "@/features/daily/insight-layout";
 
 export function HealthInsights({ selection }: { selection: InsightSelection }) {
   const result = useQuery({
-    ...queries.dailyInsights({ from: selection.from, to: selection.to, page: "health" }),
+    ...queries.healthInsights({ from: selection.from, to: selection.to }),
     placeholderData: keepPreviousData,
   });
   const charts = useMemo(() => {
     const data = result.data?.readings ?? {};
-    const insights = result.data?.health;
+    const insights = result.data;
     const readings = (id: string) => data[id] ?? [];
     // Resting HR falls as HRV rises, so these two should slope down, and a point off the cloud flags an unusual day.
     const hrvHr = insights?.hrvRestingHr ?? [];
@@ -65,7 +65,7 @@ export function HealthInsights({ selection }: { selection: InsightSelection }) {
     };
   }, [result.data]);
   const calories = useMemo(
-    () => calorieRadar(result.data?.health?.calories ?? { count: 0, kcal: [], shares: [] }),
+    () => calorieRadar(result.data?.calories ?? { count: 0, kcal: [], shares: [] }),
     [result.data],
   );
   return (

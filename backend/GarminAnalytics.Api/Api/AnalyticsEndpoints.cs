@@ -20,10 +20,12 @@ public static class AnalyticsEndpoints
             r.Running(range.From, range.To, ct)).WithName("GetRunningInsights").ProducesProblem(StatusCodes.Status400BadRequest);
         insights.MapGet("/streak", (int weeks, RunningInsights r, CancellationToken ct) =>
             r.Streak(weeks, ct)).WithName("GetRunningStreak").ProducesProblem(StatusCodes.Status400BadRequest);
-        insights.MapGet("/daily", (QueryEnum<DailyPage> page, [AsParameters] DateRange range, DailyInsights d, CancellationToken ct) =>
-            d.Daily(page.Value, range.From, range.To, ct)).WithName("GetDailyInsights").ProducesProblem(StatusCodes.Status400BadRequest);
-        insights.MapGet("/explorer", (string metrics, [AsParameters] DateRange range, DailyInsights d, CancellationToken ct) =>
-            d.Explorer(metrics, range.From, range.To, ct)).WithName("GetExplorerInsights").ProducesProblem(StatusCodes.Status400BadRequest);
+        insights.MapGet("/sleep", ([AsParameters] DateRange range, SleepInsights s, CancellationToken ct) =>
+            s.Sleep(range.From, range.To, ct)).WithName("GetSleepInsights").ProducesProblem(StatusCodes.Status400BadRequest);
+        insights.MapGet("/health", ([AsParameters] DateRange range, HealthInsights h, CancellationToken ct) =>
+            h.Health(range.From, range.To, ct)).WithName("GetHealthInsights").ProducesProblem(StatusCodes.Status400BadRequest);
+        insights.MapGet("/explorer", (string metrics, [AsParameters] DateRange range, ExplorerInsights e, CancellationToken ct) =>
+            e.Explorer(metrics, range.From, range.To, ct)).WithName("GetExplorerInsights").ProducesProblem(StatusCodes.Status400BadRequest);
         return app;
     }
 }

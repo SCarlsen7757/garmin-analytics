@@ -433,6 +433,14 @@ test("API rejects invalid ranges and cross-site mutations", async ({ request }) 
   expect(
     (await request.get("/api/series?metrics=sleep&from=2026-02-01&to=2026-01-02")).status(),
   ).toBe(400);
+  // The proxy passes each insight endpoint through, so the backend's own validation answers.
+  for (const insight of ["running?", "sleep?", "health?", "explorer?metrics=sleep&"])
+    expect(
+      (await request.get(`/api/insights/${insight}from=2026-02-01&to=2026-01-02`)).status(),
+    ).toBe(400);
+  expect((await request.get("/api/insights/daily?from=2026-01-01&to=2026-01-02")).status()).toBe(
+    404,
+  );
   expect(
     (
       await request.post("/api/sync", {

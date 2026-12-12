@@ -49,7 +49,9 @@ builder.Services.AddGarminClient();
 builder.Services.AddImportSources();
 builder.Services.AddScoped<Analytics>();
 builder.Services.AddScoped<RunningInsights>();
-builder.Services.AddScoped<DailyInsights>();
+builder.Services.AddScoped<SleepInsights>();
+builder.Services.AddScoped<HealthInsights>();
+builder.Services.AddScoped<ExplorerInsights>();
 builder.Services.AddScoped<SyncCoordinator>();
 if (!builder.Configuration.GetValue<bool>("DisableWorker"))
     builder.Services.AddHostedService<SyncWorker>();

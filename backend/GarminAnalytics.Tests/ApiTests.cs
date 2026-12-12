@@ -50,7 +50,8 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     [InlineData("/api/routes?limit=0", "Limit must be between 1 and 10.")]
     [InlineData("/api/insights/running?from=2026-10-10&to=2026-10-01", "Invalid date range")]
     [InlineData("/api/insights/streak?weeks=0", "Weeks must be between 1 and 520.")]
-    [InlineData("/api/insights/daily?page=steps&from=2026-10-01&to=2026-10-10", "DailyPage must be sleep or health.")]
+    [InlineData("/api/insights/sleep?from=2026-10-10&to=2026-10-01", "Invalid date range")]
+    [InlineData("/api/insights/health?from=2026-10-10&to=2026-10-01", "Invalid date range")]
     [InlineData("/api/insights/explorer?metrics=sleep,hrv,steps&from=2026-10-01&to=2026-10-10", "Select one or two metrics.")]
     [InlineData("/api/series?metrics=hrv&from=2026-10-01&to=2026-10-10&bucket=week&rolling=7", "A rolling average needs day buckets")]
     [InlineData("/api/series?metrics=hrv&from=2026-10-01&to=2026-10-10&bucket=day&rolling=90", "A rolling average needs day buckets")]
@@ -231,7 +232,7 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     }
 
     [Fact]
-    public async Task DailyInsightsPairReadingsAndLeaveGapsOut()
+    public async Task SleepAndHealthInsightsPairReadingsAndLeaveGapsOut()
     {
         await fixture.Clear();
         await using (var db = fixture.Db())
@@ -245,13 +246,22 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         }
         await using var factory = Factory();
         var client = factory.CreateClient();
-        var daily = (await client.GetFromJsonAsync<DailyInsightsResponse>("/api/insights/daily?page=health&from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
-        Assert.Null(daily.Sleep);
-        Assert.Equal(new DailyPair(new(2026, 10, 5), 50, 52), Assert.Single(daily.Health!.HrvRestingHr));
-        Assert.Equal(new DateOnly(2026, 10, 6), Assert.Single(daily.Health.StressNextDayBattery).NextDate);
-        Assert.Equal(2, daily.Health.Distribution.Sum(b => b.Count));
-        Assert.Equal(7, daily.Readings["hrv"].Count);
-        Assert.Null(daily.Readings["hrv"][2].Value);
+        var health = (await client.GetFromJsonAsync<HealthInsightsResponse>("/api/insights/health?from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
+        Assert.Equal(new DailyPair(new(2026, 10, 5), 50, 52), Assert.Single(health.HrvRestingHr));
+        Assert.Equal(new DateOnly(2026, 10, 6), Assert.Single(health.StressNextDayBattery).NextDate);
+        Assert.Equal(2, health.Distribution.Sum(b => b.Count));
+        Assert.Equal(HealthInsights.Readings.Order(), health.Readings.Keys.Order());
+        Assert.Equal(7, health.Readings["hrv"].Count);
+        Assert.Null(health.Readings["hrv"][2].Value);
+
+        // The stress reading pairs with no awake minutes the next night, so the sleep insights stay empty.
+        var sleep = (await client.GetFromJsonAsync<SleepInsightsResponse>("/api/insights/sleep?from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
+        Assert.Equal(SleepInsights.Readings.Order(), sleep.Readings.Keys.Order());
+        Assert.Empty(sleep.StressBeforeSleep);
+        Assert.Empty(sleep.Windows);
+        Assert.Equal(0, sleep.Composition.Count);
+        Assert.Empty(sleep.Distribution);
+        Assert.Equal(7, sleep.Readings["stress"].Count);
 
         var explorer = (await client.GetFromJsonAsync<ExplorerInsightsResponse>("/api/insights/explorer?metrics=hrv,restingHr&from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
         Assert.Single(explorer.Pairs);

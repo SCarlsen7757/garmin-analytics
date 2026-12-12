@@ -7,7 +7,6 @@ type Query<P extends keyof paths> = paths[P] extends { get: { parameters: { quer
   : never;
 export type SeriesQuery = Query<"/api/series">;
 export type ActivitiesQuery = Query<"/api/activities">;
-export type DailyInsightsQuery = Query<"/api/insights/daily">;
 export type ExplorerInsightsQuery = Query<"/api/insights/explorer">;
 export type DateRange = { from: string; to: string };
 
@@ -91,11 +90,17 @@ export const queries = {
       queryFn: ({ signal }) =>
         unwrap(api.GET("/api/insights/streak", { signal, params: { query: { weeks } } })),
     }),
-  dailyInsights: (query: DailyInsightsQuery) =>
+  sleepInsights: (query: DateRange) =>
     queryOptions({
-      queryKey: ["/api/insights/daily", query],
+      queryKey: ["/api/insights/sleep", query],
       queryFn: ({ signal }) =>
-        unwrap(api.GET("/api/insights/daily", { signal, params: { query } })),
+        unwrap(api.GET("/api/insights/sleep", { signal, params: { query } })),
+    }),
+  healthInsights: (query: DateRange) =>
+    queryOptions({
+      queryKey: ["/api/insights/health", query],
+      queryFn: ({ signal }) =>
+        unwrap(api.GET("/api/insights/health", { signal, params: { query } })),
     }),
   explorerInsights: (query: ExplorerInsightsQuery) =>
     queryOptions({
