@@ -74,15 +74,25 @@ public sealed class HrvSource(GarminFetcher garmin, ImportStore store, ImportHis
 {
     public override string Name => "hrv";
     public override string Label => "HRV";
-    public override int MapperVersion => 1;
+    // Version 2 adds Garmin's 7-day average, balanced range and status.
+    public override int MapperVersion => 2;
     protected override string DateField => "calendarDate";
     protected override string Path(DateOnly from, DateOnly to) => $"/hrv-service/hrv/daily/{from:yyyy-MM-dd}/{to:yyyy-MM-dd}";
     protected override IEnumerable<JsonElement> Rows(JsonElement response) => response.Field("hrvSummaries").Rows();
 
     public override async Task MapAsync(JsonElement row, CancellationToken ct)
     {
-        if (DateOnly.TryParse(row.Text(DateField), out var date))
-            await Store.Put(date, MetricIds.Hrv, row.Number("lastNightAvg"), ct);
+        if (!DateOnly.TryParse(row.Text(DateField), out var date))
+            return;
+        await Store.Put(date, MetricIds.Hrv, row.Number("lastNightAvg"), ct);
+        await Store.HrvStatus(new HrvStatus
+        {
+            Date = date,
+            WeeklyAvgMs = row.Number("weeklyAvg"),
+            BalancedLowMs = row.Number("baseline", "balancedLow"),
+            BalancedHighMs = row.Number("baseline", "balancedUpper"),
+            Status = HrvStatus.ParseStatus(row.Text("status")),
+        }, ct);
     }
 }
 

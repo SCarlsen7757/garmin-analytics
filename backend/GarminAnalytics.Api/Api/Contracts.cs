@@ -81,6 +81,31 @@ public record DistributionBin(double From, double To, int Count);
 // Readings holds each metric's daily readings in the period, for the charts that show them alongside the insights.
 public record SleepInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, List<SleepSpan> Windows, SleepComposition Composition, List<NextDayPair> StressBeforeSleep, List<DistributionBin> Distribution);
 
-public record HealthInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, List<DailyPair> HrvRestingHr, List<DailyPair> SleepBattery, List<NextDayPair> StressNextDayBattery, List<WeekdayAverage> Steps, CalorieSplit Calories, List<DistributionBin> Distribution);
+// Quartiles and Tukey whiskers (the furthest readings within 1.5 IQR of the box).
+public record HrvBox(double LowerWhisker, double Q1, double Median, double Q3, double UpperWhisker);
+
+// Recorded nights from From through To (inclusive). Box is null below five nights.
+public record HrvSpreadBucket(DateOnly From, DateOnly To, int Nights, HrvBox? Box);
+
+// Days whose Garmin 7-day average fell below, within or above that day's balanced range, out of the days with one.
+public record HrvBandDays(int Eligible, int Below, int Within, int Above);
+
+public record HrvStatusDay(DateOnly Date, double? WeeklyAvgMs, double? BalancedLowMs, double? BalancedHighMs, HrvStatusKind? Status);
+
+public enum HrvRunContext
+{
+    AfterRun,
+    NoRun,
+}
+
+// A night's HRV minus the median of the 28 days before it.
+public record HrvDelta(DateOnly Date, double DeltaMs);
+
+public record HrvRunGroup(HrvRunContext Context, int Nights, HrvBox? Box, List<HrvDelta> Points);
+
+// Spread covers the recorded nights from the first to the last; SpreadBucket is null when that span is one group.
+public record HrvInsights(Bucket? SpreadBucket, List<HrvSpreadBucket> Spread, List<HrvStatusDay> Status, HrvBandDays Band, List<HrvRunGroup> AfterRun);
+
+public record HealthInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, List<DailyPair> HrvRestingHr, List<DailyPair> SleepBattery, List<NextDayPair> StressNextDayBattery, List<WeekdayAverage> Steps, CalorieSplit Calories, HrvInsights Hrv);
 
 public record ExplorerInsightsResponse(DateOnly From, DateOnly To, Dictionary<string, List<Point>> Readings, List<DailyPair> Pairs, List<DistributionBin> Distribution);

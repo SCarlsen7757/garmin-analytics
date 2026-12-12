@@ -16,7 +16,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210144447_ActivityRoutes";
+    public override string LastMigrationId => "20261212121329_HrvStatuses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -206,6 +206,31 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasIndex("Metric", "Date");
 
                 b.ToTable("Metrics");
+            });
+
+        modelBuilder.Entity("GarminAnalytics.HrvStatus", b =>
+            {
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<double?>("BalancedHighMs")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("BalancedLowMs")
+                    .HasColumnType("double precision");
+
+                b.Property<string>("Status")
+                    .HasColumnType("text");
+
+                b.Property<double?>("WeeklyAvgMs")
+                    .HasColumnType("double precision");
+
+                b.HasKey("Date");
+
+                b.ToTable("HrvStatuses", t =>
+                    {
+                        t.HasCheckConstraint("CK_HrvStatuses_Status", "\"Status\" IN ('balanced', 'unbalanced', 'low', 'poor')");
+                    });
             });
 
         modelBuilder.Entity("GarminAnalytics.RawPayload", b =>

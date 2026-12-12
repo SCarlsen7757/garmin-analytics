@@ -18,7 +18,19 @@ public sealed class HealthInsights(Analytics analytics)
             PairNextDay(readings[MetricIds.Stress], readings[MetricIds.BodyBattery]),
             WeekdayAverage(readings[MetricIds.Steps]),
             CalorieSplit(readings[MetricIds.Calories], readings[MetricIds.CaloriesResting], readings[MetricIds.Sleep], readings[MetricIds.RunCalories]),
-            Distribution(readings[MetricIds.Hrv], BinWidth(Metrics.Get(MetricIds.Hrv))));
+            await Hrv(readings[MetricIds.Hrv], from, to, ct));
+    }
+
+    private async Task<HrvInsights> Hrv(List<Point> nights, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var (bucket, spread) = HrvAnalysis.Spread(nights, from, to);
+        var status = await analytics.HrvStatuses(from, to, ct);
+        // The nights before the range give each night its reference median.
+        var lookback = from.AddDays(-HrvAnalysis.ReferenceDays);
+        var history = await analytics.Series([Metrics.Get(MetricIds.Hrv), Metrics.Get(MetricIds.Runs)],
+            lookback < ImportHistory.Earliest ? ImportHistory.Earliest : lookback, to, Bucket.Day, ct);
+        return new(bucket, spread, HrvAnalysis.StatusDays(status), HrvAnalysis.BandDays(status),
+            HrvAnalysis.AfterRun(history.Series[0].Points, history.Series[1].Points, await analytics.EarliestRun(ct), from, to));
     }
 
     // A reading paired with the second metric on the following day, such as today's stress and tomorrow's recovery.

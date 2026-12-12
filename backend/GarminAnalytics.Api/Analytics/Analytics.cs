@@ -44,6 +44,13 @@ public sealed class Analytics(AppDb db, LocalCalendar calendar)
             Metrics.Aggregate(m, from, to, bucket, byMetric[m.Id], runs),
             rolling is { } window ? Rolling(Metrics.Aggregate(m, rollingFrom, to, bucket, byMetric[m.Id], runs), window, rollingKind ?? RollingKind.Mean) : [])).ToList());
     }
+    public Task<List<HrvStatus>> HrvStatuses(DateOnly from, DateOnly to, CancellationToken ct) =>
+        db.HrvStatuses.AsNoTracking().Where(x => x.Date >= from && x.Date <= to).OrderBy(x => x.Date).ToListAsync(ct);
+
+    // The first day with an imported run. Before it, a day without a run is unknown rather than a rest day.
+    public Task<DateOnly?> EarliestRun(CancellationToken ct) =>
+        db.Activities.Where(x => x.Sport == ActivitySports.Running).Select(x => (DateOnly?)x.Date).MinAsync(ct);
+
     // Reduces each trailing window over the history before the range, then keeps only the range's own days.
     static List<Point> Rolling(List<Point> points, int window, RollingKind kind) =>
         [.. (kind == RollingKind.Sum ? Metrics.RollingSum(points, window) : Metrics.RollingMean(points, window)).Skip(window - 1)];

@@ -34,7 +34,7 @@ internal sealed class FakeClient : IGarminClient
         if (path.Contains("sleep"))
             json = """[{"calendarDate":"2026-10-25","sleepTimeSeconds":25200,"sleepStartTimestampGMT":"2026-10-24T21:30:00Z","sleepEndTimestampGMT":"2026-10-25T05:30:00Z","sleepScores":{"overall":{"value":80}}}]""";
         if (path.Contains("hrv"))
-            json = """{"hrvSummaries":[{"calendarDate":"2026-10-25","lastNightAvg":48}]}""";
+            json = """{"hrvSummaries":[{"calendarDate":"2026-10-25","lastNightAvg":48,"weeklyAvg":52,"baseline":{"balancedLow":45,"balancedUpper":60},"status":"BALANCED"}]}""";
         if (path.Contains("weight"))
             json = """{"dailyWeightSummaries":[{"summaryDate":"2026-10-25","latestWeight":{"weight":80200}}]}""";
         if (path.Contains("activitylist"))

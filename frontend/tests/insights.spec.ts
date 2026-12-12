@@ -169,6 +169,44 @@ async function fixtures(page: Page) {
       const pairs = recorded.map((p, i) => ({ date: p.date, x: 40 + (i % 20), y: 50 + (i % 15) }));
       const nextDay = pairs.map((p) => ({ ...p, nextDate: shift(p.date, 1) }));
       const bins = [{ from: 7, to: 7.5, count: recorded.length }];
+      // Weekly boxes over the recorded nights, Garmin's range from the second week, and both run groups.
+      const box = { lowerWhisker: 50, q1: 53, median: 55, q3: 57, upperWhisker: 60 };
+      const hrvInsights = (start: string, nights: { date: string }[]) => ({
+        spreadBucket: "week",
+        spread: Array.from({ length: Math.ceil(count / 7) }, (_, w) => ({
+          from: shift(start, w * 7),
+          to: shift(start, Math.min(count - 1, w * 7 + 6)),
+          nights: 6,
+          box,
+        })),
+        status: nights.map((p, i) => ({
+          date: p.date,
+          weeklyAvgMs: 55 + (i % 4),
+          balancedLowMs: i < 7 ? null : 50,
+          balancedHighMs: i < 7 ? null : 62,
+          status: i < 7 ? null : "balanced",
+        })),
+        band: {
+          eligible: Math.max(0, nights.length - 7),
+          below: 0,
+          within: Math.max(0, nights.length - 7),
+          above: 0,
+        },
+        afterRun: [
+          {
+            context: "after-run",
+            nights: 5,
+            box: { ...box, median: -2 },
+            points: nights.slice(0, 5).map((p, i) => ({ date: p.date, deltaMs: -4 + i })),
+          },
+          {
+            context: "no-run",
+            nights: 3,
+            box: null,
+            points: nights.slice(5, 8).map((p, i) => ({ date: p.date, deltaMs: 1 + i })),
+          },
+        ],
+      });
       const windows = (start: string) =>
         recorded.map((_, i) => ({ date: shift(start, i), start: 23 + (i % 3) / 2, end: 31 }));
       return route.fulfill({
@@ -197,7 +235,7 @@ async function fixtures(page: Page) {
                   mean: 8000 + i * 100,
                 })),
                 calories: { count: recorded.length, kcal: [600, 1700, 200], shares: [24, 68, 8] },
-                distribution: bins,
+                hrv: hrvInsights(from, recorded),
               }),
         },
       });
@@ -247,7 +285,7 @@ test("insights render across pages and mobile layouts", async ({ page }) => {
   const insightPaths: string[] = [];
   page.on("request", (r) => insightPaths.push(new URL(r.url()).pathname));
   for (const route of ["running", "sleep", "health"]) {
-    const count = route === "running" ? 6 : 5;
+    const count = route === "running" ? 6 : route === "health" ? 8 : 5;
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/${route}`);
     await expect(page.locator(".insight-panel canvas")).toHaveCount(count);
@@ -266,6 +304,23 @@ test("insights render across pages and mobile layouts", async ({ page }) => {
       expect(bounds[0].top).toBe(bounds[1].top);
       expect(bounds[2].top).toBe(bounds[3].top);
       expect(bounds[0].height).toBeGreaterThan(bounds[2].height);
+    }
+    if (route === "health") {
+      const panels = page.locator(".insight-panel");
+      await expect(panels.nth(5)).toContainText("HRV spread over time");
+      await expect(panels.nth(5)).toContainText("grouped by week");
+      await expect(panels.nth(6)).toContainText("Garmin 7-day HRV vs balanced range");
+      await expect(panels.nth(7)).toContainText("HRV after a run");
+      await expect(panels.nth(7)).toContainText("5 after a run · 3 without");
+      // The unused histogram is gone, and the spread spans both columns above the two HRV panels.
+      await expect(page.getByRole("heading", { name: /distribution/i })).toHaveCount(0);
+      const bounds = await panels.evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+      );
+      expect(bounds[5].width).toBeGreaterThan(bounds[6].width * 1.5);
+      expect(bounds[6].top).toBe(bounds[7].top);
+      const after = page.getByRole("figure", { name: "HRV after a run chart", exact: true });
+      await expect(after).toHaveAccessibleDescription(/association, not a cause/);
     }
     if (route === "running") {
       await expect(
@@ -338,16 +393,23 @@ test("new insights show empty and retry states without fabricating data", async 
         stressNextDayBattery: [],
         steps: [],
         calories: { count: 0, kcal: [0, 0, 0], shares: [0, 0, 0] },
-        distribution: [],
+        hrv: {
+          spreadBucket: null,
+          spread: [],
+          status: [],
+          band: { eligible: 0, below: 0, within: 0, above: 0 },
+          afterRun: [],
+        },
       },
     });
   });
   await page.goto("/health");
-  await expect(page.locator(".insight-panel .chart-empty")).toHaveCount(5);
+  await expect(page.locator(".insight-panel .chart-empty")).toHaveCount(8);
+  await expect(page.getByText("No Garmin baseline in this period")).toBeVisible();
   await expect(page.locator(".insight-panel canvas")).toHaveCount(0);
   fail = true;
   await page.reload();
-  await expect(page.locator(".insight-panel [role=alert]")).toHaveCount(5);
+  await expect(page.locator(".insight-panel [role=alert]")).toHaveCount(8);
   fail = false;
   await page.locator(".insight-panel").first().getByRole("button", { name: "Retry" }).click();
   await expect(page.locator(".insight-panel [role=alert]")).toHaveCount(0);
