@@ -376,8 +376,74 @@ export interface components {
             stressNextDayBattery: components["schemas"]["NextDayPair"][];
             steps: components["schemas"]["WeekdayAverage"][];
             calories: components["schemas"]["CalorieSplit"];
-            distribution: components["schemas"]["DistributionBin"][];
+            hrv: components["schemas"]["HrvInsights"];
         };
+        HrvBandDays: {
+            /** Format: int32 */
+            eligible: number;
+            /** Format: int32 */
+            below: number;
+            /** Format: int32 */
+            within: number;
+            /** Format: int32 */
+            above: number;
+        };
+        HrvBox: {
+            /** Format: double */
+            lowerWhisker: number;
+            /** Format: double */
+            q1: number;
+            /** Format: double */
+            median: number;
+            /** Format: double */
+            q3: number;
+            /** Format: double */
+            upperWhisker: number;
+        };
+        HrvDelta: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            deltaMs: number;
+        };
+        HrvInsights: {
+            spreadBucket: null | components["schemas"]["Bucket"];
+            spread: components["schemas"]["HrvSpreadBucket"][];
+            status: components["schemas"]["HrvStatusDay"][];
+            band: components["schemas"]["HrvBandDays"];
+            afterRun: components["schemas"]["HrvRunGroup"][];
+        };
+        /** @enum {unknown} */
+        HrvRunContext: "after-run" | "no-run";
+        HrvRunGroup: {
+            context: components["schemas"]["HrvRunContext"];
+            /** Format: int32 */
+            nights: number;
+            box: null | components["schemas"]["HrvBox"];
+            points: components["schemas"]["HrvDelta"][];
+        };
+        HrvSpreadBucket: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            nights: number;
+            box: null | components["schemas"]["HrvBox"];
+        };
+        HrvStatusDay: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            weeklyAvgMs: null | number;
+            /** Format: double */
+            balancedLowMs: null | number;
+            /** Format: double */
+            balancedHighMs: null | number;
+            status: null | components["schemas"]["HrvStatusKind"];
+        };
+        /** @enum {unknown} */
+        HrvStatusKind: "balanced" | "unbalanced" | "low" | "poor" | null;
         ImportCheckpoint: {
             name: string;
             status: components["schemas"]["CheckpointState"];

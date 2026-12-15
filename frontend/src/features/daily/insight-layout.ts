@@ -15,4 +15,7 @@ export const healthLayout = {
   stressBattery: {},
   calories: {},
   steps: { wide: true },
+  hrvSpread: { height: 320, wide: true },
+  hrvBalance: {},
+  hrvAfterRun: {},
 } satisfies Record<string, PanelSlot>;

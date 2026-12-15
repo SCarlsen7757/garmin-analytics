@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, type CSSProperties } from "react";
 import * as echarts from "echarts/core";
-import { BarChart, ScatterChart, CustomChart, RadarChart } from "echarts/charts";
+import { BarChart, LineChart, ScatterChart, CustomChart, RadarChart } from "echarts/charts";
 import {
   GridComponent,
   TooltipComponent,
@@ -20,6 +20,7 @@ import { ChartError, fitBars, prefersReducedMotion, useECharts } from "@/compone
 import { buildOption, withIds, type PlotOption } from "@/components/insights/options";
 echarts.use([
   BarChart,
+  LineChart,
   ScatterChart,
   CustomChart,
   RadarChart,

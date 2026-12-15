@@ -66,7 +66,10 @@ public sealed class ImportTests(DatabaseFixture database) : IntegrationTest(data
         var payloads = await db.Payloads.OrderBy(x => x.Key).Select(x => new { x.Key, x.Source, x.MapperVersion }).ToListAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["activity/123", "daily-summary/2026-10-25", "hrv/2026-10-25", "sleep/2026-10-25", "weight/2026-10-25"], payloads.Select(x => x.Key));
         Assert.Equal("activities:running", payloads[0].Source);
-        Assert.All(payloads, x => Assert.Equal(1, x.MapperVersion));
+        Assert.All(payloads, x => Assert.Equal(x.Source == "hrv" ? 2 : 1, x.MapperVersion));
+        // Garmin's 7-day average and balanced range sit beside the nightly reading, under the same date.
+        var hrv = await db.HrvStatuses.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal((d, 52, 45, 60, HrvStatusKind.Balanced), (hrv.Date, hrv.WeeklyAvgMs, hrv.BalancedLowMs, hrv.BalancedHighMs, hrv.Status));
     }
     [Fact]
     public async Task StoredPayloadsAreMappedAgainAfterTheMapperChanges()

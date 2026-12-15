@@ -1011,7 +1011,7 @@
           "stressNextDayBattery",
           "steps",
           "calories",
-          "distribution"
+          "hrv"
         ],
         "type": "object",
         "properties": {
@@ -1059,13 +1059,258 @@
           "calories": {
             "$ref": "#/components/schemas/CalorieSplit"
           },
-          "distribution": {
+          "hrv": {
+            "$ref": "#/components/schemas/HrvInsights"
+          }
+        }
+      },
+      "HrvBandDays": {
+        "required": [
+          "eligible",
+          "below",
+          "within",
+          "above"
+        ],
+        "type": "object",
+        "properties": {
+          "eligible": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "below": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "within": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "above": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "HrvBox": {
+        "required": [
+          "lowerWhisker",
+          "q1",
+          "median",
+          "q3",
+          "upperWhisker"
+        ],
+        "type": "object",
+        "properties": {
+          "lowerWhisker": {
+            "type": "number",
+            "format": "double"
+          },
+          "q1": {
+            "type": "number",
+            "format": "double"
+          },
+          "median": {
+            "type": "number",
+            "format": "double"
+          },
+          "q3": {
+            "type": "number",
+            "format": "double"
+          },
+          "upperWhisker": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "HrvDelta": {
+        "required": [
+          "date",
+          "deltaMs"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "deltaMs": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "HrvInsights": {
+        "required": [
+          "spreadBucket",
+          "spread",
+          "status",
+          "band",
+          "afterRun"
+        ],
+        "type": "object",
+        "properties": {
+          "spreadBucket": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Bucket"
+              }
+            ]
+          },
+          "spread": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DistributionBin"
+              "$ref": "#/components/schemas/HrvSpreadBucket"
+            }
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HrvStatusDay"
+            }
+          },
+          "band": {
+            "$ref": "#/components/schemas/HrvBandDays"
+          },
+          "afterRun": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HrvRunGroup"
             }
           }
         }
+      },
+      "HrvRunContext": {
+        "enum": [
+          "after-run",
+          "no-run"
+        ]
+      },
+      "HrvRunGroup": {
+        "required": [
+          "context",
+          "nights",
+          "box",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/HrvRunContext"
+          },
+          "nights": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "box": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HrvBox"
+              }
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HrvDelta"
+            }
+          }
+        }
+      },
+      "HrvSpreadBucket": {
+        "required": [
+          "from",
+          "to",
+          "nights",
+          "box"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "nights": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "box": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HrvBox"
+              }
+            ]
+          }
+        }
+      },
+      "HrvStatusDay": {
+        "required": [
+          "date",
+          "weeklyAvgMs",
+          "balancedLowMs",
+          "balancedHighMs",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "weeklyAvgMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "balancedLowMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "balancedHighMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HrvStatusKind"
+              }
+            ]
+          }
+        }
+      },
+      "HrvStatusKind": {
+        "enum": [
+          "balanced",
+          "unbalanced",
+          "low",
+          "poor",
+          null
+        ]
       },
       "ImportCheckpoint": {
         "required": [

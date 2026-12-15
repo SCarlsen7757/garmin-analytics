@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace GarminAnalytics;
 
-// Writes imported data: raw payloads, daily metrics and sleep windows.
+// Writes imported data: raw payloads, daily metrics, sleep windows and HRV status.
 public sealed class ImportStore(AppDb db, TimeProvider time)
 {
     public Task Save(CancellationToken ct) => db.SaveChangesAsync(ct);
@@ -69,5 +69,26 @@ public sealed class ImportStore(AppDb db, TimeProvider time)
         }
         row.StartUtc = start;
         row.EndUtc = end;
+    }
+
+    // A night with no status field at all removes any stored row, like a missing reading.
+    public async Task HrvStatus(HrvStatus status, CancellationToken ct)
+    {
+        var row = await db.HrvStatuses.FindAsync([status.Date], ct);
+        if (status is { WeeklyAvgMs: null, BalancedLowMs: null, BalancedHighMs: null, Status: null })
+        {
+            if (row is not null)
+                db.Remove(row);
+            return;
+        }
+        if (row is null)
+        {
+            row = new HrvStatus { Date = status.Date };
+            db.Add(row);
+        }
+        row.WeeklyAvgMs = status.WeeklyAvgMs;
+        row.BalancedLowMs = status.BalancedLowMs;
+        row.BalancedHighMs = status.BalancedHighMs;
+        row.Status = status.Status;
     }
 }

@@ -1,10 +1,20 @@
 // Layout helpers for insight charts. The insights themselves come from /api/insights.
 import type { Schema } from "./api";
+import { weekStart } from "./dates";
 
 // The API's readings and pairs, loosened where charts also build their own: a reading may lack its value and
 // count, and a run's pair carries the run's name.
 export type Reading = Pick<Schema<"Point">, "date"> & Partial<Pick<Schema<"Point">, "value">>;
 export type Pair = Schema<"DailyPair"> & { name?: string };
+
+// Axis labels for the spread lanes: the week's Monday or the month, so a partial first bucket reads like the rest.
+export function spreadLabel(bucket: { from: string }, kind: Schema<"Bucket"> | null) {
+  const label = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
+  if (kind === "month") return label(bucket.from, { month: "short", year: "2-digit" });
+  if (kind === "week") return label(weekStart(bucket.from), { day: "numeric", month: "short" });
+  return "Whole period";
+}
 
 // Pack in screen space, retaining the original distance and input order.
 export function beeswarmOffsets(

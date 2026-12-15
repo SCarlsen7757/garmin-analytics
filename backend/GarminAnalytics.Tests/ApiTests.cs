@@ -242,6 +242,8 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
                 new DailyMetric { Date = d, Metric = "hrv", Value = 50 }, new DailyMetric { Date = d, Metric = "restingHr", Value = 52 },
                 new DailyMetric { Date = d.AddDays(1), Metric = "hrv", Value = 60 },
                 new DailyMetric { Date = d, Metric = "stress", Value = 30 }, new DailyMetric { Date = d.AddDays(1), Metric = "bodyBattery", Value = 80 });
+            db.HrvStatuses.AddRange(new HrvStatus { Date = d, WeeklyAvgMs = 40, BalancedLowMs = 45, BalancedHighMs = 60, Status = HrvStatusKind.Unbalanced },
+                new HrvStatus { Date = d.AddDays(1), WeeklyAvgMs = 50 });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         await using var factory = Factory();
@@ -249,7 +251,13 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
         var health = (await client.GetFromJsonAsync<HealthInsightsResponse>("/api/insights/health?from=2026-10-05&to=2026-10-11", Json, TestContext.Current.CancellationToken))!;
         Assert.Equal(new DailyPair(new(2026, 10, 5), 50, 52), Assert.Single(health.HrvRestingHr));
         Assert.Equal(new DateOnly(2026, 10, 6), Assert.Single(health.StressNextDayBattery).NextDate);
-        Assert.Equal(2, health.Distribution.Sum(b => b.Count));
+        // The two recorded nights are one group, too few for a box, and no run history makes every night unknown.
+        var hrv = health.Hrv;
+        Assert.Null(hrv.SpreadBucket);
+        Assert.Equal(new HrvSpreadBucket(new(2026, 10, 5), new(2026, 10, 6), 2, null), Assert.Single(hrv.Spread));
+        Assert.Equal(new HrvBandDays(1, 1, 0, 0), hrv.Band);
+        Assert.Equal(new HrvStatusDay(new(2026, 10, 5), 40, 45, 60, HrvStatusKind.Unbalanced), hrv.Status[0]);
+        Assert.All(hrv.AfterRun, g => Assert.Equal(0, g.Nights));
         Assert.Equal(HealthInsights.Readings.Order(), health.Readings.Keys.Order());
         Assert.Equal(7, health.Readings["hrv"].Count);
         Assert.Null(health.Readings["hrv"][2].Value);
@@ -314,7 +322,7 @@ public sealed class ApiTests(DatabaseFixture fixture) : IClassFixture<DatabaseFi
     {
         await using var factory = Factory();
         var contract = await factory.CreateClient().GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
-        foreach (var entity in new[] { "Activity", "ActivityLap", "ActivitySample", "Capability", "SyncJob", "SyncState", "DailyMetric", "RawPayload" })
+        foreach (var entity in new[] { "Activity", "ActivityLap", "ActivitySample", "Capability", "SyncJob", "SyncState", "DailyMetric", "RawPayload", "HrvStatus" })
             Assert.DoesNotContain($"\"#/components/schemas/{entity}\"", contract);
     }
 
